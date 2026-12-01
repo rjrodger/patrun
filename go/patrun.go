@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"sort"
 	"strings"
+	"unicode/utf8"
 
 	gex "github.com/rjrodger/gex/go"
 )
@@ -578,7 +579,10 @@ type gexMatchValue struct {
 }
 
 func (m *GexMatcher) Make(key, fix string) (MatchValue, bool) {
-	if strings.ContainsAny(fix, "*?") {
+	// A glob is compiled to a regexp, which must be valid UTF-8, so a value
+	// that is not is an exact value rather than a glob. Otherwise adding it
+	// would panic.
+	if strings.ContainsAny(fix, "*?") && utf8.ValidString(fix) {
 		g := gex.New(fix)
 		return &gexMatchValue{fix: fix, g: g}, true
 	}

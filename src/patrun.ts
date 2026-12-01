@@ -16,6 +16,80 @@ import {
 // True of the keys that Object.keys lists.
 const enumerable = Object.prototype.propertyIsEnumerable
 
+const hasOwn = Object.prototype.hasOwnProperty
+const objproto: any = Object.prototype
+
+// A map keyed by the values or keys of patterns, with no prototype. Every
+// string is then an ordinary key, __proto__ and constructor among them: a
+// lookup never finds an inherited member, and a store never reaches
+// Object.prototype or any other object outside the matcher.
+function strmap(): any {
+  return Object.create(null)
+}
+
+// The subject's value for a key. Inherited values count, as on an instance
+// of a class, but not those of Object.prototype itself: every plain object
+// inherits constructor, toString, __proto__ and the like, and they are no
+// part of the subject unless it sets them.
+function prop(subject: any, key: string): any {
+  var val = subject[key]
+  if (
+    void 0 !== val &&
+    key in objproto &&
+    !hasOwn.call(subject, key) &&
+    val === Reflect.get(objproto, key, subject)
+  ) {
+    return void 0
+  }
+  return val
+}
+
+// The text that a subject's value is matched by. Only a string, a number or
+// a boolean can match, a number or boolean as the string it converts to.
+// Any other value, such as null, an object or an array, matches nothing,
+// not even the glob *.
+function text(val: any): string | undefined {
+  var type = typeof val
+  return 'string' === type
+    ? val
+    : 'number' === type || 'boolean' === type
+      ? String(val)
+      : void 0
+}
+
+// The string that add stores for a pattern's value, so that remove finds
+// what add stored. null and undefined are no value, and a value that cannot
+// convert matches nothing.
+function fixtext(val: any): string | undefined {
+  if (null == val) return void 0
+  try {
+    return String(val)
+  } catch (e) {
+    return void 0
+  }
+}
+
+// A glob for the values that a partial pattern accepts for a key: a string
+// or an array of them. A value that cannot be read as text accepts none.
+function glob(spec: any) {
+  try {
+    return Gex(spec)
+  } catch (e) {
+    return Gex([])
+  }
+}
+
+// Define rather than assign, so that a key named __proto__ is an ordinary
+// property of the object.
+function define(obj: any, key: string, val: any) {
+  Object.defineProperty(obj, key, {
+    value: val,
+    enumerable: true,
+    writable: true,
+    configurable: true,
+  })
+}
+
 function Patrun(custom?: any) {
   custom = custom || {}
 
@@ -95,7 +169,7 @@ function Patrun(custom?: any) {
         // add_mv(keymap, key, mv)
 
         if (mv) {
-          var g = (keymap.g = keymap.g || {})
+          var g = (keymap.g = keymap.g || strmap())
           var ga = (g[key] = g[key] || [])
           mv = (ga.find((gmv: MatchValue) => gmv.same(mv)) ||
             (ga.push(mv), mv)) as MatchValue
@@ -108,10 +182,10 @@ function Patrun(custom?: any) {
       // End of key path reached, so this is a new key, ordered last
       else if (!keymap.k) {
         keymap.k = key
-        keymap.v = {}
+        keymap.v = strmap()
 
         if (mv) {
-          var g = (keymap.g = keymap.g || {})
+          var g = (keymap.g = keymap.g || strmap())
           var ga = (g[key] = g[key] || [])
           mv = (ga.find((gmv: MatchValue) => gmv.same(mv)) ||
             (ga.push(mv), mv)) as MatchValue
@@ -144,14 +218,14 @@ function Patrun(custom?: any) {
         reach(keymap.s, reached)
 
         if (keymap.g) {
-          keymap.g = {}
+          keymap.g = strmap()
         }
 
         keymap.k = key
-        keymap.v = {}
+        keymap.v = strmap()
 
         if (mv) {
-          var g = (keymap.g = keymap.g || {})
+          var g = (keymap.g = keymap.g || strmap())
           var ga = (g[key] = g[key] || [])
           mv = (ga.find((gmv: MatchValue) => gmv.same(mv)) ||
             (ga.push(mv), mv)) as MatchValue
@@ -191,6 +265,7 @@ function Patrun(custom?: any) {
   // the one with the most key/value pairs. Patterns with equally many pairs
   // are ranked by their keys in alphabetical order, then by an exact value
   // over a matcher, then by the order in which the matchers were added.
+  // Only a string, number or boolean in the subject can match a pair.
   //
   // Each step down the tree matches one more pair, so the depth of a node is
   // the number of pairs in its pattern. The search is depth first, in ranking
@@ -239,21 +314,22 @@ function Patrun(custom?: any) {
       // unless nothing from here on could beat the best match.
       while (keymap && keymap.v && !(depth + keymap.m <= beat)) {
         var key = keymap.k
-        var val = pat[key]
+        var val = prop(pat, key)
 
         if (void 0 !== val) {
+          var txt = text(val)
           var ga = keymap.g && keymap.g[key]
-          var galen = ga ? ga.length : 0
+          var galen = void 0 === txt || !ga ? 0 : ga.length
 
           // Matching operation is either string equality (by prop lookup)
-          // or a matcher, such as gex.
+          // or a matcher, such as gex. Both see the value as text.
           if (0 === alt) {
-            node = keymap.v[val]
+            node = void 0 === txt ? void 0 : keymap.v[txt]
             alt = 1
           }
 
           while (!node && alt <= galen) {
-            if (ga[alt - 1].match(val)) {
+            if (ga[alt - 1].match(txt)) {
               node = ga[alt - 1].keymap
             }
             alt++
@@ -322,13 +398,13 @@ function Patrun(custom?: any) {
       var key = keymap.k
 
       if (keymap.v) {
-        var val = pat[key]
-        var nextkeymap = keymap.v[val]
+        var txt = text(prop(pat, key))
+        var nextkeymap = void 0 === txt ? void 0 : keymap.v[txt]
 
-        if (!nextkeymap && keymap.g && keymap.g[key]) {
+        if (!nextkeymap && void 0 !== txt && keymap.g && keymap.g[key]) {
           var ga = keymap.g[key]
           for (var gi = 0; gi < ga.length; gi++) {
-            if (ga[gi].match(val)) {
+            if (ga[gi].match(txt)) {
               nextkeymap = ga[gi].keymap
               break
             }
@@ -369,18 +445,20 @@ function Patrun(custom?: any) {
     var keymap = top
     var data = null
     var key
-    var path = []
+    var path: any[] = []
 
     do {
       key = keymap.k
 
       // console.log('keymap v g', keymap.v, keymap.g)
       if (keymap.v || keymap.g) {
+        var txt = fixtext(prop(pat, key))
+
         if (keymap.v) {
-          var nextkeymap = keymap.v[pat[key]]
+          var nextkeymap = void 0 === txt ? void 0 : keymap.v[txt]
 
           if (nextkeymap) {
-            path.push({ km: keymap, v: pat[key] })
+            path.push({ km: keymap, v: txt })
           }
         }
 
@@ -388,8 +466,8 @@ function Patrun(custom?: any) {
           let mvs: MatchValue[] = keymap.g[key] || []
           for (let mvi = 0; mvi < mvs.length; mvi++) {
             // TODO: should parse!
-            if (mvs[mvi].fix === pat[key]) {
-              path.push({ km: keymap, v: pat[key], mv: mvs[mvi] })
+            if (mvs[mvi].fix === txt) {
+              path.push({ km: keymap, v: txt, mv: mvs[mvi] })
               nextkeymap = mvs[mvi].keymap
               break
             }
@@ -425,21 +503,16 @@ function Patrun(custom?: any) {
     function descend(keymap: any, match: any, missing: any, acc: any) {
       if (keymap.v) {
         var key = keymap.k
-        var gexval = Gex(
-          pat ? (null == pat[key] ? (exact ? null : '*') : pat[key]) : '*',
-        )
+        var want = prop(pat, key)
+        var gexval = glob(null == want ? (exact ? null : '*') : want)
         var itermatch = { ...match }
         var itermissing = { ...missing }
         var nextkeymap
 
         for (var val in keymap.v) {
-          if (
-            val === pat[key] ||
-            (!exact && null == pat[key]) ||
-            gexval.on(val)
-          ) {
+          if (val === want || (!exact && null == want) || gexval.on(val)) {
             var valitermatch = { ...itermatch }
-            valitermatch[key] = val
+            define(valitermatch, key, val)
 
             var valitermissing = { ...itermissing }
             delete valitermissing[key]

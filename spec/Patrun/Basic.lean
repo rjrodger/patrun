@@ -1,0 +1,119 @@
+/-!
+# The definition
+
+What a patrun matcher answers, for patterns whose values are exact
+strings. Globs and intervals are outside it.
+
+The definition says what the right answer is, as relations over the
+table of patterns that hold data, and not how to compute it. A matcher
+is a function from patterns to the data each holds, if any, whatever the
+order in which the patterns were added. `Patrun.Model` computes the same
+answers and proves that they are the ones defined here.
+-/
+
+namespace Patrun
+
+/-- A key. Both ports hold keys as strings. -/
+abbrev Key := String
+
+/-- A value. The TypeScript port converts a pattern's values to strings
+when it stores them, and the Go port takes strings. -/
+abbrev Val := String
+
+/-- A pattern: key/value pairs. -/
+abbrev Pattern := List (Key × Val)
+
+/-- A pattern is canonical when its keys ascend strictly. Each key then
+appears once, and two canonical patterns with the same pairs are the same
+list. The definition speaks only of canonical patterns: a pattern added
+in any order of keys is stored as its canonical form. -/
+def Pattern.Canonical (p : Pattern) : Prop :=
+  p.Pairwise (fun a b => a.1 < b.1)
+
+/-- The keys of a pattern, in its order. -/
+def Pattern.keys (p : Pattern) : List Key :=
+  p.map (·.1)
+
+/-- What find is asked about: the value a subject has for each key, if
+any. The README says which of a JavaScript object's properties give
+values. -/
+abbrev Subject := Key → Option Val
+
+/-- A pattern matches a subject when the subject has every pair of the
+pattern. Keys of the subject that the pattern lacks make no difference. -/
+def Matches (p : Pattern) (s : Subject) : Prop :=
+  ∀ kv ∈ p, s kv.1 = some kv.2
+
+/-- The order in which find prefers patterns. More pairs come first. Of
+patterns with as many pairs, the one whose keys come first, compared key
+by key in alphabetical order, comes first. Two distinct patterns that
+match the same subject always come in one order or the other, as
+`Before.total` shows, so no order of adding is needed to break a tie. -/
+def Before (p q : Pattern) : Prop :=
+  q.length < p.length ∨ (p.length = q.length ∧ p.keys < q.keys)
+
+/-- The state of a matcher: the data, if any, held at each pattern. -/
+abbrev Table (α : Type) := Pattern → Option α
+
+section
+
+variable {α : Type}
+
+/-- `add` stores data at a pattern. Adding no data, as `null` in
+TypeScript or `nil` in Go, leaves the pattern holding nothing, which is
+also what `remove` does. -/
+def Table.add (t : Table α) (p : Pattern) (d : Option α) : Table α :=
+  fun q => if q = p then d else t q
+
+/-- A canonical pattern that holds data and matches the subject. -/
+def Candidate (t : Table α) (s : Subject) (p : Pattern) (d : α) : Prop :=
+  p.Canonical ∧ t p = some d ∧ Matches p s
+
+/-- What find answers: the data of the candidate that comes before every
+other candidate, or nothing when there is no candidate. -/
+def Find (t : Table α) (s : Subject) : Option α → Prop
+  | some d => ∃ p, Candidate t s p d ∧
+      ∀ q e, Candidate t s q e → q ≠ p → Before p q
+  | none => ∀ q e, ¬ Candidate t s q e
+
+/-- A pattern covers a subject when it has every key the subject has a
+value for. -/
+def Covers (p : Pattern) (s : Subject) : Prop :=
+  ∀ k v, s k = some v → k ∈ p.keys
+
+/-- What findexact answers: the data of the candidate that covers the
+subject, so that its pairs are exactly the subject's, or nothing. -/
+def FindExact (t : Table α) (s : Subject) : Option α → Prop
+  | some d => ∃ p, Candidate t s p d ∧ Covers p s
+  | none => ∀ q e, Candidate t s q e → ¬ Covers q s
+
+/-- What find answers with `collect` and without `exact`: the data of
+every candidate, in the order of their keys, compared key by key, where
+a pattern whose keys begin another's comes first. This is the order in
+which both ports walk their trees. -/
+def Collect (t : Table α) (s : Subject) (ds : List α) : Prop :=
+  ∃ ps : List (Pattern × α),
+    ps.map (·.2) = ds ∧
+    (∀ p d, (p, d) ∈ ps ↔ Candidate t s p d) ∧
+    ps.Pairwise (fun a b => a.1.keys < b.1.keys)
+
+/-- A pattern contains a partial pattern when it has every pair of it. -/
+def Pattern.Contains (p part : Pattern) : Prop :=
+  ∀ kv ∈ part, kv ∈ p
+
+/-- The order of `list`: pair by pair, by key and then by value, where a
+pattern whose pairs begin another's comes first. As each pattern is
+canonical, comparing its pairs laid end to end gives that order. -/
+def Pattern.listKey (p : Pattern) : List String :=
+  p.flatMap (fun kv => [kv.1, kv.2])
+
+/-- What list answers for a partial pattern: every canonical pattern
+that holds data and contains it, with its data, in the order of
+`listKey`. -/
+def Listing (t : Table α) (part : Pattern) (es : List (Pattern × α)) : Prop :=
+  (∀ p d, (p, d) ∈ es ↔ p.Canonical ∧ t p = some d ∧ p.Contains part) ∧
+  es.Pairwise (fun a b => a.1.listKey < b.1.listKey)
+
+end
+
+end Patrun

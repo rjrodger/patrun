@@ -1,4 +1,4 @@
-.PHONY: all build test clean build-ts build-go test-ts test-go clean-ts clean-go publish-go tags-go reset
+.PHONY: all build test clean build-ts build-go test-ts test-go clean-ts clean-go publish-go tags-go reset spec
 
 all: build test
 
@@ -27,6 +27,13 @@ test-go:
 
 clean-go:
 	cd go && go clean
+
+# The definition (spec/), with Lean 4.24.1: check every proof, check the
+# shared rows against the definition, and write the rows it generates.
+spec:
+	cd spec && lake build
+	cd spec && lake exe oracle rows > ../test/data/spec.tsv
+	cd spec && lake exe oracle check ../test/data
 
 # Publish Go module: make publish-go V=0.1.7
 publish-go: test-go
