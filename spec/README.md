@@ -112,14 +112,14 @@ Both ports, so the rows avoid these:
 
 1. `list` with a partial pattern that has pairs also lists the empty
    pattern `{}`, if it holds data. Every other pattern must have the
-   partial's pairs.
+   partial's pairs. Issue #30.
 2. `remove({})` does nothing, so the data of the empty pattern cannot be
-   removed.
+   removed. Issue #31.
 3. `remove` of a pattern that was never added can remove another. After
    `add({a:1})` and `add({a:1,b:2})`, `remove({a:1,c:3})` removes the
-   data of `{a:1}`.
+   data of `{a:1}`. Issue #31.
 
-TypeScript only, where Go agrees with the definition:
+TypeScript only, where Go agrees with the definition, all in issue #32:
 
 4. `list` gives a key's values in the order they were added, with
    integer-like values first in numeric order. The definition and Go sort
