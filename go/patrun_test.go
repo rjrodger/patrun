@@ -456,3 +456,22 @@ func TestMostSpecificReference(t *testing.T) {
 		}
 	}
 }
+
+// A glob that is not valid UTF-8 cannot be compiled to a regexp, so it is
+// an exact value, and adding it does not panic.
+func TestGexInvalidUTF8(t *testing.T) {
+	pr := New(Options{Gex: true})
+	bad := "\xff*"
+	data := "BAD"
+	pr.Add(map[string]string{"a": bad}, &data)
+
+	if r, ok := pr.Find(map[string]string{"a": bad}); !ok || *r != "BAD" {
+		t.Errorf("Find(a=%q) expected BAD, got %v", bad, r)
+	}
+	if r, ok := pr.Find(map[string]string{"a": "\xffx"}); ok {
+		t.Errorf("Find(a=%q) expected no match, got %q", "\xffx", *r)
+	}
+	if l := pr.List(nil); len(l) != 1 || l[0].Data != "BAD" {
+		t.Errorf("List() expected the pattern, got %v", l)
+	}
+}

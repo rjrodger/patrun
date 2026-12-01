@@ -1,0 +1,109 @@
+# Keys and values that name members of Object.prototype, such as __proto__,
+# constructor and toString, are strings like any other. A subject has such a
+# key only if it sets it.
+# Columns: operation	pattern (JSON)	data	expected	options (JSON, optional)
+
+# The first pattern on a key, with the value __proto__
+add	{"a":"__proto__"}	P
+find	{"a":"__proto__"}	P
+findexact	{"a":"__proto__"}	P
+find	{"a":"1"}	null
+find	{}	null
+collect	{"a":"__proto__"}	["P"]
+list	{}	[{"match":{"a":"__proto__"},"data":"P"}]
+clear
+
+# Later patterns on the same key, added in sorted order so that both ports
+# list them alike
+add	{"a":"1"}	A
+add	{"a":"__proto__"}	P
+add	{"a":"constructor"}	C
+add	{"a":"hasOwnProperty"}	H
+add	{"a":"toString","b":"1"}	T
+find	{"a":"1"}	A
+find	{"a":"__proto__"}	P
+find	{"a":"constructor"}	C
+find	{"a":"hasOwnProperty"}	H
+find	{"a":"toString","b":"1"}	T
+find	{"a":"toString"}	null
+find	{"a":"valueOf"}	null
+find	{"a":"prototype"}	null
+find	{"a":"__defineGetter__"}	null
+find	{"a":"2"}	null
+findexact	{"a":"__proto__"}	P
+findexact	{"a":"toString","b":"1"}	T
+findexact	{"a":"toString"}	null
+collect	{"a":"__proto__","b":"1"}	["P"]
+collect	{"a":"toString","b":"1"}	["T"]
+list	{}	[{"match":{"a":"1"},"data":"A"},{"match":{"a":"__proto__"},"data":"P"},{"match":{"a":"constructor"},"data":"C"},{"match":{"a":"hasOwnProperty"},"data":"H"},{"match":{"a":"toString","b":"1"},"data":"T"}]
+list	{"a":"constructor"}	[{"match":{"a":"constructor"},"data":"C"}]
+list	{"a":"__proto__"}	[{"match":{"a":"__proto__"},"data":"P"}]
+clear
+
+# The values are stored in the matcher only, so a second matcher without
+# them finds nothing for them
+add	{"a":"1"}	A2
+find	{"a":"__proto__"}	null
+find	{"a":"constructor"}	null
+find	{"a":"toString","b":"1"}	null
+find	{"a":"1"}	A2
+clear
+
+# Removing such a value removes that pattern only
+add	{"a":"1"}	A
+add	{"a":"__proto__"}	P
+add	{"a":"constructor"}	C
+remove	{"a":"__proto__"}
+remove	{"a":"toString"}
+find	{"a":"__proto__"}	null
+find	{"a":"constructor"}	C
+find	{"a":"1"}	A
+list	{}	[{"match":{"a":"1"},"data":"A"},{"match":{"a":"constructor"},"data":"C"}]
+clear
+
+# Keys, with patterns on later keys behind them
+add	{"__proto__":"1"}	P
+add	{"constructor":"1"}	C
+add	{"toString":"1","x":"1"}	TX
+add	{"x":"1"}	X
+find	{"__proto__":"1"}	P
+find	{"constructor":"1"}	C
+find	{"toString":"1","x":"1"}	TX
+find	{"x":"1"}	X
+find	{"constructor":"2","x":"1"}	X
+find	{"toString":"2","x":"1"}	X
+find	{}	null
+find	{"a":"1"}	null
+findexact	{"x":"1"}	X
+findexact	{"constructor":"1"}	C
+findexact	{"constructor":"1","x":"1"}	null
+collect	{"constructor":"1","toString":"1","x":"1"}	["C","TX","X"]
+list	{}	[{"match":{"__proto__":"1"},"data":"P"},{"match":{"constructor":"1"},"data":"C"},{"match":{"toString":"1","x":"1"},"data":"TX"},{"match":{"x":"1"},"data":"X"}]
+list	{"x":"1"}	[{"match":{"toString":"1","x":"1"},"data":"TX"},{"match":{"x":"1"},"data":"X"}]
+clear	{}		{"gex":true}
+
+# gex: a glob on such a key matches only a subject that sets the key
+add	{"__proto__":"*"}	P
+add	{"constructor":"x*"}	C
+add	{"toString":"?"}	T
+find	{}	null
+find	{"a":"1"}	null
+find	{"__proto__":"1"}	P
+find	{"constructor":"xy"}	C
+find	{"constructor":"y"}	null
+find	{"toString":"1"}	T
+find	{"toString":"12"}	null
+collect	{}	[]
+clear	{}		{"gex":true}
+
+# gex: such values beside globs on the same key
+add	{"a":"*"}	AS
+add	{"a":"__proto__"}	P
+add	{"a":"constructor","b":"1"}	CB
+find	{"a":"__proto__"}	P
+find	{"a":"constructor","b":"1"}	CB
+find	{"a":"constructor"}	AS
+find	{"a":"toString"}	AS
+find	{"a":"1"}	AS
+find	{}	null
+clear

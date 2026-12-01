@@ -152,6 +152,9 @@ matched pair, so the pattern with the most pairs wins. Between
 patterns with the same number of pairs, an exact value beats a glob,
 and of two globs for the same key the one added first wins.
 
+A glob must be valid UTF-8 to be compiled. A value with `*` or `?`
+that is not valid UTF-8 is an exact value instead.
+
 ### Match numeric intervals
 
 Enable the `Interval` matcher for numeric-range pattern values:

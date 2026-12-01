@@ -290,7 +290,8 @@ its associated `data`. Returns the matcher for chaining.
 ### `.find(subject, exact?, collect?)`
 
 Look up the most-specific match for `subject`. Unknown keys in
-`subject` are ignored.
+`subject` are ignored. Only string, number and boolean values in
+`subject` can match: see [Strings everywhere](#strings-everywhere).
 
 - `exact` *(boolean, default `false`)* — require all pattern keys to
   be present and equal in `subject`.
@@ -378,6 +379,17 @@ matching logic simple and avoids surprises around `==` vs `===` /
 type coercion. If you need numeric-range matching, the Go port
 includes an `Interval` matcher (the JS port currently only ships
 gex).
+
+Only a string, a number or a boolean in a subject can match. A number
+or a boolean matches as the string it converts to, so `{ a: 1 }`
+matches the pattern `{ a: '1' }`. Any other value, such as `null`, an
+object or an array, matches nothing, not even the glob `*`.
+
+Keys and values that name members of `Object.prototype`, such as
+`__proto__`, `constructor` or `toString`, are strings like any other.
+They are stored inside the matcher only, so adding them cannot change
+other objects. A subject has such a key only if it sets it, or
+inherits it from somewhere other than `Object.prototype`.
 
 ### Why not "just write `if` statements"?
 
