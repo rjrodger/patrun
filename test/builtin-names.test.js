@@ -358,13 +358,17 @@ describe('builtin-names', function () {
     var protoNames = Object.getOwnPropertyNames(Object.prototype).sort()
 
     ;[false, true].forEach(function (gex) {
-      var isglob = (fix) => gex && /[*?]/.test(fix)
+      // How a pattern's value matches, in ranking order: 0 exactly, 1 as a
+      // glob, 2 as the star, which is the same with or without gex.
+      var kind = (fix) => ('*' === fix ? 2 : gex && /[*?]/.test(fix) ? 1 : 0)
+      var isglob = (fix) => 1 === kind(fix)
       var matches = (fix, val) =>
         void 0 !== val &&
-        (isglob(fix) ? null != Patrun.Gex(fix).on(val) : fix === val)
+        (2 === kind(fix) ||
+          (isglob(fix) ? null != Patrun.Gex(fix).on(val) : fix === val))
 
-      var vals = ['1', '__proto__', 'constructor', 'toString']
-      if (gex) vals = vals.concat(['*', '_*', 'c*', '?'])
+      var vals = ['1', '__proto__', 'constructor', 'toString', '*']
+      if (gex) vals = vals.concat(['_*', 'c*', '?'])
 
       for (var round = 0; round < 1500; round++) {
         var pm = Patrun(gex ? { gex: true } : {})
@@ -409,8 +413,8 @@ describe('builtin-names', function () {
                 var k = x.keys[i]
                 if (k !== y.keys[i]) return k < y.keys[i] ? -1 : 1
                 if (x.pat[k] === y.pat[k]) continue
-                if (isglob(x.pat[k]) !== isglob(y.pat[k])) {
-                  return isglob(x.pat[k]) ? 1 : -1
+                if (kind(x.pat[k]) !== kind(y.pat[k])) {
+                  return kind(x.pat[k]) - kind(y.pat[k])
                 }
                 return x.rank[k] - y.rank[k]
               }

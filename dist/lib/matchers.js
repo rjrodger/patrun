@@ -13,8 +13,10 @@ const gex_1 = require("gex");
 class GexMatcher {
     constructor() {
     }
+    // A lone star is not a glob: it is patrun's own value for any value, and
+    // patrun never hands it to a matcher.
     make(key, fix) {
-        if ('string' === typeof fix && fix.match(/[*?]/)) {
+        if ('string' === typeof fix && '*' !== fix && fix.match(/[*?]/)) {
             let gex = (0, gex_1.Gex)(fix);
             return {
                 kind: 'gex',

@@ -1,5 +1,7 @@
 # Star backtrack and key insertion ordering tests
 # These target uncovered code paths for star path traversal
+# The star path here is the skip path of the tree, which holds the patterns
+# without a key. It is not the pattern value *, whose rows are in star.tsv.
 
 # Star backtrack: when a key doesn't match, follow star path
 add	{"a":"1","c":"1"}	AC11

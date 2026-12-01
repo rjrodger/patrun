@@ -12,6 +12,11 @@ const matchers_1 = require("./lib/matchers");
 const enumerable = Object.prototype.propertyIsEnumerable;
 const hasOwn = Object.prototype.hasOwnProperty;
 const objproto = Object.prototype;
+// The pattern value that takes any value: a subject matches it if it has a
+// value for the key, whatever the value, and does not if it has none. It
+// is stored in the tree as a value like any other, and is never a
+// matcher's, so it means the same with or without gex.
+const STAR = '*';
 // A map keyed by the values or keys of patterns, with no prototype. Every
 // string is then an ordinary key, __proto__ and constructor among them: a
 // lookup never finds an inherited member, and a store never reaches
@@ -57,6 +62,15 @@ function fixtext(val) {
     catch (e) {
         return void 0;
     }
+}
+// The values of a key, with the star after the exact values, as it ranks.
+function starlast(vals) {
+    var si = vals.indexOf(STAR);
+    if (-1 < si) {
+        vals.splice(si, 1);
+        vals.push(STAR);
+    }
+    return vals;
 }
 // A glob for the values that a partial pattern accepts for a key: a string
 // or an array of them. A value that cannot be read as text accepts none.
@@ -105,6 +119,17 @@ function Patrun(custom) {
             keymap.m = pairs;
         }
     }
+    // The node for a value of a keymap's key, made if need be. The star's
+    // node is also noted on the keymap itself, as find looks for it at every
+    // key it matches. Like the reach, the note is not enumerable, so the
+    // tree reads the same through top and toJSON.
+    function valnode(keymap, fix) {
+        var node = keymap.v[fix] || (keymap.v[fix] = {});
+        if (STAR === fix && void 0 === keymap.a) {
+            Object.defineProperty(keymap, 'a', { value: node, writable: true });
+        }
+        return node;
+    }
     self.add = function (pat, data) {
         pat = { ...pat };
         var customizer = 'function' === typeof custom ? custom.call(self, pat, data) : null;
@@ -122,7 +147,10 @@ function Patrun(custom) {
             // console.log('L', i, keys.length)
             var key = keys[i];
             var fix = pat[key];
-            let mv = matchers.reduce((m, t) => m || t.make(key, fix), undefined);
+            // The star is not a matcher's value.
+            let mv = STAR === fix
+                ? undefined
+                : matchers.reduce((m, t) => m || t.make(key, fix), undefined);
             // if (mv) mv.val$ = fix
             // This pattern has this many pairs still to match from here.
             var reached = keymap.m;
@@ -141,7 +169,7 @@ function Patrun(custom) {
                     keymap = mv.keymap || (mv.keymap = {});
                 }
                 else {
-                    keymap = valmap[fix] || (valmap[fix] = {});
+                    keymap = valnode(keymap, fix);
                 }
             }
             // End of key path reached, so this is a new key, ordered last
@@ -156,7 +184,7 @@ function Patrun(custom) {
                     keymap = mv.keymap || (mv.keymap = {});
                 }
                 else {
-                    keymap = keymap.v[fix] = {};
+                    keymap = valnode(keymap, fix);
                 }
             }
             // Insert key orders before next existing key in path, so insert
@@ -175,8 +203,16 @@ function Patrun(custom) {
                 if (g) {
                     keymap.s.g = g;
                 }
-                // The keys moved along the star path keep their own reach.
+                // The keys moved along the skip path keep their own reach, and
+                // the note of their star.
                 reach(keymap.s, reached);
+                if (void 0 !== keymap.a) {
+                    Object.defineProperty(keymap.s, 'a', {
+                        value: keymap.a,
+                        writable: true,
+                    });
+                    keymap.a = void 0;
+                }
                 if (keymap.g) {
                     keymap.g = strmap();
                 }
@@ -190,10 +226,10 @@ function Patrun(custom) {
                     keymap = mv.keymap || (mv.keymap = {});
                 }
                 else {
-                    keymap = keymap.v[fix] = {};
+                    keymap = valnode(keymap, fix);
                 }
             }
-            // Follow star path
+            // Follow skip path: the patterns that do not have this key
             else {
                 keymap = keymap.s || (keymap.s = {});
                 // NOTE: current key is still not inserted
@@ -217,8 +253,9 @@ function Patrun(custom) {
     // Find the data of the most specific pattern that matches the subject:
     // the one with the most key/value pairs. Patterns with equally many pairs
     // are ranked by their keys in alphabetical order, then by an exact value
-    // over a matcher, then by the order in which the matchers were added.
-    // Only a string, number or boolean in the subject can match a pair.
+    // over a matcher, then by the order in which the matchers were added,
+    // then by a matcher over the star. Only a string, number or boolean in
+    // the subject can match a pair, the star's included.
     //
     // Each step down the tree matches one more pair, so the depth of a node is
     // the number of pairs in its pattern. The search is depth first, in ranking
@@ -238,7 +275,7 @@ function Patrun(custom) {
         var best = null;
         var beat = exact ? patlen - 1 : -1;
         var keymap = null;
-        var alt = 0; // next alternative at keymap: 0 is the exact value, then matchers
+        var alt = 0; // next alternative at keymap: the exact value, matchers, the star
         var depth = 0; // pairs matched on the current path
         var pending = []; // untried alternatives: keymap, alt, depth
         var node = top; // the node just reached; the root matches any subject
@@ -266,34 +303,44 @@ function Patrun(custom) {
                 var val = prop(pat, key);
                 if (void 0 !== val) {
                     var txt = text(val);
-                    var ga = keymap.g && keymap.g[key];
-                    var galen = void 0 === txt || !ga ? 0 : ga.length;
-                    // Matching operation is either string equality (by prop lookup)
-                    // or a matcher, such as gex. Both see the value as text.
-                    if (0 === alt) {
-                        node = void 0 === txt ? void 0 : keymap.v[txt];
-                        alt = 1;
-                    }
-                    while (!node && alt <= galen) {
-                        if (ga[alt - 1].match(txt)) {
-                            node = ga[alt - 1].keymap;
+                    if (void 0 !== txt) {
+                        var ga = keymap.g && keymap.g[key];
+                        var galen = ga ? ga.length : 0;
+                        // The alternatives for a key, in ranking order: the exact value
+                        // (by prop lookup), then the matchers, such as gex, in the order
+                        // they were added, then the star, which takes any value. All
+                        // see the value as text. The star's own text is no exact value.
+                        if (0 === alt) {
+                            node = STAR === txt ? void 0 : keymap.v[txt];
+                            alt = 1;
                         }
-                        alt++;
-                    }
-                    if (node) {
-                        // Still to try from here: the other matchers for this key, and
-                        // then the patterns that do not have this key (the star trail).
-                        if (alt <= galen) {
-                            pending.push(keymap, alt, depth);
+                        while (!node && alt <= galen) {
+                            if (ga[alt - 1].match(txt)) {
+                                node = ga[alt - 1].keymap;
+                            }
+                            alt++;
                         }
-                        else if (keymap.s && !exact) {
-                            pending.push(keymap.s, 0, depth);
+                        var any = keymap.a;
+                        if (!node && alt === galen + 1) {
+                            node = any;
+                            alt++;
                         }
-                        break;
+                        if (node) {
+                            // Still to try from here: the other matchers for this key,
+                            // the star, and then the patterns that do not have this key
+                            // (the skip trail).
+                            if (alt <= galen || (alt === galen + 1 && any)) {
+                                pending.push(keymap, alt, depth);
+                            }
+                            else if (keymap.s && !exact) {
+                                pending.push(keymap.s, 0, depth);
+                            }
+                            break;
+                        }
                     }
                     // The subject has a value for this key, but nothing here matches
                     // it. An exact find fails if the key is one that it must match.
-                    // Otherwise follow the star trail.
+                    // Otherwise follow the skip trail.
                     if (exact && enumerable.call(pat, key))
                         break;
                 }
@@ -320,13 +367,14 @@ function Patrun(custom) {
         return data;
     };
     // The data along the first trail through the tree that the subject
-    // matches, widest first. At each key only the first value or matcher that
-    // matches is taken, and patterns without that key are tried only if the
-    // trail ends without data. This is find with both exact and collect.
+    // matches, widest first. At each key only the first that matches is
+    // taken, of the exact value, the matchers and the star, and patterns
+    // without that key are tried only if the trail ends without data. This is
+    // find with both exact and collect.
     function trail(pat) {
         var keymap = top;
         var data = void 0 === top.d ? null : top.d;
-        var stars = [];
+        var skips = [];
         var collection = [];
         if (void 0 !== top.d) {
             collection.push(top.d);
@@ -335,7 +383,7 @@ function Patrun(custom) {
             var key = keymap.k;
             if (keymap.v) {
                 var txt = text(prop(pat, key));
-                var nextkeymap = void 0 === txt ? void 0 : keymap.v[txt];
+                var nextkeymap = void 0 === txt || STAR === txt ? void 0 : keymap.v[txt];
                 if (!nextkeymap && void 0 !== txt && keymap.g && keymap.g[key]) {
                     var ga = keymap.g[key];
                     for (var gi = 0; gi < ga.length; gi++) {
@@ -345,9 +393,12 @@ function Patrun(custom) {
                         }
                     }
                 }
+                if (!nextkeymap && void 0 !== txt) {
+                    nextkeymap = keymap.a;
+                }
                 if (nextkeymap) {
                     if (keymap.s) {
-                        stars.push(keymap.s);
+                        skips.push(keymap.s);
                     }
                     data = void 0 === nextkeymap.d ? null : nextkeymap.d;
                     if (void 0 !== nextkeymap.d) {
@@ -355,7 +406,7 @@ function Patrun(custom) {
                     }
                     keymap = nextkeymap;
                 }
-                // no match found for this value, follow star trail
+                // no match found for this value, follow skip trail
                 else {
                     keymap = keymap.s;
                 }
@@ -363,8 +414,8 @@ function Patrun(custom) {
             else {
                 keymap = null;
             }
-            if (null == keymap && 0 < stars.length && null == data) {
-                keymap = stars.pop();
+            if (null == keymap && 0 < skips.length && null == data) {
+                keymap = skips.pop();
             }
         } while (keymap);
         return collection;
@@ -429,7 +480,11 @@ function Patrun(custom) {
                 var itermatch = { ...match };
                 var itermissing = { ...missing };
                 var nextkeymap;
-                for (var val in keymap.v) {
+                var vals = starlast(Object.keys(keymap.v));
+                for (var vi = 0; vi < vals.length; vi++) {
+                    var val = vals[vi];
+                    // A star in the partial pattern is a glob for any value, so it
+                    // asks only that a pattern has the key.
                     if (val === want || (!exact && null == want) || gexval.on(val)) {
                         var valitermatch = { ...itermatch };
                         define(valitermatch, key, val);
@@ -494,17 +549,21 @@ function Patrun(custom) {
             if (n.v || n.s || n.g) {
                 d++;
             }
+            // In ranking order: exact values, then matchers, then the star.
+            function value(p) {
+                o.push('\n');
+                indent(o, d);
+                o.push(p + ' ->');
+                vsc = vs.slice();
+                vsc.push(n.k + '=' + p);
+                walk(n.v[p], o, d + 1, vsc);
+            }
             if (n.v) {
                 // d++
                 var pa = Object.keys(n.v).sort();
                 for (var pi = 0; pi < pa.length; pi++) {
-                    var p = pa[pi];
-                    o.push('\n');
-                    indent(o, d);
-                    o.push(p + ' ->');
-                    vsc = vs.slice();
-                    vsc.push(n.k + '=' + p);
-                    walk(n.v[p], o, d + 1, vsc);
+                    if (STAR !== pa[pi])
+                        value(pa[pi]);
                 }
             }
             if (n.g) {
@@ -521,6 +580,9 @@ function Patrun(custom) {
                         walk(mv.keymap, o, d + 1, vsc);
                     }
                 }
+            }
+            if (n.v && n.v[STAR]) {
+                value(STAR);
             }
             if (n.s) {
                 o.push('\n');

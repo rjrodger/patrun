@@ -314,20 +314,34 @@ func TestMostSpecificReference(t *testing.T) {
 	}
 
 	for _, useGex := range []bool{false, true} {
+		// How a pattern's value matches, in ranking order: 0 exactly, 1 as
+		// a glob, 2 as the star, which is the same with or without gex.
+		kind := func(fix string) int {
+			if fix == "*" {
+				return 2
+			}
+			if useGex && strings.ContainsAny(fix, "*?") {
+				return 1
+			}
+			return 0
+		}
 		isGlob := func(fix string) bool {
-			return useGex && strings.ContainsAny(fix, "*?")
+			return kind(fix) == 1
 		}
 		matches := func(fix string, val string, has bool) bool {
 			if !has {
 				return false
 			}
-			if isGlob(fix) {
+			switch kind(fix) {
+			case 2:
+				return true
+			case 1:
 				return gex.New(fix).Match(val)
 			}
 			return fix == val
 		}
 
-		vals := []string{"1", "2"}
+		vals := []string{"1", "2", "*"}
 		if useGex {
 			vals = []string{"1", "2", "*", "1*", "?"}
 		}
@@ -379,7 +393,8 @@ func TestMostSpecificReference(t *testing.T) {
 			}
 
 			for q := 0; q < 6; q++ {
-				query := randomMap(5, []string{"1", "2"})
+				// now and then a value that is the star's own text
+				query := randomMap(5, []string{"1", "2", "1", "2", "1", "2", "*"})
 
 				var found []refPattern
 				for _, rp := range pats {
@@ -405,8 +420,8 @@ func TestMostSpecificReference(t *testing.T) {
 						if x.pat[k] == y.pat[k] {
 							continue
 						}
-						if isGlob(x.pat[k]) != isGlob(y.pat[k]) {
-							return !isGlob(x.pat[k])
+						if kind(x.pat[k]) != kind(y.pat[k]) {
+							return kind(x.pat[k]) < kind(y.pat[k])
 						}
 						return x.rank[k] < y.rank[k]
 					}
@@ -473,5 +488,76 @@ func TestGexInvalidUTF8(t *testing.T) {
 	}
 	if l := pr.List(nil); len(l) != 1 || l[0].Data != "BAD" {
 		t.Errorf("List() expected the pattern, got %v", l)
+	}
+}
+
+// The star is stored as a value, with or without gex, which makes no
+// matcher for it, and it reads after the exact values, as it ranks.
+func TestStar(t *testing.T) {
+	sp := func(v string) *string { return &v }
+
+	if mv, ok := (&GexMatcher{}).Make("a", "*"); ok || mv != nil {
+		t.Errorf("GexMatcher made a matcher for the star")
+	}
+	if _, ok := (&GexMatcher{}).Make("a", "**"); !ok {
+		t.Errorf("GexMatcher made no matcher for **")
+	}
+
+	for _, opts := range []Options{{}, {Gex: true}, {Interval: true}} {
+		pm := New(opts)
+		pm.Add(map[string]string{"c": "*"}, sp("CS"))
+		pm.Add(map[string]string{"a": "*"}, sp("AS"))
+		pm.Add(map[string]string{"a": "1"}, sp("A1"))
+		pm.Add(map[string]string{"a": "*", "c": "*"}, sp("ASCS"))
+		pm.Add(map[string]string{"b": "*"}, sp("BS"))
+
+		if pm.top.g != nil {
+			t.Errorf("%+v: a matcher was made for the star", opts)
+		}
+
+		want := "a=1 -> <A1>\na=* -> <AS>\na=*, c=* -> <ASCS>\nb=* -> <BS>\nc=* -> <CS>"
+		if got := pm.String(); got != want {
+			t.Errorf("%+v: String() expected %q, got %q", opts, want, got)
+		}
+
+		finds := []struct {
+			query map[string]string
+			want  string
+		}{
+			{map[string]string{"a": "1"}, "A1"},
+			{map[string]string{"a": "2"}, "AS"},
+			{map[string]string{"a": ""}, "AS"},
+			{map[string]string{"a": "*"}, "AS"},
+			{map[string]string{"b": "2"}, "BS"},
+			{map[string]string{"c": "2"}, "CS"},
+			{map[string]string{"a": "2", "b": "2"}, "AS"},
+			{map[string]string{"b": "2", "c": "2"}, "BS"},
+			{map[string]string{"a": "2", "c": "2"}, "ASCS"},
+			{map[string]string{"a": "1", "c": "2"}, "ASCS"},
+			{map[string]string{"d": "2"}, "null"},
+			{map[string]string{}, "null"},
+		}
+		for _, f := range finds {
+			got := "null"
+			if res, ok := pm.Find(f.query); ok {
+				got = *res
+			}
+			if got != f.want {
+				t.Errorf("%+v: Find(%v) expected %q, got %q", opts, f.query, f.want, got)
+			}
+		}
+
+		got := strings.Join(pm.Collect(map[string]string{"a": "1", "b": "2", "c": "2"}), ",")
+		if got != "A1,AS,ASCS,BS,CS" {
+			t.Errorf("%+v: Collect expected A1,AS,ASCS,BS,CS, got %s", opts, got)
+		}
+
+		var listed []string
+		for _, e := range pm.List(map[string]string{"a": "*"}) {
+			listed = append(listed, e.Data)
+		}
+		if strings.Join(listed, ",") != "A1,AS,ASCS" {
+			t.Errorf("%+v: List(a=*) expected A1,AS,ASCS, got %v", opts, listed)
+		}
 	}
 }

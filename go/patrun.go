@@ -2,9 +2,10 @@
 //
 // Patterns are sets of key-value pairs. A pattern matches a query if all
 // keys in the pattern are present in the query with the same values.
+// A pattern value of "*" takes any value: the query need only have the key.
 // When multiple patterns match, the most specific (most keys matched) wins.
 // Patterns that match equally many keys are ranked by their keys in
-// alphabetical order.
+// alphabetical order, and then an exact value ranks before "*".
 package patrun
 
 import (
@@ -17,6 +18,12 @@ import (
 )
 
 const Version = "0.1.1"
+
+// star is the pattern value that takes any value: a query matches it if it
+// has the key, whatever the value, and does not if it lacks the key. It is
+// stored in the tree as a value like any other, and is never a matcher's,
+// so it means the same with or without the gex matcher.
+const star = "*"
 
 // Matcher produces MatchValues for pattern values that it recognises.
 type Matcher interface {
@@ -49,9 +56,13 @@ type ListEntry struct {
 type keymap struct {
 	k string            // current key name
 	v map[string]*keymap // value -> sub-trie (exact matches)
-	s *keymap            // star path (skip this key)
+	s *keymap            // skip path (patterns without this key)
 	g map[string][]MatchValue // gex/interval matchers per key
 	d *string           // data stored here (nil = no data)
+
+	// The star's node, v["*"], if this key has it. find looks for it at
+	// every key it matches.
+	a *keymap
 
 	// The most pairs that any pattern can still match from this point of
 	// the tree on. find uses this to leave branches that cannot do better
@@ -107,12 +118,14 @@ func (p *Patrun) Add(pat map[string]string, data *string) *Patrun {
 		key := keys[i]
 		fix := pat[key]
 
-		// Try matchers
+		// Try matchers. The star is not a matcher's value.
 		var mv MatchValue
-		for _, m := range p.matchers {
-			if v, ok := m.Make(key, fix); ok {
-				mv = v
-				break
+		if fix != star {
+			for _, m := range p.matchers {
+				if v, ok := m.Make(key, fix); ok {
+					mv = v
+					break
+				}
 			}
 		}
 
@@ -127,10 +140,7 @@ func (p *Patrun) Add(pat map[string]string, data *string) *Patrun {
 			if mv != nil {
 				km = p.addMV(km, key, mv)
 			} else {
-				if km.v[fix] == nil {
-					km.v[fix] = &keymap{}
-				}
-				km = km.v[fix]
+				km = km.value(fix)
 			}
 			i++
 		} else if km.k == "" {
@@ -141,8 +151,7 @@ func (p *Patrun) Add(pat map[string]string, data *string) *Patrun {
 			if mv != nil {
 				km = p.addMV(km, key, mv)
 			} else {
-				km.v[fix] = &keymap{}
-				km = km.v[fix]
+				km = km.value(fix)
 			}
 			i++
 		} else if key < km.k {
@@ -150,12 +159,15 @@ func (p *Patrun) Add(pat map[string]string, data *string) *Patrun {
 			oldS := km.s
 			oldG := km.g
 
-			// The keys moved along the star path keep their own reach.
+			// The keys moved along the skip path keep their own reach, and
+			// their star.
 			km.s = &keymap{
 				k: km.k,
 				v: km.v,
+				a: km.a,
 				m: reached,
 			}
+			km.a = nil
 
 			if oldS != nil {
 				km.s.s = oldS
@@ -174,12 +186,11 @@ func (p *Patrun) Add(pat map[string]string, data *string) *Patrun {
 			if mv != nil {
 				km = p.addMV(km, key, mv)
 			} else {
-				km.v[fix] = &keymap{}
-				km = km.v[fix]
+				km = km.value(fix)
 			}
 			i++
 		} else {
-			// Follow star path
+			// Follow skip path
 			if km.s == nil {
 				km.s = &keymap{}
 			}
@@ -193,6 +204,20 @@ func (p *Patrun) Add(pat map[string]string, data *string) *Patrun {
 	}
 
 	return p
+}
+
+// value returns the node for a value of this node's key, made if need be,
+// and notes the star's.
+func (km *keymap) value(fix string) *keymap {
+	node := km.v[fix]
+	if node == nil {
+		node = &keymap{}
+		km.v[fix] = node
+	}
+	if fix == star {
+		km.a = node
+	}
+	return node
 }
 
 func (p *Patrun) addMV(km *keymap, key string, mv MatchValue) *keymap {
@@ -248,7 +273,8 @@ type pending struct {
 // find returns the data of the most specific pattern that matches the query:
 // the one with the most key/value pairs. Patterns with equally many pairs
 // are ranked by their keys in alphabetical order, then by an exact value
-// over a matcher, then by the order in which the matchers were added.
+// over a matcher, then by the order in which the matchers were added, then
+// by a matcher over the star.
 //
 // Each step down the tree matches one more pair, so the depth of a node is
 // the number of pairs in its pattern. The search is depth first, in ranking
@@ -273,7 +299,7 @@ func (p *Patrun) find(pat map[string]string, exact bool, collect bool) (*string,
 	}
 
 	var km *keymap
-	alt := 0   // next alternative at km: 0 is the exact value, then matchers
+	alt := 0   // next alternative at km: the exact value, matchers, the star
 	depth := 0 // pairs matched on the current path
 	var todo []pending
 	node := p.top // the node just reached; the root matches any query
@@ -309,9 +335,14 @@ func (p *Patrun) find(pat map[string]string, exact bool, collect bool) (*string,
 					ga = km.g[key]
 				}
 
-				// Try the exact value first, then the gex/interval matchers.
+				// The alternatives for a key, in ranking order: the exact
+				// value, then the gex/interval matchers in the order they
+				// were added, then the star, which takes any value. The
+				// star's own text is no exact value.
 				if alt == 0 {
-					node = km.v[val]
+					if val != star {
+						node = km.v[val]
+					}
 					alt = 1
 				}
 
@@ -322,11 +353,18 @@ func (p *Patrun) find(pat map[string]string, exact bool, collect bool) (*string,
 					alt++
 				}
 
+				any := km.a
+
+				if node == nil && alt == len(ga)+1 {
+					node = any
+					alt++
+				}
+
 				if node != nil {
 					// Still to try from here: the other matchers for this key,
-					// and then the patterns that do not have this key (the
-					// star trail).
-					if alt <= len(ga) {
+					// the star, and then the patterns that do not have this
+					// key (the skip trail).
+					if alt <= len(ga) || (alt == len(ga)+1 && any != nil) {
 						todo = append(todo, pending{km, alt, depth})
 					} else if km.s != nil && !exact {
 						todo = append(todo, pending{km.s, 0, depth})
@@ -335,7 +373,7 @@ func (p *Patrun) find(pat map[string]string, exact bool, collect bool) (*string,
 				}
 
 				// The query has this key, but nothing here matches its value,
-				// so an exact match is impossible. Otherwise follow the star
+				// so an exact match is impossible. Otherwise follow the skip
 				// trail.
 				if exact {
 					break
@@ -463,18 +501,16 @@ func (p *Patrun) listDescend(km *keymap, pat map[string]string, match map[string
 
 	key := km.k
 
-	// Get sorted values for deterministic ordering
-	vals := make([]string, 0, len(km.v))
-	for v := range km.v {
-		vals = append(vals, v)
-	}
-	sort.Strings(vals)
+	// Sorted values for deterministic ordering, the star after the exact
+	// values, as it ranks.
+	vals := sortedValues(km.v)
 
 	patVal, patHasKey := pat[key]
 
 	for _, val := range vals {
-		// Check if this value matches the filter
-		if val == patVal || !patHasKey {
+		// Check if this value matches the filter. A star in the filter
+		// takes any value, so it asks only that a pattern has the key.
+		if val == patVal || !patHasKey || patVal == star {
 			iterMatch := copyMap(match)
 			iterMatch[key] = val
 
@@ -496,10 +532,26 @@ func (p *Patrun) listDescend(km *keymap, pat map[string]string, match map[string
 		}
 	}
 
-	// Follow star path
+	// Follow skip path
 	if km.s != nil {
 		p.listDescend(km.s, pat, copyMap(match), copyMap(missing), acc)
 	}
+}
+
+// sortedValues returns the exact values of a key in order, and then the
+// star if the key has it.
+func sortedValues(v map[string]*keymap) []string {
+	vals := make([]string, 0, len(v))
+	for val := range v {
+		if val != star {
+			vals = append(vals, val)
+		}
+	}
+	sort.Strings(vals)
+	if _, ok := v[star]; ok {
+		vals = append(vals, star)
+	}
+	return vals
 }
 
 func copyMap(m map[string]string) map[string]string {
@@ -522,18 +574,19 @@ func (p *Patrun) walk(n *keymap, vs []string, str *[]string) {
 		*str = append(*str, strings.Join(vs, ", ")+" -> <"+*n.d+">")
 	}
 
-	if n.v != nil {
-		keys := make([]string, 0, len(n.v))
-		for k := range n.v {
-			keys = append(keys, k)
-		}
-		sort.Strings(keys)
+	// In ranking order: exact values, then matchers, then the star.
+	value := func(val string) {
+		vsc := make([]string, len(vs))
+		copy(vsc, vs)
+		vsc = append(vsc, n.k+"="+val)
+		p.walk(n.v[val], vsc, str)
+	}
 
-		for _, val := range keys {
-			vsc := make([]string, len(vs))
-			copy(vsc, vs)
-			vsc = append(vsc, n.k+"="+val)
-			p.walk(n.v[val], vsc, str)
+	if n.v != nil {
+		for _, val := range sortedValues(n.v) {
+			if val != star {
+				value(val)
+			}
 		}
 	}
 
@@ -554,6 +607,10 @@ func (p *Patrun) walk(n *keymap, vs []string, str *[]string) {
 				}
 			}
 		}
+	}
+
+	if n.v != nil && n.v[star] != nil {
+		value(star)
 	}
 
 	if n.s != nil {
@@ -579,10 +636,11 @@ type gexMatchValue struct {
 }
 
 func (m *GexMatcher) Make(key, fix string) (MatchValue, bool) {
+	// A lone star is not a glob: it is patrun's own value for any value.
 	// A glob is compiled to a regexp, which must be valid UTF-8, so a value
 	// that is not is an exact value rather than a glob. Otherwise adding it
 	// would panic.
-	if strings.ContainsAny(fix, "*?") && utf8.ValidString(fix) {
+	if fix != star && strings.ContainsAny(fix, "*?") && utf8.ValidString(fix) {
 		g := gex.New(fix)
 		return &gexMatchValue{fix: fix, g: g}, true
 	}

@@ -1,0 +1,240 @@
+/* Copyright (c) 2026 Richard Rodger and other contributors, MIT License */
+'use strict'
+
+// The star: a pattern value of '*' takes any value, but not no value.
+// Shared cases for both ports are in data/star.tsv; these need JavaScript.
+
+const { describe, it } = require('node:test')
+const assert = require('node:assert')
+
+var Patrun = require('..')
+
+describe('star', function () {
+  it('value-types', async () => {
+    // A subject has a value for a key when it has a string, a number or a
+    // boolean there. Anything else is no value, to the star as well.
+    ;[
+      {},
+      { gex: true },
+      { interval: true },
+      { gex: true, interval: true },
+    ].forEach(function (opts) {
+      var pm = Patrun(opts)
+      pm.add({ a: '*' }, 'A')
+      pm.add({ b: 1 }, 'B')
+
+      var what = JSON.stringify(opts)
+
+      ;['x', '', '*', '0', 0, 1.5, -1, NaN, true, false].forEach(function (v) {
+        assert.equal(pm.find({ a: v }), 'A', what + ' ' + String(v))
+        assert.equal(pm.findexact({ a: v }), 'A', what + ' ' + String(v))
+        assert.equal(pm.find({ a: v, b: 2 }), 'A', what + ' ' + String(v))
+      })
+      ;[
+        void 0,
+        null,
+        {},
+        [],
+        ['x'],
+        { x: 1 },
+        () => {},
+        Symbol('s'),
+        BigInt(1),
+        new Date(0),
+        new String('x'),
+        Object.create(null),
+      ].forEach(function (v, i) {
+        assert.equal(pm.find({ a: v }), null, what + ' value ' + i)
+        assert.equal(pm.find({ a: v, b: 1 }), 'B', what + ' value ' + i)
+        assert.deepStrictEqual(
+          pm.find({ a: v }, false, true),
+          [],
+          what + ' value ' + i,
+        )
+      })
+
+      assert.equal(pm.find({}), null, what)
+      assert.equal(pm.find({ c: 1 }), null, what)
+    })
+  })
+
+  it('subject-keys', async () => {
+    var pm = Patrun()
+    pm.add({ toString: '*' }, 'T')
+    pm.add({ constructor: '*', x: 1 }, 'CX')
+    pm.add({ x: 1 }, 'X')
+
+    // What every object inherits from Object.prototype is no value.
+    assert.equal(pm.find({}), null)
+    assert.equal(pm.find({ x: 1 }), 'X')
+    assert.equal(pm.find({ toString: 'y' }), 'T')
+    assert.equal(pm.find({ constructor: 'y', x: 1 }), 'CX')
+
+    // A value inherited from anywhere else is one.
+    function Msg() {}
+    Msg.prototype.toString = 'msg'
+    assert.equal(pm.find(new Msg()), 'T')
+    assert.equal(pm.find(Object.create({ toString: 1 })), 'T')
+
+    // As is one that is not enumerable, or that only a proxy supplies.
+    assert.equal(
+      pm.find(Object.defineProperty({}, 'toString', { value: 'y' })),
+      'T',
+    )
+    assert.equal(
+      Patrun()
+        .add({ a: '*' }, 'A')
+        .find(new Proxy({}, { get: (t, k) => ('a' === k ? 1 : void 0) })),
+      'A',
+    )
+  })
+
+  it('pattern-values', async () => {
+    // The star is the string '*' and nothing else.
+    var pm = Patrun()
+    pm.add({ a: '*' }, 'STAR')
+    pm.add({ b: '**' }, 'TWO')
+    pm.add({ c: ' *' }, 'SPACE')
+    pm.add({ d: ['*'] }, 'ARRAY')
+
+    assert.equal(pm.find({ a: 'x' }), 'STAR')
+
+    // Without gex these are exact values.
+    assert.equal(pm.find({ b: 'x' }), null)
+    assert.equal(pm.find({ b: '**' }), 'TWO')
+    assert.equal(pm.find({ c: 'x' }), null)
+    assert.equal(pm.find({ c: ' *' }), 'SPACE')
+
+    // A pattern's value is stored as the string it converts to, so ['*']
+    // is the star too.
+    assert.equal(pm.find({ d: 'x' }), 'ARRAY')
+
+    // With gex, ** is its glob for the text of the star.
+    var pg = Patrun({ gex: true })
+    pg.add({ a: '**' }, 'LITERAL')
+    pg.add({ a: '*' }, 'STAR')
+    assert.equal(pg.find({ a: '*' }), 'LITERAL')
+    assert.equal(pg.find({ a: 'x' }), 'STAR')
+    assert.deepStrictEqual(pg.find({ a: '*' }, false, true), [
+      'LITERAL',
+      'STAR',
+    ])
+  })
+
+  it('tree', async () => {
+    // The star is stored as a value, with or without gex, and gex does not
+    // make a matcher for it.
+    ;[{}, { gex: true }].forEach(function (opts) {
+      var pm = Patrun(opts)
+      pm.add({ a: '*' }, 'A')
+      pm.add({ a: 1, b: '*' }, 'AB')
+
+      assert.equal(
+        pm.toJSON(),
+        '{"k":"a","v":{"1":{"k":"b","v":{"*":{"d":"AB"}}},"*":{"d":"A"}}}',
+      )
+      assert.equal(pm.top().g, void 0)
+      assert.equal('' + pm, 'a=1, b=* -> <AB>\na=* -> <A>')
+    })
+
+    // A glob is still a matcher's.
+    var pg = Patrun({ gex: true })
+    pg.add({ a: '*' }, 'A')
+    pg.add({ a: 'x*' }, 'AX')
+    assert.equal(pg.top().g.a.length, 1)
+    assert.equal(pg.top().g.a[0].fix, 'x*')
+    assert.deepStrictEqual(Object.keys(pg.top().v), ['*'])
+  })
+
+  it('keys-added-in-any-order', async () => {
+    // A star's node is noted on its key's node. When an earlier key is
+    // added later, that key's node moves along the skip path, note and all.
+    var orders = [
+      ['c', 'b', 'a'],
+      ['a', 'b', 'c'],
+      ['b', 'a', 'c'],
+      ['b', 'c', 'a'],
+    ]
+
+    orders.forEach(function (order) {
+      ;[{}, { gex: true }].forEach(function (opts) {
+        var pm = Patrun(opts)
+        order.forEach(function (k) {
+          pm.add({ [k]: '*' }, k.toUpperCase() + '*')
+          pm.add({ [k]: 1 }, k.toUpperCase() + '1')
+        })
+        pm.add({ a: '*', c: '*' }, 'A*C*')
+
+        var what = order.join('') + ' ' + JSON.stringify(opts)
+
+        assert.equal(pm.find({ a: 1 }), 'A1', what)
+        assert.equal(pm.find({ a: 2 }), 'A*', what)
+        assert.equal(pm.find({ b: 1 }), 'B1', what)
+        assert.equal(pm.find({ b: 2 }), 'B*', what)
+        assert.equal(pm.find({ c: 1 }), 'C1', what)
+        assert.equal(pm.find({ c: 2 }), 'C*', what)
+        assert.equal(pm.find({ a: 2, b: 2 }), 'A*', what)
+        assert.equal(pm.find({ b: 2, c: 2 }), 'B*', what)
+        assert.equal(pm.find({ a: 2, c: 2 }), 'A*C*', what)
+        assert.equal(pm.find({ a: 2, b: 2, c: 2 }), 'A*C*', what)
+        assert.equal(pm.find({ d: 2 }), null, what)
+        assert.deepStrictEqual(
+          pm.find({ a: 2, b: 2, c: 2 }, false, true),
+          ['A*', 'A*C*', 'B*', 'C*'],
+          what,
+        )
+        assert.equal(
+          pm.toJSON(),
+          Patrun(opts)
+            .add({ a: 1 }, 'A1')
+            .add({ a: '*' }, 'A*')
+            .add({ a: '*', c: '*' }, 'A*C*')
+            .add({ b: 1 }, 'B1')
+            .add({ b: '*' }, 'B*')
+            .add({ c: 1 }, 'C1')
+            .add({ c: '*' }, 'C*')
+            .toJSON(),
+          what,
+        )
+      })
+    })
+  })
+
+  it('list', async () => {
+    var pm = Patrun()
+    pm.add({ a: '*' }, 'AS')
+    pm.add({ a: 2 }, 'A2')
+    pm.add({ a: 1, b: 1 }, 'A1B1')
+    pm.add({ b: 1 }, 'B1')
+
+    var data = (list) => list.map((x) => x.data)
+
+    // The star comes after the exact values, whenever it was added.
+    assert.deepStrictEqual(data(pm.list()), ['A1B1', 'A2', 'AS', 'B1'])
+
+    // A star in the partial pattern asks only that a pattern has the key.
+    assert.deepStrictEqual(data(pm.list({ a: '*' })), ['A1B1', 'A2', 'AS'])
+    assert.deepStrictEqual(data(pm.list({ b: '*' })), ['A1B1', 'B1'])
+    assert.deepStrictEqual(data(pm.list({ a: '*', b: '*' })), ['A1B1'])
+
+    // An exact value in the partial pattern does not list the star.
+    assert.deepStrictEqual(data(pm.list({ a: 2 })), ['A2'])
+    assert.deepStrictEqual(data(pm.list({ a: 3 })), [])
+
+    assert.deepStrictEqual(pm.list({ a: '*' })[2].match, { a: '*' })
+  })
+
+  it('custom', async () => {
+    // A customizer's find function is that of the pattern found.
+    var pm = Patrun(function (pat, data) {
+      return function (args, found) {
+        return found + '/' + data
+      }
+    })
+    pm.add({ a: 1 }, 'A1')
+    pm.add({ a: '*' }, 'AS')
+
+    assert.equal(pm.find({ a: 1 }), 'A1/A1')
+    assert.equal(pm.find({ a: 2 }), 'AS/AS')
+  })
+})
