@@ -42,8 +42,10 @@ export class GexMatcher implements Matcher {
 
   }
 
+  // A lone star is not a glob: it is patrun's own value for any value, and
+  // patrun never hands it to a matcher.
   make(key: string, fix: any) {
-    if ('string' === typeof fix && fix.match(/[*?]/)) {
+    if ('string' === typeof fix && '*' !== fix && fix.match(/[*?]/)) {
       let gex = Gex(fix)
       return {
         kind: 'gex',

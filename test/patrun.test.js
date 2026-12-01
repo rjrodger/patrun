@@ -73,29 +73,30 @@ describe('patrun', function () {
     var s = (r) => ('' + r).replace(/\n/g, ' ; ')
     var t = (r) => r.toString(true) + '\n'
 
+    // The star is a value, shown after the exact values, as it ranks.
     var r = Patrun({ gex: true })
-    r.add({ a: 'a' }, 'Aa')
     r.add({ a: '*' }, 'A*')
+    r.add({ a: 'a' }, 'Aa')
 
-    assert.equal(s(r), 'a=a -> <Aa> ; a~* -> <A*>')
+    assert.equal(s(r), 'a=a -> <Aa> ; a=* -> <A*>')
     assert.equal(t(r), `
 a:
  a -> <Aa>
- * ~> <A*>
+ * -> <A*>
 `)
 
     r.add({ b: 'b' }, 'Bb')
     r.add({ b: '*' }, 'B*')
 
-    assert.equal(s(r), 'a=a -> <Aa> ; a~* -> <A*> ; b=b -> <Bb> ; b~* -> <B*>')
+    assert.equal(s(r), 'a=a -> <Aa> ; a=* -> <A*> ; b=b -> <Bb> ; b=* -> <B*>')
     assert.equal(t(r), `
 a:
  a -> <Aa>
- * ~> <A*>
+ * -> <A*>
  |
   b:
    b -> <Bb>
-   * ~> <B*>
+   * -> <B*>
 `)
 
     r.add({ a: 'a', b: 'b' }, 'AB')
@@ -103,20 +104,39 @@ a:
     assert.equal(
       s(r),
       'a=a -> <Aa> ; a=a, b=b -> <AB> ;' +
-        ' a~* -> <A*> ; a~*, b~* -> <AB*> ; b=b -> <Bb> ; b~* -> <B*>',
+        ' a=* -> <A*> ; a=*, b=* -> <AB*> ; b=b -> <Bb> ; b=* -> <B*>',
     )
     assert.equal(t(r), `
 a:
  a -> <Aa>
   b:
    b -> <AB>
- * ~> <A*>
+ * -> <A*>
   b:
-   * ~> <AB*>
+   * -> <AB*>
  |
   b:
    b -> <Bb>
-   * ~> <B*>
+   * -> <B*>
+`)
+
+    // Without gex the star reads the same.
+    var p = Patrun()
+    p.add({ a: '*' }, 'A*')
+    p.add({ a: 'a' }, 'Aa')
+    assert.equal(s(p), 'a=a -> <Aa> ; a=* -> <A*>')
+
+    // A matcher's value comes between the exact values and the star.
+    var g = Patrun({ gex: true })
+    g.add({ a: '*' }, 'A*')
+    g.add({ a: 'a*' }, 'Aa*')
+    g.add({ a: 'a' }, 'Aa')
+    assert.equal(s(g), 'a=a -> <Aa> ; a~a* -> <Aa*> ; a=* -> <A*>')
+    assert.equal(t(g), `
+a:
+ a -> <Aa>
+ a* ~> <Aa*>
+ * -> <A*>
 `)
   })
 
@@ -1321,7 +1341,8 @@ a:
     p4.add({ a: 1 }, 'a1')
     p4.add({ a: '*' }, 'a*')
     p4.add({ a: '1*', b: 2 }, 'a1*b2')
-    assert.deepStrictEqual(p4.find({ a: 1, b: 2 }, false, true), ['a1', 'a*', 'a1*b2'])
+    // in ranking order: the exact value, the glob, then the star
+    assert.deepStrictEqual(p4.find({ a: 1, b: 2 }, false, true), ['a1', 'a1*b2', 'a*'])
     assert.deepStrictEqual(p4.find({ a: 2, b: 2 }, false, true), ['a*'])
 
     // intervals are matchers too
@@ -1460,14 +1481,21 @@ a:
         .join(',')
     }
 
+    var own = (o, k) =>
+      Object.prototype.hasOwnProperty.call(o, k) ? o[k] : void 0
+
     ;[false, true].forEach(function (gex) {
       // a key that every plain subject inherits a value for
       names = gex ? ['a', 'b', 'c', 'd', 'e'] : ['a', 'b', 'c', 'd', 'toString']
 
-      var isglob = (fix) => gex && /[*?]/.test(fix)
+      // How a pattern's value matches, in ranking order: 0 exactly, 1 as a
+      // glob, 2 as the star, which is the same with or without gex.
+      var kind = (fix) => ('*' === fix ? 2 : gex && /[*?]/.test(fix) ? 1 : 0)
+      var isglob = (fix) => 1 === kind(fix)
       var matches = (fix, val) =>
         void 0 !== val &&
-        (isglob(fix) ? null != Patrun.Gex(fix).on(val) : fix === val)
+        (2 === kind(fix) ||
+          (isglob(fix) ? null != Patrun.Gex(fix).on(val) : fix === val))
 
       for (var round = 0; round < 1500; round++) {
         var pm = Patrun(gex ? { gex: true } : {})
@@ -1475,7 +1503,7 @@ a:
         var globs = {}
 
         for (var n = 1 + Math.floor(rnd() * 6); 0 < n; n--) {
-          var pat = obj(3, gex ? ['1', '2', '*', '1*', '?'] : ['1', '2'])
+          var pat = obj(3, gex ? ['1', '2', '*', '1*', '?'] : ['1', '2', '*'])
           var name = id(pat)
           if (pats.find((p) => p.name === name)) continue
 
@@ -1498,10 +1526,13 @@ a:
         }
 
         for (var q = 0; q < 6; q++) {
-          var subject = obj(5, ['1', '2'])
+          // now and then a value that is the star's own text
+          var subject = obj(5, ['1', '2', '1', '2', '1', '2', '*'])
 
           var found = pats
-            .filter((p) => p.keys.every((k) => matches(p.pat[k], subject[k])))
+            .filter((p) =>
+              p.keys.every((k) => matches(p.pat[k], own(subject, k))),
+            )
             .sort(function (x, y) {
               if (x.keys.length !== y.keys.length) {
                 return y.keys.length - x.keys.length
@@ -1510,8 +1541,8 @@ a:
                 var k = x.keys[i]
                 if (k !== y.keys[i]) return k < y.keys[i] ? -1 : 1
                 if (x.pat[k] === y.pat[k]) continue
-                if (isglob(x.pat[k]) !== isglob(y.pat[k])) {
-                  return isglob(x.pat[k]) ? 1 : -1
+                if (kind(x.pat[k]) !== kind(y.pat[k])) {
+                  return kind(x.pat[k]) - kind(y.pat[k])
                 }
                 return x.rank[k] - y.rank[k]
               }

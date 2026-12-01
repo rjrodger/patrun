@@ -9,12 +9,14 @@ definition says, against the rows that both ports share.
 
 * `oracle check DIR` reads every `.tsv` file in `DIR`, as the ports'
   runners do, and checks each `find`, `findexact`, `collect` and `list`
-  row against the definition. Sections that turn on globs or intervals
-  are outside the definition and are skipped. It fails if any row
-  disagrees.
+  row against the definition. Sections that turn on intervals, or that
+  turn on gex and add a glob, are outside the definition and are
+  skipped. A lone star is not a glob, so a gex section whose only
+  special value is the star is checked. It fails if any row disagrees.
 * `oracle rows` prints rows that the definition generates, for
   `test/data/spec.tsv`, which both ports then run as they run every file
-  there.
+  there. Every other section runs with gex on, where the star must mean
+  the same.
 -/
 
 open Lean Patrun
@@ -61,27 +63,43 @@ def rowPairs (row : Row) : List (Key × Val) :=
   | .ok pairs => pairs
   | .error _ => []
 
-/-- Whether a `clear` row's options turn on a matcher outside the
-definition. -/
-def matcherOn (row : Row) : Bool :=
+/-- The matchers that a `clear` row's options turn on for the section
+after it. -/
+structure Opts where
+  gex : Bool := false
+  interval : Bool := false
+
+def optsOf (row : Row) : Opts :=
   match row.extra.map Json.parse with
   | some (.ok opts) =>
     let on (name : String) := match opts.getObjVal? name with
       | .ok (.bool b) => b
       | _ => false
-    on "gex" || on "interval"
-  | _ => false
+    { gex := on "gex", interval := on "interval" }
+  | _ => {}
 
 /-- The rows of a file in sections, each starting after a `clear`, with
-whether the section is outside the definition. -/
-def sections (rows : List Row) : List (Bool × List Row) :=
-  let step := fun (acc : List (Bool × List Row) × Bool × List Row) (row : Row) =>
-    let (done, skip, cur) := acc
+the options of the section. -/
+def sections (rows : List Row) : List (Opts × List Row) :=
+  let step := fun (acc : List (Opts × List Row) × Opts × List Row) (row : Row) =>
+    let (done, opts, cur) := acc
     if row.op == "clear" then
-      ((if cur.isEmpty then done else done ++ [(skip, cur)]), matcherOn row, [])
-    else (done, skip, cur ++ [row])
-  let (done, skip, cur) := rows.foldl step ([], false, [])
-  if cur.isEmpty then done else done ++ [(skip, cur)]
+      ((if cur.isEmpty then done else done ++ [(opts, cur)]), optsOf row, [])
+    else (done, opts, cur ++ [row])
+  let (done, opts, cur) := rows.foldl step ([], {}, [])
+  if cur.isEmpty then done else done ++ [(opts, cur)]
+
+/-- Whether a value is a glob to the gex matcher: it has a `*` or a `?`,
+and is not the star alone, which is the definition's own. -/
+def isGlob (v : Val) : Bool :=
+  v != star && v.any (fun c => c == '*' || c == '?')
+
+/-- Whether a section is outside the definition: it turns on intervals,
+or it turns on gex and adds or removes a pattern with a glob. -/
+def outside (opts : Opts) (rows : List Row) : Bool :=
+  opts.interval ||
+  (opts.gex && rows.any fun row =>
+    (row.op == "add" || row.op == "remove") && (rowPairs row).any (isGlob ·.2))
 
 /-! ## Checking rows -/
 
@@ -170,8 +188,8 @@ def check (dir : System.FilePath) : IO UInt32 := do
     let secs := sections (readRows text)
     let mut checked := 0
     let mut skipped := 0
-    for (skip, rows) in secs do
-      if skip then
+    for (opts, rows) in secs do
+      if outside opts rows then
         skipped := skipped + 1
       else
         let (bad, n) := checkSection name rows
@@ -207,36 +225,46 @@ def pick {β} [Inhabited β] (xs : List β) : Gen β := do
   return xs[← below xs.length]!
 
 /-- Keys and values, among them names that `Object.prototype` has, which
-are strings like any other. The keys sort as they are listed. -/
+are strings like any other. The keys sort as they are listed. A pattern's
+value is the star one time in three. A subject's is now and then the
+star's own text, which is a value like any other there. -/
 def keys : List Key := ["a", "b", "c", "constructor", "d"]
-def vals : List Val := ["1", "2", "3", "toString"]
+def patVals : List Val := ["1", "2", "3", "toString", star, star]
+def subVals : List Val :=
+  ["1", "2", "3", "toString", "1", "2", "3", "toString", "1", "2", "3", star]
 
-/-- Some pairs, with distinct keys drawn from `ks`. -/
-def somePairs (ks : List Key) (n : Nat) : Gen (List (Key × Val)) := do
+/-- Some pairs, with distinct keys drawn from `ks` and values from `vs`. -/
+def somePairs (ks : List Key) (vs : List Val) (n : Nat) : Gen (List (Key × Val)) := do
   let mut out : List (Key × Val) := []
   for _ in List.range n do
     let k ← pick ks
     if !(out.any (·.1 == k)) then
-      out := out ++ [(k, ← pick vals)]
+      out := out ++ [(k, ← pick vs)]
   return out
+
+/-- A subject's pairs from a pattern's: a value in place of each star. -/
+def instance_ (p : Pattern) : Gen (List (Key × Val)) :=
+  p.mapM fun (k, v) => do
+    if v == star then return (k, ← pick subVals) else return (k, v)
 
 def row (op : String) (p : Pattern) (data : String) : String :=
   s!"{op}\t{(patternJson p).compress}\t{data}"
 
-/-- A subject: often a pattern that holds data, with or without one more
-pair, so that findexact finds something, and otherwise drawn at random,
-with a key no pattern has. -/
+/-- A subject: often one that a pattern holding data matches, with or
+without one more pair, so that findexact finds something, and otherwise
+drawn at random, with a key no pattern has. -/
 def someSubject (pats : List Pattern) : Gen (List (Key × Val)) := do
   match ← below 3 with
-  | 0 => return ← pick pats
-  | 1 => return canon ((← pick pats) ++ (← somePairs (keys ++ ["z"]) 1))
-  | _ => return ← somePairs (keys ++ ["z"]) (← below 5)
+  | 0 => return ← instance_ (← pick pats)
+  | 1 => return canon ((← instance_ (← pick pats)) ++ (← somePairs (keys ++ ["z"]) subVals 1))
+  | _ => return ← somePairs (keys ++ ["z"]) subVals (← below 5)
 
-/-- The rows of one section, with the router they leave. -/
-def genSection (id : Nat) : Gen (List String) := do
+/-- The rows of one section. `gexNext` says whether the section after it
+runs with gex on. -/
+def genSection (id : Nat) (gexNext : Bool) : Gen (List String) := do
   let mut drawn : List Pattern := []
   for _ in List.range (1 + (← below 6)) do
-    let p := canon (← somePairs keys (← below 4))
+    let p := canon (← somePairs keys patVals (← below 4))
     if !(drawn.contains p) then drawn := drawn ++ [p]
   -- Added in the order of `list`, so that the TypeScript port, which
   -- lists the values of a key in the order they were added, lists them as
@@ -255,7 +283,7 @@ def genSection (id : Nat) : Gen (List String) := do
       row "collect" (canon s) (collectJson (r.collect (subjectOf s)))]
   for _ in List.range 3 do
     let part ← match ← below 2 with
-      | 0 => somePairs keys (← below 3)
+      | 0 => somePairs keys patVals (← below 3)
       | _ => do
         let p ← pick pats
         pure (p.take (← below (p.length + 1)))
@@ -273,19 +301,24 @@ def genSection (id : Nat) : Gen (List String) := do
     let s ← someSubject pats
     out := out ++ [row "find" (canon s) (showData (r.find (subjectOf s))),
       row "collect" (canon s) (collectJson (r.collect (subjectOf s)))]
-  out := out ++ [row "list" [] (listJson (r.list [])), "clear", ""]
+  let clear := if gexNext then "clear\t{}\t\t{\"gex\":true}" else "clear"
+  out := out ++ [row "list" [] (listJson (r.list [])), clear, ""]
   return out
 
 def rows : IO UInt32 := do
   IO.println "# Rows that the definition in spec/ writes, with `make spec`."
   IO.println "# Do not edit them by hand. Both ports run them as they run"
-  IO.println "# every file here. The definition covers exact values only."
-  IO.println "# Columns: operation\tpattern (JSON)\tdata\texpected"
+  IO.println "# every file here. The definition covers exact values and the"
+  IO.println "# star. Every other section runs with gex on, where the star"
+  IO.println "# must mean the same."
+  IO.println "# Columns: operation\tpattern (JSON)\tdata\texpected\toptions (JSON, optional)"
   IO.println ""
   let gen : Gen (List String) := do
     let mut out : List String := []
-    for i in List.range 40 do
-      out := out ++ (← genSection (i + 1))
+    for i in List.range 60 do
+      -- Section i + 1 is followed by section i + 2, which has gex on if
+      -- its number is even.
+      out := out ++ (← genSection (i + 1) (i % 2 == 0))
     return out
   let (lines, _) := gen.run 20261201
   for l in lines do

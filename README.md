@@ -98,6 +98,27 @@ pm.find({ a: 0, b: 1 }, true)  // → 'AB'
 pm.find({ a: 0, b: 9 }, true)  // → null  (b doesn't match)
 ```
 
+### Require a key, whatever its value
+
+A pattern value of `'*'` takes any value. The subject must have a
+value for the key, and it does not matter what the value is:
+
+```js
+const pm = patrun()
+  .add({ role: 'math', cmd: 'sum' }, 'SUM')
+  .add({ role: 'math', cmd: '*' },   'ANY')
+
+pm.find({ role: 'math', cmd: 'sum' })      // → 'SUM'  an exact value comes first
+pm.find({ role: 'math', cmd: 'product' })  // → 'ANY'
+pm.find({ role: 'math', cmd: '' })         // → 'ANY'  the empty string is a value
+pm.find({ role: 'math' })                  // → null   no cmd, so no match
+```
+
+This needs no option, and means the same when `gex` is on. A star
+counts as a matched pair, so the pattern with the most pairs still
+wins. Between patterns with the same keys, the one with an exact value
+comes before the one with a star.
+
 ### Collect every match along the path
 
 Pass `true` as the third argument to `find` to get *all* data
@@ -115,24 +136,31 @@ pm.find({ a: 1, b: 1 }, false, true)
 
 ### Match values with glob expressions
 
-Enable the `gex` matcher to use `*` and `?` wildcards in pattern
+Enable the `gex` matcher to use `*` and `?` wildcards within pattern
 values (powered by [gex](https://github.com/rjrodger/gex)):
 
 ```js
 const pm = patrun({ gex: true })
-  .add({ a: 0 },              'A')
-  .add({ a: '*' },            'AA')
+  .add({ a: 10 },             'A')
+  .add({ a: '1*' },           'AA')
+  .add({ a: '*' },            'AAA')
   .add({ b: 1, c: 'x*y' },    'BC')
 
-pm.find({ a: 0 })             // → 'A'   exact
-pm.find({ a: 1 })             // → 'AA'  glob
-pm.find({ b: 1, c: 'xhy' })   // → 'BC'  exact + glob
+pm.find({ a: 10 })            // → 'A'    exact
+pm.find({ a: 12 })            // → 'AA'   glob
+pm.find({ a: 2 })             // → 'AAA'  star
+pm.find({ b: 1, c: 'xhy' })   // → 'BC'   exact + glob
 ```
+
+A `*` on its own is not a glob. It is the star of
+[Require a key, whatever its value](#require-a-key-whatever-its-value),
+which is the same with or without `gex`.
 
 The more-specific rule applies as usual: a glob match counts as a
 matched pair, so the pattern with the most pairs wins. Between
 patterns with the same number of pairs, an exact value beats a glob,
-and of two globs for the same key the one added first wins. See the
+a glob beats the star, and of two globs for the same key the one
+added first wins. See the
 [multi-gex test](https://github.com/rjrodger/patrun/blob/master/test/patrun.test.js)
 for funky examples.
 
@@ -187,12 +215,13 @@ pm.list({ a: 1 })
 // [ { match: { a: '1', b: '1' }, data: 'B1' },
 //   { match: { a: '1', b: '2' }, data: 'B2' } ]
 
-pm.list({ a: 1, b: '*' })   // wildcards allowed
+pm.list({ a: 1, b: '*' })   // the patterns with a:1 that have a b
 pm.list({ a: 1, c: 1 })     // []  (no matches)
 ```
 
-Omitted keys are *not* equivalent to `'*'` — you must specify each
-key you want to filter on.
+A `'*'` in the partial pattern asks only that a pattern has the key.
+Other globs are allowed too. Omitted keys are *not* equivalent to
+`'*'` — you must specify each key you want to filter on.
 
 ### Remove a pattern
 
@@ -276,8 +305,10 @@ debugging.
 
 Create a new pattern matcher. `custom` may be:
 
-- omitted — plain matcher.
-- `{ gex: true }` — enable `*` / `?` glob matching on values.
+- omitted — plain matcher. A pattern value of `'*'` takes any value,
+  here and with every option.
+- `{ gex: true }` — enable glob matching on values that have a `*` or
+  a `?` in them. A `*` on its own is not a glob.
 - a function — runs at every `add` to rewrite the pattern and
   optionally return a `find` transform / `remove` handler. See
   [Customise stored data](#customise-stored-data).
@@ -285,7 +316,9 @@ Create a new pattern matcher. `custom` may be:
 ### `.add(pattern, data)`
 
 Register `pattern` (object of strings — other types are coerced) and
-its associated `data`. Returns the matcher for chaining.
+its associated `data`. Returns the matcher for chaining. A value of
+`'*'` takes any value: see
+[Require a key, whatever its value](#require-a-key-whatever-its-value).
 
 ### `.find(subject, exact?, collect?)`
 
@@ -343,7 +376,9 @@ Return the internal trie as JSON.
 1. **More specific matches win.** "More specific" means more matched
    key/value pairs, not insertion order.
 2. **Property names are compared in alphabetical order.** This
-   decides between matches with the same number of pairs.
+   decides between matches with the same number of pairs. When the
+   names are the same, a match on an exact value comes before a match
+   on a `*`.
 
 Rule 2 is what makes the trie layout independent of how callers build
 their patterns. `add({a:1, b:2})` and `add({b:2, a:1})` produce the
@@ -360,15 +395,16 @@ as soon as no remaining branch could match more pairs. For workloads
 with many patterns sharing a common prefix — Seneca's plugin actions
 are the canonical example — this is a significant win.
 
-### Star paths
+### Skip paths
 
 When a pattern omits a key that a sibling pattern includes, `add`
-builds a `s` ("star") branch that the lookup falls back to. This is
+builds a `s` ("skip") branch that the lookup falls back to. This is
 what lets `{a:1}` still match `{a:1, b:9}` even though `b` is
 registered elsewhere — without it, more-specific matches would
-shadow wider matches incorrectly.
+shadow wider matches incorrectly. (It has nothing to do with the
+pattern value `'*'`, which is stored in the tree as a value.)
 
-`find` follows the star branch as well as the matching value, and
+`find` follows the skip branch as well as the matching value, and
 keeps the match with more pairs. So a short pattern on an early key
 does not hide a longer pattern on later keys.
 
@@ -383,7 +419,8 @@ gex).
 Only a string, a number or a boolean in a subject can match. A number
 or a boolean matches as the string it converts to, so `{ a: 1 }`
 matches the pattern `{ a: '1' }`. Any other value, such as `null`, an
-object or an array, matches nothing, not even the glob `*`.
+object or an array, matches nothing, not even a `*`: for matching, the
+subject has no value there.
 
 Keys and values that name members of `Object.prototype`, such as
 `__proto__`, `constructor` or `toString`, are strings like any other.
@@ -393,8 +430,8 @@ inherits it from somewhere other than `Object.prototype`.
 
 ### The definition
 
-[`spec/`](spec/) defines what a matcher answers for exact values, in
-Lean 4: which patterns match, which one `find` picks, and what
+[`spec/`](spec/) defines what a matcher answers for exact values and
+the `*`, in Lean 4: which patterns match, which one `find` picks, and what
 `findexact`, collect and `list` give. A model computes those answers,
 with a proof for each operation, and checks the rows that both ports
 share in `test/data/`. It also writes `test/data/spec.tsv`, which both

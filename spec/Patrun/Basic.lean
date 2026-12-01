@@ -2,7 +2,8 @@
 # The definition
 
 What a patrun matcher answers, for patterns whose values are exact
-strings. Globs and intervals are outside it.
+strings or the star, which takes any value. The matchers that a matcher
+can be given besides, globs and intervals, are outside it.
 
 The definition says what the right answer is, as relations over the
 table of patterns that hold data, and not how to compute it. A matcher
@@ -19,6 +20,11 @@ abbrev Key := String
 /-- A value. The TypeScript port converts a pattern's values to strings
 when it stores them, and the Go port takes strings. -/
 abbrev Val := String
+
+/-- The star: the pattern value that takes any value. A pair with it asks
+only that the subject has a value for the key. No pattern can ask for the
+star's own text as an exact value. -/
+def star : Val := "*"
 
 /-- A pattern: key/value pairs. -/
 abbrev Pattern := List (Key × Val)
@@ -39,18 +45,29 @@ any. The README says which of a JavaScript object's properties give
 values. -/
 abbrev Subject := Key → Option Val
 
-/-- A pattern matches a subject when the subject has every pair of the
-pattern. Keys of the subject that the pattern lacks make no difference. -/
+/-- A pattern matches a subject when the subject has a value for the key
+of every pair of the pattern, and that value is the pair's unless the
+pair's is the star. So a star matches any value, the empty string too,
+but not a subject with no value for the key. Keys of the subject that the
+pattern lacks make no difference. -/
 def Matches (p : Pattern) (s : Subject) : Prop :=
-  ∀ kv ∈ p, s kv.1 = some kv.2
+  ∀ kv ∈ p, ∃ v, s kv.1 = some v ∧ (kv.2 = star ∨ kv.2 = v)
 
-/-- The order in which find prefers patterns. More pairs come first. Of
-patterns with as many pairs, the one whose keys come first, compared key
-by key in alphabetical order, comes first. Two distinct patterns that
-match the same subject always come in one order or the other, as
-`Before.total` shows, so no order of adding is needed to break a tie. -/
+/-- Where a pattern comes among patterns with as many pairs: its pairs in
+order, each as its key and then `0` for an exact value or `1` for the
+star. Compared item by item, the pattern whose keys come first is first,
+and of two patterns with the same keys, the one with an exact value at
+the first key where the other has the star. -/
+def Pattern.rank (p : Pattern) : List String :=
+  p.flatMap (fun kv => [kv.1, if kv.2 = star then "1" else "0"])
+
+/-- The order in which find prefers patterns. More pairs come first, and
+a pair with the star counts as a pair. Patterns with as many pairs come
+in the order of `rank`. Two distinct patterns that match the same subject
+always come in one order or the other, as `Before.total` shows, so no
+order of adding is needed to break a tie. -/
 def Before (p q : Pattern) : Prop :=
-  q.length < p.length ∨ (p.length = q.length ∧ p.keys < q.keys)
+  q.length < p.length ∨ (p.length = q.length ∧ p.rank < q.rank)
 
 /-- The state of a matcher: the data, if any, held at each pattern. -/
 abbrev Table (α : Type) := Pattern → Option α
@@ -82,30 +99,36 @@ def Covers (p : Pattern) (s : Subject) : Prop :=
   ∀ k v, s k = some v → k ∈ p.keys
 
 /-- What findexact answers: the data of the candidate that covers the
-subject, so that its pairs are exactly the subject's, or nothing. -/
+subject, so that its keys are exactly the subject's, and that comes
+before every other such candidate, or nothing when there is none. The
+others can differ from it only in where they have the star. -/
 def FindExact (t : Table α) (s : Subject) : Option α → Prop
-  | some d => ∃ p, Candidate t s p d ∧ Covers p s
+  | some d => ∃ p, Candidate t s p d ∧ Covers p s ∧
+      ∀ q e, Candidate t s q e → Covers q s → q ≠ p → Before p q
   | none => ∀ q e, Candidate t s q e → ¬ Covers q s
 
 /-- What find answers with `collect` and without `exact`: the data of
-every candidate, in the order of their keys, compared key by key, where
-a pattern whose keys begin another's comes first. This is the order in
-which both ports walk their trees. -/
+every candidate, in the order of `rank`, where a pattern whose pairs
+begin another's comes first. This is the order in which both ports walk
+their trees. -/
 def Collect (t : Table α) (s : Subject) (ds : List α) : Prop :=
   ∃ ps : List (Pattern × α),
     ps.map (·.2) = ds ∧
     (∀ p d, (p, d) ∈ ps ↔ Candidate t s p d) ∧
-    ps.Pairwise (fun a b => a.1.keys < b.1.keys)
+    ps.Pairwise (fun a b => a.1.rank < b.1.rank)
 
-/-- A pattern contains a partial pattern when it has every pair of it. -/
+/-- A pattern contains a partial pattern when it has every pair of it. A
+pair of the partial pattern with the star asks only that the pattern has
+the key, with any value, the star included. -/
 def Pattern.Contains (p part : Pattern) : Prop :=
-  ∀ kv ∈ part, kv ∈ p
+  ∀ kv ∈ part, if kv.2 = star then kv.1 ∈ p.keys else kv ∈ p
 
-/-- The order of `list`: pair by pair, by key and then by value, where a
-pattern whose pairs begin another's comes first. As each pattern is
-canonical, comparing its pairs laid end to end gives that order. -/
+/-- The order of `list`: pair by pair, by key, then an exact value before
+the star, then by value, where a pattern whose pairs begin another's
+comes first. As each pattern is canonical, comparing its pairs laid end
+to end gives that order. -/
 def Pattern.listKey (p : Pattern) : List String :=
-  p.flatMap (fun kv => [kv.1, kv.2])
+  p.flatMap (fun kv => [kv.1, if kv.2 = star then "1" else "0", kv.2])
 
 /-- What list answers for a partial pattern: every canonical pattern
 that holds data and contains it, with its data, in the order of

@@ -1,0 +1,165 @@
+# The star: a pattern value of * takes any value. A subject matches it if it
+# has a value for the key, whatever the value, and does not if it has none.
+# It is the same with or without gex, which does not treat a lone * as a glob.
+# Columns: operation	pattern (JSON)	data	expected	options (JSON, optional)
+
+# Any value matches, the empty string too, but not a missing key
+add	{"a":"*"}	AS
+find	{"a":"1"}	AS
+find	{"a":"x y"}	AS
+find	{"a":""}	AS
+find	{"a":"1","b":"2"}	AS
+find	{}	null
+find	{"b":"1"}	null
+findexact	{"a":"1"}	AS
+findexact	{"a":"1","b":"2"}	null
+findexact	{}	null
+collect	{"a":"1"}	["AS"]
+collect	{"b":"1"}	[]
+list	{}	[{"match":{"a":"*"},"data":"AS"}]
+clear
+
+# With equally many pairs, an exact value comes before the star
+add	{"a":"1"}	A1
+add	{"a":"*"}	AS
+find	{"a":"1"}	A1
+find	{"a":"2"}	AS
+find	{}	null
+findexact	{"a":"1"}	A1
+findexact	{"a":"2"}	AS
+collect	{"a":"1"}	["A1","AS"]
+collect	{"a":"2"}	["AS"]
+list	{}	[{"match":{"a":"1"},"data":"A1"},{"match":{"a":"*"},"data":"AS"}]
+clear
+
+# The order of adding makes no difference, to list either
+add	{"a":"*"}	AS
+add	{"a":"1"}	A1
+find	{"a":"1"}	A1
+find	{"a":"2"}	AS
+collect	{"a":"1"}	["A1","AS"]
+list	{}	[{"match":{"a":"1"},"data":"A1"},{"match":{"a":"*"},"data":"AS"}]
+clear
+
+# A star is a matched pair, so a longer pattern with a star beats a shorter
+# exact one
+add	{"a":"1"}	A1
+add	{"a":"*","b":"2"}	ASB2
+find	{"a":"1","b":"2"}	ASB2
+find	{"a":"1","b":"3"}	A1
+find	{"a":"5","b":"2"}	ASB2
+find	{"a":"5","b":"3"}	null
+find	{"b":"2"}	null
+findexact	{"a":"1","b":"2"}	ASB2
+findexact	{"a":"1"}	A1
+collect	{"a":"1","b":"2"}	["A1","ASB2"]
+clear
+
+# Patterns with the same keys: the first key at which one has an exact value
+# and the other a star decides
+add	{"a":"*","b":"2"}	ASB2
+add	{"a":"1","b":"*"}	A1BS
+add	{"a":"*","b":"*"}	ASBS
+find	{"a":"1","b":"2"}	A1BS
+find	{"a":"1","b":"3"}	A1BS
+find	{"a":"5","b":"2"}	ASB2
+find	{"a":"5","b":"3"}	ASBS
+find	{"a":"1"}	null
+findexact	{"a":"1","b":"2"}	A1BS
+findexact	{"a":"5","b":"3"}	ASBS
+collect	{"a":"1","b":"2"}	["A1BS","ASB2","ASBS"]
+collect	{"a":"5","b":"3"}	["ASBS"]
+list	{}	[{"match":{"a":"1","b":"*"},"data":"A1BS"},{"match":{"a":"*","b":"2"},"data":"ASB2"},{"match":{"a":"*","b":"*"},"data":"ASBS"}]
+clear
+
+# A pattern with an earlier key comes first, star or not
+add	{"a":"*"}	AS
+add	{"b":"1"}	B1
+add	{"c":"*"}	CS
+find	{"a":"1","b":"1"}	AS
+find	{"b":"1","c":"1"}	B1
+find	{"b":"2","c":"1"}	CS
+find	{"c":"1"}	CS
+collect	{"a":"1","b":"1","c":"1"}	["AS","B1","CS"]
+clear
+
+# The star as a subject's value is a value like any other
+add	{"a":"1"}	A1
+add	{"a":"*"}	AS
+add	{"b":"*","c":"1"}	BSC1
+find	{"a":"*"}	AS
+find	{"b":"*","c":"1"}	BSC1
+findexact	{"a":"*"}	AS
+collect	{"a":"*"}	["AS"]
+clear
+
+# A star in a partial pattern lists the patterns that have the key
+add	{"a":"1"}	A1
+add	{"a":"2","b":"1"}	A2B1
+add	{"a":"*","c":"1"}	ASC1
+add	{"b":"1"}	B1
+list	{"a":"*"}	[{"match":{"a":"1"},"data":"A1"},{"match":{"a":"2","b":"1"},"data":"A2B1"},{"match":{"a":"*","c":"1"},"data":"ASC1"}]
+list	{"a":"1"}	[{"match":{"a":"1"},"data":"A1"}]
+list	{"b":"*"}	[{"match":{"a":"2","b":"1"},"data":"A2B1"},{"match":{"b":"1"},"data":"B1"}]
+list	{"a":"*","c":"*"}	[{"match":{"a":"*","c":"1"},"data":"ASC1"}]
+list	{"c":"1"}	[{"match":{"a":"*","c":"1"},"data":"ASC1"}]
+list	{"d":"*"}	[]
+clear
+
+# Removing a pattern with a star removes that pattern only
+add	{"a":"1"}	A1
+add	{"a":"*"}	AS
+add	{"a":"*","b":"2"}	ASB2
+remove	{"a":"*"}
+find	{"a":"1"}	A1
+find	{"a":"2"}	null
+find	{"a":"2","b":"2"}	ASB2
+remove	{"a":"1"}
+find	{"a":"1"}	null
+find	{"a":"1","b":"2"}	ASB2
+list	{}	[{"match":{"a":"*","b":"2"},"data":"ASB2"}]
+clear	{}		{"gex":true}
+
+# gex: the star is the same, and is not a glob
+add	{"a":"1"}	A1
+add	{"a":"*"}	AS
+add	{"a":"*","b":"2"}	ASB2
+find	{"a":"1"}	A1
+find	{"a":"2"}	AS
+find	{"a":""}	AS
+find	{"a":"*"}	AS
+find	{"a":"1","b":"2"}	ASB2
+find	{}	null
+find	{"b":"2"}	null
+findexact	{"a":"2"}	AS
+collect	{"a":"1","b":"2"}	["A1","AS","ASB2"]
+list	{}	[{"match":{"a":"1"},"data":"A1"},{"match":{"a":"*"},"data":"AS"},{"match":{"a":"*","b":"2"},"data":"ASB2"}]
+list	{"a":"*"}	[{"match":{"a":"1"},"data":"A1"},{"match":{"a":"*"},"data":"AS"},{"match":{"a":"*","b":"2"},"data":"ASB2"}]
+remove	{"a":"*"}
+find	{"a":"2"}	null
+find	{"a":"2","b":"2"}	ASB2
+clear	{}		{"gex":true}
+
+# gex: a glob comes between an exact value and the star, whenever each was
+# added
+add	{"a":"*"}	AS
+add	{"a":"1*"}	AG
+add	{"a":"12"}	AE
+find	{"a":"12"}	AE
+find	{"a":"13"}	AG
+find	{"a":"2"}	AS
+collect	{"a":"12"}	["AE","AG","AS"]
+collect	{"a":"13"}	["AG","AS"]
+clear	{}		{"interval":true}
+
+# interval: an interval comes between an exact value and the star
+add	{"a":"*"}	AS
+add	{"a":"<10"}	AI
+add	{"a":"5"}	AE
+find	{"a":"5"}	AE
+find	{"a":"6"}	AI
+find	{"a":"20"}	AS
+find	{"a":"x"}	AS
+find	{}	null
+collect	{"a":"5"}	["AE","AI","AS"]
+clear

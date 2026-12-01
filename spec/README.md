@@ -1,7 +1,10 @@
 # The definition
 
 A definition of what a patrun matcher answers, in Lean 4, for patterns
-whose values are exact strings. Globs and intervals are outside it.
+whose values are exact strings or the star `*`, which takes any value.
+That is all that Seneca, the main user of patrun, asks of it. The
+matchers that a matcher can be given besides are outside it for now:
+globs (#35) and intervals (#36).
 
 It says what the right answer is, as relations over the table of
 patterns that hold data, and not how to compute it. A model computes the
@@ -27,28 +30,41 @@ each key appears once. A pattern added with its keys in any order is
 stored in that form.
 
 A **subject** gives each key a value or none. A pattern **matches** a
-subject when the subject has every pair of the pattern.
+subject when the subject has a value for the key of every pair of the
+pattern, and that value is the pair's, unless the pair's value is the
+star.
+
+The **star** is the pattern value `*`. A pair with it asks only that
+the subject has a value for the key. Any value will do, the empty string
+too, but a subject with no value for the key does not match. It is
+always on: it is no matcher's, and means the same when gex is on.
 
 A matcher is a **table**: the data, if any, at each pattern. `add` sets a
 pattern's data. `add` with no data, and `remove`, leave the pattern with
 none. The order in which patterns were added makes no difference.
 
 **`find`** answers the data of the matching pattern that comes first in
-this order: more pairs first, and among patterns with as many pairs, the
-one whose keys come first, compared key by key. Two distinct patterns
-that match one subject always come in one order or the other, since the
-subject fixes their values, so no tie is left to break.
+this order: more pairs first, where a pair with the star counts as a
+pair. Among patterns with as many pairs, the one whose keys come first,
+compared key by key. Among patterns with the same keys, the one with an
+exact value at the first key where the other has the star. Two distinct
+patterns that match one subject always come in one order or the other,
+since the subject fixes their exact values, so no tie is left to break.
 
 **`findexact`** answers the data of the matching pattern that has every
-key of the subject.
+key of the subject. If several do, they differ only in where they have
+the star, and the first of them in the order of `find` is the answer.
 
 **collect**, `find(subject, false, true)`, answers the data of every
-matching pattern, ordered by their keys compared key by key, where a
-pattern whose keys begin another's comes first.
+matching pattern, ordered by their keys compared key by key, then an
+exact value before the star, where a pattern whose pairs begin another's
+comes first.
 
 **`list(partial)`** answers every pattern that holds data and has every
-pair of the partial pattern, with its data, ordered pair by pair, by key
-and then by value.
+pair of the partial pattern, with its data. A pair of the partial
+pattern with the star asks only that a pattern has the key. The order is
+pair by pair: by key, then an exact value before the star, then by
+value.
 
 ## What is proved
 
@@ -95,16 +111,20 @@ fails if that file differs from the committed one.
 ## The rows
 
 `oracle check` reads the rows as the ports' runners do. It skips the
-sections that turn on globs or intervals, and checks each `find`,
-`findexact`, `collect` and `list` row against the definition. All 172 of
+sections that turn on intervals, and those that turn on gex and add a
+glob. A star alone is not a glob, so a section with gex on whose only
+special value is the star is checked. It checks each `find`,
+`findexact`, `collect` and `list` row against the definition. All 274 of
 the hand-written rows it covers agree.
 
-`oracle rows` writes `test/data/spec.tsv`: 40 sections of random patterns
-and subjects, with keys and values such as `constructor` and `toString`
-among them, and the answers the definition gives. They are generated
-from a fixed seed, so every run writes the same rows. Both ports run
-them as they run every file in `test/data/`, and pass them. The rows
-keep clear of the differences below.
+`oracle rows` writes `test/data/spec.tsv`: 60 sections of random patterns
+and subjects, with the answers the definition gives. A pattern's value
+is the star one time in three, and keys and values such as `constructor`
+and `toString` are among the rest. Every other section runs with gex on,
+where the star must mean the same. They are generated from a fixed seed,
+so every run writes the same rows. Both ports run them as they run every
+file in `test/data/`, and pass them. The rows keep clear of the
+differences below.
 
 ## Where the ports differ from the definition
 
@@ -121,9 +141,9 @@ Both ports, so the rows avoid these:
 
 TypeScript only, where Go agrees with the definition, all in issue #32:
 
-4. `list` gives a key's values in the order they were added, with
+4. `list` gives a key's exact values in the order they were added, with
    integer-like values first in numeric order. The definition and Go sort
-   them as strings.
+   them as strings. All three give the star after the exact values.
 5. `list` leaves out a pattern whose data is falsy, such as `''` or `0`.
 6. Collect includes the `null` data of a pattern added with `null`.
 7. Keys are compared by UTF-16 code unit, where the definition and Go
@@ -132,5 +152,7 @@ TypeScript only, where Go agrees with the definition, all in issue #32:
 8. `findexact` counts the keys that `Object.keys` lists, so a key whose
    value is not a string, number or boolean makes it answer `null`.
 
-Outside the definition: glob and interval matchers, customizers, `find`
-with both `exact` and `collect`, and `toString`, `toJSON` and `top`.
+Outside the definition: the gex matcher (#35) and the interval matcher
+(#36), customizers, `find` with both `exact` and `collect`, and
+`toString`, `toJSON` and `top`. With a matcher on, an exact value comes
+before a matcher's value, and a matcher's value before the star.

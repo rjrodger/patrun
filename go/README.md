@@ -103,8 +103,8 @@ pm.Find(map[string]string{"a": "1", "b": "2"})           // -> "A"
 ```
 
 A pattern key must be present in the query to match. A pattern with an
-empty-string value, or a `*` glob, does not match a query that lacks
-the key.
+empty-string value, or a `*`, does not match a query that lacks the
+key.
 
 ### Require all keys to match
 
@@ -115,6 +115,27 @@ in the query (and matches):
 pm.FindExact(map[string]string{"a": "1"})           // -> "A"
 pm.FindExact(map[string]string{"a": "1", "b": "9"}) // -> not found
 ```
+
+### Require a key, whatever its value
+
+A pattern value of `"*"` takes any value. The query must have the key,
+and it does not matter what its value is:
+
+```go
+pm := patrun.New()
+pm.Add(map[string]string{"role": "math", "cmd": "sum"}, s("SUM"))
+pm.Add(map[string]string{"role": "math", "cmd": "*"},   s("ANY"))
+
+pm.Find(map[string]string{"role": "math", "cmd": "sum"})     // -> "SUM"  an exact value comes first
+pm.Find(map[string]string{"role": "math", "cmd": "product"}) // -> "ANY"
+pm.Find(map[string]string{"role": "math", "cmd": ""})        // -> "ANY"  the empty string is a value
+pm.Find(map[string]string{"role": "math"})                   // -> not found: no cmd
+```
+
+This needs no option, and means the same when `Gex` is on. A star
+counts as a matched pair, so the pattern with the most pairs still
+wins. Between patterns with the same keys, the one with an exact value
+comes before the one with a star.
 
 ### Collect every match along the path
 
@@ -133,24 +154,31 @@ pm.Collect(map[string]string{"a": "1", "b": "1"})
 
 ### Match values with glob expressions
 
-Enable the `gex` matcher to use `*` and `?` wildcards in pattern
+Enable the `gex` matcher to use `*` and `?` wildcards within pattern
 values:
 
 ```go
 pm := patrun.New(patrun.Options{Gex: true})
-pm.Add(map[string]string{"a": "0"},                  s("A"))
-pm.Add(map[string]string{"a": "*"},                  s("AA"))
+pm.Add(map[string]string{"a": "10"},                 s("A"))
+pm.Add(map[string]string{"a": "1*"},                 s("AA"))
+pm.Add(map[string]string{"a": "*"},                  s("AAA"))
 pm.Add(map[string]string{"b": "1", "c": "x*y"},      s("BC"))
 
-pm.Find(map[string]string{"a": "0"})                 // -> "A"   exact
-pm.Find(map[string]string{"a": "1"})                 // -> "AA"  glob
-pm.Find(map[string]string{"b": "1", "c": "xhy"})     // -> "BC"  exact + glob
+pm.Find(map[string]string{"a": "10"})                // -> "A"    exact
+pm.Find(map[string]string{"a": "12"})                // -> "AA"   glob
+pm.Find(map[string]string{"a": "2"})                 // -> "AAA"  star
+pm.Find(map[string]string{"b": "1", "c": "xhy"})     // -> "BC"   exact + glob
 ```
+
+A `*` on its own is not a glob. It is the star of
+[Require a key, whatever its value](#require-a-key-whatever-its-value),
+which is the same with or without `Gex`.
 
 The most-specific rule applies as usual: a glob match counts as a
 matched pair, so the pattern with the most pairs wins. Between
 patterns with the same number of pairs, an exact value beats a glob,
-and of two globs for the same key the one added first wins.
+a glob beats the star, and of two globs for the same key the one
+added first wins.
 
 A glob must be valid UTF-8 to be compiled. A value with `*` or `?`
 that is not valid UTF-8 is an exact value instead.
@@ -203,6 +231,13 @@ pm.List(map[string]string{"a": "1"})
 // -> [{a:1 b:1 -> B1}, {a:1 b:2 -> B2}]
 ```
 
+A `"*"` in the partial pattern asks only that a pattern has the key:
+
+```go
+pm.List(map[string]string{"b": "*"})
+// -> every pattern that has a b
+```
+
 Omitted keys are *not* equivalent to a wildcard — you must specify
 each key you want to filter on.
 
@@ -242,7 +277,7 @@ keeps the no-arg call ergonomic).
 
 ```go
 type Options struct {
-    Gex      bool // enable * / ? glob matching on values
+    Gex      bool // enable glob matching on values that have a * or ? in them
     Interval bool // enable numeric interval matching on values
 }
 ```
@@ -310,7 +345,9 @@ behavior are:
    key/value pairs, not pattern insertion order.
 2. Property names are compared in alphabetical order, so the trie
    layout is independent of how callers build the pattern map. This
-   order decides between matches with the same number of pairs.
+   order decides between matches with the same number of pairs. When
+   the names are the same, a match on an exact value comes before a
+   match on a `*`.
 
 **Why `map[string]string` instead of `map[string]any`?** The original
 JS API coerces all keys and values to strings before storing them, so

@@ -27,11 +27,11 @@ describe('matchers', function () {
     assert.equal(scanResult.complete, false)
     assert.equal(scanResult.sound, false)
 
-    // trivially complete and sound if we have a '*' match value
-    var gms = gm.make('k', '*')
-    var scanResult2 = gm.scan([gmas, gmbs, gms])
-    assert.equal(scanResult2.complete, true)
-    assert.equal(scanResult2.sound, true)
+    // a lone star is patrun's own value for any value, not a glob
+    assert.equal(gm.make('k', '*'), undefined)
+    assert.notEqual(gm.make('k', '**'), undefined)
+    assert.notEqual(gm.make('k', '?'), undefined)
+    assert.notEqual(gm.make('k', '*a'), undefined)
 
     assert.equal(gmas.same(gmbs), false)
     assert.equal(gmas.same(null), false)
@@ -107,7 +107,7 @@ describe('matchers', function () {
     assert.equal(im.make('k', '<=10').same(im.make('k', '<=11')), false)
     assert.equal(im.make('k', '<=10').same(im.make('k', '<10')), false)
     assert.equal(im.make('k', '<=10').same(null), false)
-    assert.equal(im.make('k', '<=10').same(gm.make('k', '*')), false)
+    assert.equal(im.make('k', '<=10').same(gm.make('k', 'a*')), false)
     assert.equal(im.make('k', '<10&>20').same(im.make('k', '<10&>20')), true)
     assert.equal(im.make('k', '(10,20)').same(im.make('k', '>10&<20')), true)
     assert.equal(im.make('k', '[10,20]').same(im.make('k', '=>10, <=20')), true)

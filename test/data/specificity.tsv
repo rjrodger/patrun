@@ -140,10 +140,11 @@ find	{"a":"1"}	A1
 find	{"a":"2"}	AS
 clear	{}		{"gex":true}
 
-# gex: collect returns the glob matches as well as the exact one
+# gex: collect returns the glob and star matches as well as the exact one,
+# in ranking order: the exact value, the glob, then the star
 add	{"a":"1"}	A1
 add	{"a":"*"}	AS
 add	{"a":"1*","b":"2"}	A1SB2
-collect	{"a":"1","b":"2"}	["A1","AS","A1SB2"]
+collect	{"a":"1","b":"2"}	["A1","A1SB2","AS"]
 collect	{"a":"2","b":"2"}	["AS"]
 clear	{}		{"gex":true}
