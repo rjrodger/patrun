@@ -9,10 +9,13 @@ definition says, against the rows that both ports share.
 
 * `oracle check DIR` reads every `.tsv` file in `DIR`, as the ports'
   runners do, and checks each `find`, `findexact`, `collect` and `list`
-  row against the definition. Sections that turn on intervals, or that
-  turn on gex and add a glob, are outside the definition and are
-  skipped. A lone star is not a glob, so a gex section whose only
-  special value is the star is checked. It fails if any row disagrees.
+  row against the definition. A `refuse` row is an add that both ports
+  must refuse: it checks that the definition cannot take the pattern
+  either, and that every `add` and `remove` row has a pattern it can
+  take. Sections that turn on intervals, or that turn on gex and add a
+  glob, are outside the definition and are skipped. A lone star is not a
+  glob, so a gex section whose only special value is the star is
+  checked. It fails if any row disagrees.
 * `oracle rows` prints rows that the definition generates, for
   `test/data/spec.tsv`, which both ports then run as they run every file
   there. Every other section runs with gex on, where the star must mean
@@ -147,8 +150,20 @@ def checkSection (file : String) (rows : List Row) : List String × Nat := Id.ru
     let pairs := rowPairs row
     let at_ := s!"{file}:{row.line}: {row.op} {row.pat}"
     match row.op with
-    | "add" => r := r.add pairs (addData row)
-    | "remove" => r := r.remove pairs
+    | "add" =>
+      if !keyed pairs then
+        bad := bad ++ [s!"{at_}: the definition cannot take this pattern"]
+      r := r.add pairs (addData row)
+    | "remove" =>
+      if !keyed pairs then
+        bad := bad ++ [s!"{at_}: the definition cannot take this pattern"]
+      r := r.remove pairs
+    | "refuse" =>
+      checked := checked + 1
+      if keyed pairs then
+        bad := bad ++ [s!"{at_}: the definition takes this pattern"]
+      -- For the model this changes nothing, as `Router.add_refused` shows.
+      r := r.add pairs (addData row)
     | "find" =>
       checked := checked + 1
       let got := showData (r.find (subjectOf pairs))
@@ -227,8 +242,12 @@ def pick {β} [Inhabited β] (xs : List β) : Gen β := do
 /-- Keys and values, among them names that `Object.prototype` has, which
 are strings like any other. The keys sort as they are listed. A pattern's
 value is the star one time in three. A subject's is now and then the
-star's own text, which is a value like any other there. -/
+star's own text, which is a value like any other there. A subject, and a
+partial pattern, may have the empty string as a key, which no pattern
+has. -/
 def keys : List Key := ["a", "b", "c", "constructor", "d"]
+def subKeys : List Key := keys ++ ["z", ""]
+def partKeys : List Key := keys ++ keys ++ [""]
 def patVals : List Val := ["1", "2", "3", "toString", star, star]
 def subVals : List Val :=
   ["1", "2", "3", "toString", "1", "2", "3", "toString", "1", "2", "3", star]
@@ -252,12 +271,12 @@ def row (op : String) (p : Pattern) (data : String) : String :=
 
 /-- A subject: often one that a pattern holding data matches, with or
 without one more pair, so that findexact finds something, and otherwise
-drawn at random, with a key no pattern has. -/
+drawn at random, with keys no pattern has. -/
 def someSubject (pats : List Pattern) : Gen (List (Key × Val)) := do
   match ← below 3 with
   | 0 => return ← instance_ (← pick pats)
-  | 1 => return canon ((← instance_ (← pick pats)) ++ (← somePairs (keys ++ ["z"]) subVals 1))
-  | _ => return ← somePairs (keys ++ ["z"]) subVals (← below 5)
+  | 1 => return canon ((← instance_ (← pick pats)) ++ (← somePairs subKeys subVals 1))
+  | _ => return ← somePairs subKeys subVals (← below 5)
 
 /-- The rows of one section. `gexNext` says whether the section after it
 runs with gex on. -/
@@ -276,6 +295,14 @@ def genSection (id : Nat) (gexNext : Bool) : Gen (List String) := do
   for (p, d) in named do
     r := r.add p (some d)
     out := out ++ [row "add" p d]
+  -- One section in three tries a pattern with the empty string as a key,
+  -- which both ports must refuse, and which changes nothing.
+  if (← below 3) == 0 then
+    let p := canon ((← somePairs keys patVals (← below 3)) ++ [("", ← pick patVals)])
+    let before := r.entries
+    r := r.add p (some s!"S{id}X")
+    if r.entries == before then
+      out := out ++ [row "refuse" p s!"S{id}X"]
   for _ in List.range 8 do
     let s ← someSubject pats
     out := out ++ [row "find" (canon s) (showData (r.find (subjectOf s))),
@@ -283,7 +310,7 @@ def genSection (id : Nat) (gexNext : Bool) : Gen (List String) := do
       row "collect" (canon s) (collectJson (r.collect (subjectOf s)))]
   for _ in List.range 3 do
     let part ← match ← below 2 with
-      | 0 => somePairs keys patVals (← below 3)
+      | 0 => somePairs partKeys patVals (← below 3)
       | _ => do
         let p ← pick pats
         pure (p.take (← below (p.length + 1)))
@@ -310,7 +337,7 @@ def rows : IO UInt32 := do
   IO.println "# Do not edit them by hand. Both ports run them as they run"
   IO.println "# every file here. The definition covers exact values and the"
   IO.println "# star. Every other section runs with gex on, where the star"
-  IO.println "# must mean the same."
+  IO.println "# must mean the same. A refuse row is an add that must be refused."
   IO.println "# Columns: operation\tpattern (JSON)\tdata\texpected\toptions (JSON, optional)"
   IO.println ""
   let gen : Gen (List String) := do

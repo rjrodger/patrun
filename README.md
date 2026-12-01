@@ -88,14 +88,60 @@ pm.find({ a: 1, b: 2, c: 3 })  // → 'BC'  (two pairs beat one)
 pm.find({ a: 1, b: 2 })        // → 'A'   (only {a:1} matches)
 ```
 
-### Require all keys to match
+### Know which pattern wins when several match
 
-Pass `true` as the second argument to `find` for exact matching —
-every key in the registered pattern must be present in the subject:
+For any subject, the patterns that match it come in one order, and
+`find` gives the first. The order does not depend on the order in which
+the patterns were added. It is decided by these three tests, in turn:
+
+1. The pattern with more pairs comes first.
+2. Of patterns with as many pairs, the one whose keys come first: the
+   keys of each, in alphabetical order, are compared one by one.
+3. Of patterns with the same keys, the one with an exact value at the
+   first key where the other has a `'*'`.
+
+Two different patterns that match the same subject always differ in
+one of the three, so there is never a tie. That holds for patterns
+that have no key in common too. Test 2 decides between them:
 
 ```js
+const pm = patrun()
+  .add({ b: 2 },          'B')
+  .add({ a: 1 },          'A')
+  .add({ b: 2, c: 3 },    'BC')
+  .add({ a: 1, d: 4 },    'AD')
+
+pm.find({ a: 1, b: 2 })              // → 'A'   a comes before b
+pm.find({ a: 1, b: 2, c: 3, d: 4 })  // → 'AD'  a, d comes before b, c
+```
+
+The order between two unrelated patterns is fixed, but it is only
+alphabetical. If a subject that matches both should get something
+else, say so with a pattern for the two together. It has more pairs,
+so it wins:
+
+```js
+pm.add({ a: 1, b: 2 }, 'A-AND-B')
+pm.find({ a: 1, b: 2 })              // → 'A-AND-B'
+```
+
+Keys are compared by code point, so upper case comes before lower
+case: `Z` before `a`.
+
+### Require all keys to match
+
+Pass `true` as the second argument to `find` for exact matching. The
+pattern must then have every key that the subject has a value for:
+
+```js
+const pm = patrun()
+  .add({ a: 0 },          'A')
+  .add({ a: 0, b: 1 },    'AB')
+
 pm.find({ a: 0, b: 1 }, true)  // → 'AB'
 pm.find({ a: 0, b: 9 }, true)  // → null  (b doesn't match)
+pm.find({ a: 0, z: 9 }, true)  // → null  (no pattern has both a and z)
+pm.find({ a: 0, z: 9 })        // → 'A'   (without it, z is ignored)
 ```
 
 ### Require a key, whatever its value
@@ -320,21 +366,28 @@ its associated `data`. Returns the matcher for chaining. A value of
 `'*'` takes any value: see
 [Require a key, whatever its value](#require-a-key-whatever-its-value).
 
+`pattern` must be a map, and none of its keys may be the empty string.
+Otherwise `add` throws a `TypeError` and changes nothing: see
+[Maps only](#maps-only).
+
 ### `.find(subject, exact?, collect?)`
 
 Look up the most-specific match for `subject`. Unknown keys in
 `subject` are ignored. Only string, number and boolean values in
 `subject` can match: see [Strings everywhere](#strings-everywhere).
+Nothing matches a `subject` that is not a map: see
+[Maps only](#maps-only).
 
-- `exact` *(boolean, default `false`)* — require all pattern keys to
-  be present and equal in `subject`.
+- `exact` *(boolean, default `false`)* — require the pattern to have
+  every key that `subject` has a value for.
 - `collect` *(boolean, default `false`)* — return an array of every
   data value matched along the way (widest first) instead of a single
   value. With `collect=true` and `exact=false`, every sub-pattern of
   `subject` is searched. With `exact=true`, only sub-patterns in
   lexicographic order are considered.
 
-Returns the data, or `null` if no pattern matched.
+Returns the data, or `null` if no pattern matched. With `collect`,
+returns an array, which is empty if no pattern matched.
 
 ### `.findexact(subject)`
 
@@ -344,12 +397,15 @@ Shorthand for `.find(subject, true)`.
 
 Return all registered patterns matching `partial` (a partial pattern;
 values may be globs). Omitted keys are *not* wildcards. With no
-argument, lists every registered pattern. Returns an array of
-`{ match, data, find }`.
+argument, or `null`, lists every registered pattern. Returns an array
+of `{ match, data, find }`. A `partial` that is not a map, or that has
+the empty string as a key, lists nothing.
 
 ### `.remove(pattern)`
 
-Clear the data stored at `pattern`.
+Clear the data stored at `pattern`. Like `add`, it throws a
+`TypeError` if `pattern` is not a map, or has the empty string as a
+key.
 
 ### `.toString(formatter?, tree?)`
 
@@ -383,6 +439,12 @@ Return the internal trie as JSON.
 Rule 2 is what makes the trie layout independent of how callers build
 their patterns. `add({a:1, b:2})` and `add({b:2, a:1})` produce the
 exact same internal structure.
+
+Together the rules put the patterns that match a subject in one
+order, with no ties, so `find` has one answer and it never depends on
+the order of adding. [`spec/`](spec/) proves this for exact values and
+the `*`. See
+[Know which pattern wins when several match](#know-which-pattern-wins-when-several-match).
 
 ### Why a trie?
 
@@ -425,8 +487,55 @@ subject has no value there.
 Keys and values that name members of `Object.prototype`, such as
 `__proto__`, `constructor` or `toString`, are strings like any other.
 They are stored inside the matcher only, so adding them cannot change
-other objects. A subject has such a key only if it sets it, or
-inherits it from somewhere other than `Object.prototype`.
+other objects. A subject has such a key only if it sets it.
+
+### Maps only
+
+A pattern is a map, and so is a subject. In JavaScript that is an
+object written as a literal, such as `{ a: 1 }` or what `JSON.parse`
+returns, or an object with no prototype, made with
+`Object.create(null)`. Nothing else is one: not `null`, not an array,
+a string, a number or a function, and not an instance of a class, a
+`Map` among them.
+
+Only what a map holds itself is part of it. A pattern's pairs are the
+keys that `Object.keys` lists. A subject has a value for a key when the
+key is its own, and the value is a string, a number or a boolean.
+Nothing that an object inherits counts.
+
+The empty string is not a key. No pattern can have it.
+
+What happens to anything else depends on what was asked:
+
+- `add` and `remove`, which change the matcher, throw a `TypeError`
+  and change nothing.
+- `find` and `findexact` answer `null`, and collect answers `[]`.
+  Nothing matches a subject that is not a map, not even the empty
+  pattern `{}`.
+- `list` answers `[]`, as no pattern has the pairs of such a partial
+  pattern. `list()` and `list(null)` still list everything: there is
+  no partial pattern then.
+
+A subject may have the empty string as a key. No pattern asks for it,
+so `find` passes over it, and `findexact` finds nothing, as no pattern
+has every key of that subject.
+
+```js
+const pm = patrun().add({}, 'ROOT').add({ length: 3 }, 'LEN3')
+
+pm.add(null, 'X')        // throws TypeError
+pm.add({ '': 1 }, 'X')   // throws TypeError
+pm.find('abc')           // → null
+pm.find([1, 2, 3])       // → null
+pm.find({ length: 3 })   // → 'LEN3'
+pm.find({})              // → 'ROOT'
+```
+
+Inside, nothing that the matcher keeps inherits from
+`Object.prototype`: not the nodes of its tree, nor its maps of values,
+nor its matchers' records. So a member that other code adds to
+`Object.prototype` is never read as part of the tree. The matcher
+itself, and what `list` returns, are ordinary objects.
 
 ### The definition
 

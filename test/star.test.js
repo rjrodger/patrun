@@ -70,23 +70,26 @@ describe('star', function () {
     assert.equal(pm.find({ toString: 'y' }), 'T')
     assert.equal(pm.find({ constructor: 'y', x: 1 }), 'CX')
 
-    // A value inherited from anywhere else is one.
+    // Nor is anything else that a subject inherits: only a map is a
+    // subject, and only its own keys are its pairs.
     function Msg() {}
     Msg.prototype.toString = 'msg'
-    assert.equal(pm.find(new Msg()), 'T')
-    assert.equal(pm.find(Object.create({ toString: 1 })), 'T')
+    assert.equal(pm.find(new Msg()), null)
+    assert.equal(pm.find(Object.create({ toString: 1 })), null)
 
-    // As is one that is not enumerable, or that only a proxy supplies.
+    // A key of its own that is not enumerable is a pair.
     assert.equal(
       pm.find(Object.defineProperty({}, 'toString', { value: 'y' })),
       'T',
     )
+
+    // A proxy has the keys that it says are its own.
+    var star = Patrun().add({ a: '*' }, 'A')
     assert.equal(
-      Patrun()
-        .add({ a: '*' }, 'A')
-        .find(new Proxy({}, { get: (t, k) => ('a' === k ? 1 : void 0) })),
-      'A',
+      star.find(new Proxy({}, { get: (t, k) => ('a' === k ? 1 : void 0) })),
+      null,
     )
+    assert.equal(star.find(new Proxy({ a: 1 }, {})), 'A')
   })
 
   it('pattern-values', async () => {

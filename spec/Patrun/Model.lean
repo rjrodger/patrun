@@ -126,15 +126,15 @@ theorem mem_insertPair {kv x : Key × Val} {p : Pattern} :
           · exact Or.inl h
           · exact Or.inr (Or.inr h)
 
-theorem insertPair_canonical {kv : Key × Val} {p : Pattern} (hp : p.Canonical) :
-    (insertPair kv p).Canonical := by
+theorem insertPair_ascending {kv : Key × Val} {p : Pattern} (hp : p.Ascending) :
+    (insertPair kv p).Ascending := by
   induction p with
-  | nil => simp [insertPair, Pattern.Canonical]
+  | nil => simp [insertPair, Pattern.Ascending]
   | cons a rest ih =>
-    unfold Pattern.Canonical at hp
+    unfold Pattern.Ascending at hp
     rw [List.pairwise_cons] at hp
     by_cases h₁ : kv.1 < a.1
-    · simp only [insertPair, h₁, ↓reduceIte, Pattern.Canonical]
+    · simp only [insertPair, h₁, ↓reduceIte, Pattern.Ascending]
       rw [List.pairwise_cons]
       refine ⟨?_, List.pairwise_cons.mpr hp⟩
       intro x hx
@@ -143,10 +143,10 @@ theorem insertPair_canonical {kv : Key × Val} {p : Pattern} (hp : p.Canonical) 
       · exact h₁
       · exact String.lt_trans h₁ (hp.1 x hx)
     · by_cases h₂ : kv.1 = a.1
-      · simp only [insertPair, h₁, ↓reduceIte, Pattern.Canonical]
+      · simp only [insertPair, h₁, ↓reduceIte, Pattern.Ascending]
         rw [if_pos h₂, List.pairwise_cons]
         exact ⟨fun x hx => h₂ ▸ hp.1 x hx, hp.2⟩
-      · simp only [insertPair, h₁, h₂, ↓reduceIte, Pattern.Canonical]
+      · simp only [insertPair, h₁, h₂, ↓reduceIte, Pattern.Ascending]
         rw [List.pairwise_cons]
         refine ⟨?_, ih hp.2⟩
         intro x hx
@@ -154,14 +154,36 @@ theorem insertPair_canonical {kv : Key × Val} {p : Pattern} (hp : p.Canonical) 
         · exact string_lt_of_not_lt h₁ (Ne.symm h₂)
         · exact hp.1 x hx
 
-theorem canon_canonical (pairs : List (Key × Val)) : (canon pairs).Canonical := by
+theorem insertPair_canonical {kv : Key × Val} {p : Pattern} (hk : kv.1 ≠ "")
+    (hp : p.Canonical) : (insertPair kv p).Canonical := by
+  refine ⟨insertPair_ascending hp.1, ?_⟩
+  intro x hx
+  rcases mem_insertPair hx with rfl | hx
+  · exact hk
+  · exact hp.2 x hx
+
+/-- Whether some pairs can make a pattern: none of them has the empty
+string for its key. -/
+def keyed (pairs : List (Key × Val)) : Bool :=
+  pairs.all (fun kv => kv.1 != "")
+
+theorem keyed_iff {pairs : List (Key × Val)} :
+    keyed pairs = true ↔ ∀ kv ∈ pairs, kv.1 ≠ "" := by
+  simp [keyed]
+
+theorem canon_canonical {pairs : List (Key × Val)} (hk : keyed pairs = true) :
+    (canon pairs).Canonical := by
   unfold canon
-  suffices h : ∀ acc : Pattern, acc.Canonical →
-      (pairs.foldl (fun p kv => insertPair kv p) acc).Canonical from
-    h [] List.Pairwise.nil
-  induction pairs with
-  | nil => exact fun _ h => h
-  | cons kv rest ih => exact fun acc h => ih _ (insertPair_canonical h)
+  suffices h : ∀ (l : List (Key × Val)) (acc : Pattern), (∀ kv ∈ l, kv.1 ≠ "") →
+      acc.Canonical → (l.foldl (fun p kv => insertPair kv p) acc).Canonical from
+    h pairs [] (keyed_iff.mp hk) ⟨List.Pairwise.nil, by simp⟩
+  intro l
+  induction l with
+  | nil => exact fun _ _ h => h
+  | cons kv rest ih =>
+    intro acc hl hacc
+    exact ih _ (fun x hx => hl x (List.mem_cons_of_mem _ hx))
+      (insertPair_canonical (hl kv (by simp)) hacc)
 
 /-! ## Matching -/
 
@@ -230,9 +252,13 @@ def Valid (r : Router α) : Prop :=
   (∀ e ∈ r.entries, e.1.Canonical) ∧ (r.entries.map (·.1)).Nodup
 
 /-- Store data at the canonical pattern of some pairs, or with no data,
-store nothing there. -/
+store nothing there. Pairs that cannot make a pattern, as one of them has
+the empty string for its key, change nothing: both ports refuse them with
+an error. -/
 def add (r : Router α) (pairs : List (Key × Val)) (d : Option α) : Router α :=
-  ⟨r.entries.filter (fun e => e.1 != canon pairs) ++ d.toList.map (fun x => (canon pairs, x))⟩
+  if keyed pairs then
+    ⟨r.entries.filter (fun e => e.1 != canon pairs) ++ d.toList.map (fun x => (canon pairs, x))⟩
+  else r
 
 /-- Store nothing at the canonical pattern of some pairs. -/
 def remove (r : Router α) (pairs : List (Key × Val)) : Router α :=
@@ -241,26 +267,37 @@ def remove (r : Router α) (pairs : List (Key × Val)) : Router α :=
 theorem empty_valid : (empty : Router α).Valid :=
   ⟨by simp [empty], by simp [empty]⟩
 
+/-- Pairs that cannot make a pattern leave the router as it was. -/
+theorem add_refused (r : Router α) {pairs : List (Key × Val)} (d : Option α)
+    (hk : keyed pairs = false) : r.add pairs d = r := by
+  simp [add, hk]
+
 theorem add_valid {r : Router α} (hr : r.Valid) (pairs : List (Key × Val))
     (d : Option α) : (r.add pairs d).Valid := by
-  constructor
-  · intro e he
-    simp only [add, List.mem_append, List.mem_filter, List.mem_map, Option.mem_toList] at he
-    rcases he with ⟨he, _⟩ | ⟨x, _, rfl⟩
-    · exact hr.1 e he
-    · exact canon_canonical pairs
-  · simp only [add, List.map_append, List.nodup_append]
-    refine ⟨hr.2.sublist (List.filter_sublist.map _), ?_, ?_⟩
-    · cases d <;> simp
-    · intro a ha b hb
-      simp only [List.mem_map, List.mem_filter, bne_iff_ne, ne_eq] at ha
-      cases d <;> simp_all
+  by_cases hk : keyed pairs = true
+  · simp only [add, hk, ↓reduceIte]
+    constructor
+    · intro e he
+      simp only [List.mem_append, List.mem_filter, List.mem_map, Option.mem_toList] at he
+      rcases he with ⟨he, _⟩ | ⟨x, _, rfl⟩
+      · exact hr.1 e he
+      · exact canon_canonical hk
+    · simp only [List.map_append, List.nodup_append]
+      refine ⟨hr.2.sublist (List.filter_sublist.map _), ?_, ?_⟩
+      · cases d <;> simp
+      · intro a ha b hb
+        simp only [List.mem_map, List.mem_filter, bne_iff_ne, ne_eq] at ha
+        cases d <;> simp_all
+  · rw [add_refused r d (by simpa using hk)]
+    exact hr
 
-/-- `add` changes the table as the definition's `Table.add` does. -/
-theorem table_add (r : Router α) (pairs : List (Key × Val)) (d : Option α) :
+/-- `add` changes the table as the definition's `Table.add` does, for
+pairs that can make a pattern. -/
+theorem table_add (r : Router α) {pairs : List (Key × Val)} (d : Option α)
+    (hk : keyed pairs = true) :
     (r.add pairs d).table = r.table.add (canon pairs) d := by
   funext q
-  simp only [table, add, Table.add, List.lookup_append]
+  simp only [table, add, hk, ↓reduceIte, Table.add, List.lookup_append]
   by_cases hq : q = canon pairs
   · subst hq
     simp only [lookup_filter_self, Option.none_or, ↓reduceIte]

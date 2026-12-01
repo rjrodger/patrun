@@ -19,13 +19,7 @@ export interface MatchValue {
 }
 export declare class GexMatcher implements Matcher {
     constructor();
-    make(key: string, fix: any): {
-        kind: string;
-        match: (val: any) => boolean;
-        fix: string;
-        meta: {};
-        same(mv: MatchValue): boolean;
-    } | undefined;
+    make(key: string, fix: any): MatchValue | undefined;
     scan(mvs: MatchValue[], opts?: any): ScanResult;
 }
 export declare class IntervalMatcher implements Matcher {
@@ -33,19 +27,7 @@ export declare class IntervalMatcher implements Matcher {
     kind: string;
     constructor();
     static normop: (op: string) => string | null;
-    make(key: string, fix: any): {
-        kind: string;
-        fix: string;
-        meta: {
-            jo: string;
-            o0: string;
-            n0: number;
-            o1: string;
-            n1: number;
-        };
-        match: (val: any) => boolean;
-        same(mv: MatchValue): boolean;
-    } | undefined;
+    make(key: string, fix: any): MatchValue | undefined;
     scan(mvs: MatchValue[], opts?: any): ScanResult;
     half_intervals(mvs: MatchValue[]): any[];
 }

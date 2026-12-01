@@ -995,7 +995,12 @@ a:
   it('top', async () => {
     var r = Patrun()
     r.add({}, 'R')
-    assert.deepStrictEqual(r.top(), { d: 'R' })
+
+    // The members of a node are as before. The node itself no longer
+    // inherits from Object.prototype.
+    assert.deepStrictEqual({ ...r.top() }, { d: 'R' })
+    assert.equal(r.top() instanceof Object, false)
+    assert.equal(r.top().toString, void 0)
   })
 
   it('add-gex', async () => {
@@ -1386,7 +1391,7 @@ a:
     assert.equal(p1.find({ a: 1, b: undefined, c: 3 }), 'A')
     assert.equal(p1.find({ a: undefined, b: 2, c: 3 }), 'BC')
 
-    // a subject need not be a plain object
+    // a subject is a map: an object literal, or an object with no prototype
     function Msg() {
       this.a = 1
     }
@@ -1396,7 +1401,7 @@ a:
         return 3
       },
     })
-    assert.equal(p1.find(new Msg()), 'BC')
+    assert.equal(p1.find(new Msg()), null)
 
     var bare = Object.create(null)
     bare.a = 1
@@ -1404,7 +1409,7 @@ a:
     bare.c = 3
     assert.equal(p1.find(bare), 'BC')
 
-    // own properties that are not enumerable match too
+    // its own properties are its pairs, enumerable or not
     var hidden = Object.defineProperty({ a: 1 }, 'b', { value: 2 })
     assert.equal(p1.find(hidden), 'A')
     Object.defineProperty(hidden, 'c', { value: 3 })
@@ -1412,11 +1417,20 @@ a:
     assert.deepStrictEqual(p1.find(hidden, false, true), ['A', 'BC'])
     assert.equal(p1.find(Object.defineProperty({}, 'a', { value: 1 })), 'A')
 
-    // as do inherited properties
-    assert.equal(p1.find(Object.create({ b: 2, c: 3 })), 'BC')
-    assert.equal(p1.find(Object.create(hidden)), 'BC')
+    // find and findexact see the same pairs
+    assert.equal(p1.findexact(hidden), null)
+    assert.equal(p1.findexact(Object.defineProperty({}, 'a', { value: 1 })), 'A')
+    assert.equal(
+      p1.findexact(Object.defineProperties({}, { b: { value: 2 }, c: { value: 3 } })),
+      'BC',
+    )
 
-    // and properties that only a proxy supplies
+    // what it inherits is no part of it, and an object that inherits from
+    // anything but Object.prototype is not a map
+    assert.equal(p1.find(Object.create({ b: 2, c: 3 })), null)
+    assert.equal(p1.find(Object.create(hidden)), null)
+
+    // a proxy has the keys that it says are its own
     var virtual = new Proxy(
       {},
       {
@@ -1425,8 +1439,8 @@ a:
         },
       },
     )
-    assert.equal(p1.find(virtual), 'BC')
-    assert.equal(Patrun().add({ b: 2 }, 'B').find(virtual), 'B')
+    assert.equal(p1.find(virtual), null)
+    assert.equal(p1.find(new Proxy({ a: 1, b: 2, c: 3 }, {})), 'BC')
 
     // a pattern key may name an inherited property
     var p2 = Patrun()

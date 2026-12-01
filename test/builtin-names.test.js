@@ -188,14 +188,18 @@ describe('builtin-names', function () {
     assert.deepStrictEqual(pm.find({ x: '1' }, false, true), ['X'])
     assert.deepStrictEqual(pm.find({ x: '1' }, true, true), ['X'])
 
-    // A value that an object inherits from elsewhere still counts, if it is
-    // a string, number or boolean.
-    assert.equal(pm.find(Object.create({ toString: 'y' })), 'T')
+    // Nothing that an object inherits counts. An object that inherits
+    // from anything but Object.prototype is not a map, and is no subject.
+    assert.equal(pm.find(Object.create({ toString: 'y' })), null)
     function Msg() {}
-    Msg.prototype.toString = function () {
-      return 'msg'
-    }
+    Msg.prototype.toString = 'msg'
     assert.equal(pm.find(new Msg()), null)
+
+    // A map with no prototype has no such members to begin with.
+    var bare = Object.create(null)
+    assert.equal(pm.find(bare), null)
+    bare.toString = 'y'
+    assert.equal(pm.find(bare), 'T')
   })
 
   it('subject-keys-from-polluted-prototype', async () => {

@@ -516,7 +516,7 @@ describe('matchers', function () {
     // With no gaps => complete
 
     var is0 = ['>=10&<=20', '>20', '<10'].map((i) => im.make('k', i))
-    assert.deepStrictEqual(is0.map((x) => ({ k: x.kind, m: x.meta })), [
+    assert.deepStrictEqual(is0.map((x) => ({ k: x.kind, m: { ...x.meta } })), [
       {
         k: 'interval',
         m: {
@@ -566,7 +566,7 @@ describe('matchers', function () {
     // With gaps
 
     var is1 = ['>=10&<=15', '>20', '<10'].map((i) => im.make('k', i))
-    assert.deepStrictEqual(is1.map((x) => ({ k: x.kind, m: x.meta })), [
+    assert.deepStrictEqual(is1.map((x) => ({ k: x.kind, m: { ...x.meta } })), [
       {
         k: 'interval',
         m: {

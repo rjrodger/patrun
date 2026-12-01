@@ -106,14 +106,60 @@ A pattern key must be present in the query to match. A pattern with an
 empty-string value, or a `*`, does not match a query that lacks the
 key.
 
-### Require all keys to match
+### Know which pattern wins when several match
 
-`FindExact` only returns data when every key in the pattern is present
-in the query (and matches):
+For any query, the patterns that match it come in one order, and `Find`
+gives the first. The order does not depend on the order in which the
+patterns were added. It is decided by these three tests, in turn:
+
+1. The pattern with more pairs comes first.
+2. Of patterns with as many pairs, the one whose keys come first: the
+   keys of each, in alphabetical order, are compared one by one.
+3. Of patterns with the same keys, the one with an exact value at the
+   first key where the other has a `"*"`.
+
+Two different patterns that match the same query always differ in one
+of the three, so there is never a tie. That holds for patterns that
+have no key in common too. Test 2 decides between them:
 
 ```go
+pm := patrun.New()
+pm.Add(map[string]string{"b": "2"},           s("B"))
+pm.Add(map[string]string{"a": "1"},           s("A"))
+pm.Add(map[string]string{"b": "2", "c": "3"}, s("BC"))
+pm.Add(map[string]string{"a": "1", "d": "4"}, s("AD"))
+
+pm.Find(map[string]string{"a": "1", "b": "2"})                     // -> "A"   a comes before b
+pm.Find(map[string]string{"a": "1", "b": "2", "c": "3", "d": "4"}) // -> "AD"  a, d comes before b, c
+```
+
+The order between two unrelated patterns is fixed, but it is only
+alphabetical. If a query that matches both should get something else,
+say so with a pattern for the two together. It has more pairs, so it
+wins:
+
+```go
+pm.Add(map[string]string{"a": "1", "b": "2"}, s("A-AND-B"))
+pm.Find(map[string]string{"a": "1", "b": "2"}) // -> "A-AND-B"
+```
+
+Keys are compared as Go compares strings, which for UTF-8 is by code
+point, so upper case comes before lower case: `Z` before `a`.
+
+### Require all keys to match
+
+`FindExact` only returns data when the pattern has every key of the
+query, and matches it:
+
+```go
+pm := patrun.New()
+pm.Add(map[string]string{"a": "1"},           s("A"))
+pm.Add(map[string]string{"a": "1", "b": "1"}, s("AB"))
+
 pm.FindExact(map[string]string{"a": "1"})           // -> "A"
+pm.FindExact(map[string]string{"a": "1", "b": "1"}) // -> "AB"
 pm.FindExact(map[string]string{"a": "1", "b": "9"}) // -> not found
+pm.FindExact(map[string]string{"a": "1", "z": "9"}) // -> not found: no pattern has both a and z
 ```
 
 ### Require a key, whatever its value
@@ -239,7 +285,8 @@ pm.List(map[string]string{"b": "*"})
 ```
 
 Omitted keys are *not* equivalent to a wildcard — you must specify
-each key you want to filter on.
+each key you want to filter on. A partial pattern with the empty string
+as a key lists nothing, as no pattern has that key.
 
 ### Remove a pattern
 
@@ -249,6 +296,24 @@ pm.Remove(map[string]string{"a": "1", "b": "1"})
 
 The slot is cleared in place; sibling patterns under the same trie
 prefix are unaffected.
+
+### Give `Add` a pattern it can take
+
+A pattern is a map that is not `nil`, and none of its keys is the empty
+string. `Add` and `Remove` panic if given anything else, as
+`http.ServeMux.Handle` does for a pattern it cannot take, and leave the
+matcher as it was:
+
+```go
+pm.Add(nil, s("X"))                            // panics
+pm.Add(map[string]string{"": "1"}, s("X"))     // panics
+pm.Add(map[string]string{}, s("ROOT"))         // fine: the empty pattern, which matches every query
+pm.Add(map[string]string{"a": ""}, s("EMPTY")) // fine: the empty string is a value
+```
+
+A query may be any map. Nothing matches a `nil` query, not even the
+empty pattern. A key that is the empty string is one that no pattern
+has: `Find` passes over it, and `FindExact` finds nothing.
 
 ### Inspect the decision tree
 
@@ -286,12 +351,12 @@ type Options struct {
 
 | Method                                                | Description                                                              |
 | ----------------------------------------------------- | ------------------------------------------------------------------------ |
-| `Add(pat map[string]string, data *string) *Patrun`    | Register a pattern. Returns the receiver for chaining.                   |
-| `Find(pat map[string]string) (*string, bool)`         | Most-specific match; falls back to wider matches. Unknown keys ignored.  |
-| `FindExact(pat map[string]string) (*string, bool)`    | Exact match — every pattern key must be present in the query.            |
+| `Add(pat map[string]string, data *string) *Patrun`    | Register a pattern. Returns the receiver for chaining. Panics if the pattern is `nil` or has the empty string as a key. |
+| `Find(pat map[string]string) (*string, bool)`         | Most-specific match; falls back to wider matches. Unknown keys ignored. Nothing matches a `nil` query. |
+| `FindExact(pat map[string]string) (*string, bool)`    | Exact match — the pattern must have every key of the query.              |
 | `Collect(pat map[string]string) []string`             | All data values matched along the trie path, widest first.               |
-| `List(pat map[string]string) []ListEntry`             | All registered patterns, optionally filtered by a partial pattern.       |
-| `Remove(pat map[string]string)`                       | Clear the data stored at the given pattern.                              |
+| `List(pat map[string]string) []ListEntry`             | All registered patterns, optionally filtered by a partial pattern. `nil` lists them all. |
+| `Remove(pat map[string]string)`                       | Clear the data stored at the given pattern. Panics as `Add` does.        |
 | `String() string`                                     | Human-readable rendering of all registered patterns.                     |
 | `ToJSON() string`                                     | JSON of the internal trie (debugging).                                   |
 | `Top() *keymap`                                       | Internal trie root (debugging).                                          |
@@ -348,6 +413,11 @@ behavior are:
    order decides between matches with the same number of pairs. When
    the names are the same, a match on an exact value comes before a
    match on a `*`.
+
+Together the rules put the patterns that match a query in one order,
+with no ties, so `Find` has one answer and it never depends on the
+order of adding. [`spec/`](../spec/) proves this for exact values and
+the `*`.
 
 **Why `map[string]string` instead of `map[string]any`?** The original
 JS API coerces all keys and values to strings before storing them, so

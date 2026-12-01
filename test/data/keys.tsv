@@ -1,0 +1,106 @@
+# Keys: the empty string is not a key, and keys are ordered by code point.
+# Columns: operation	pattern (JSON)	data	expected	options (JSON, optional)
+# Operations: add, refuse, find, findexact, collect, list, remove, clear
+# "refuse" is an add that the port must refuse with an error (a TypeError in
+# TypeScript, a panic in Go), leaving the matcher as it was.
+
+# A pattern cannot have the empty string as a key
+add	{"a":"1"}	A
+refuse	{"":"1"}	E
+refuse	{"":"1","a":"1"}	EA
+refuse	{"":"*"}	ES
+refuse	{"":""}	EE
+find	{"":"1"}	null
+find	{"":"1","a":"1"}	A
+find	{"a":"1"}	A
+findexact	{"a":"1"}	A
+collect	{"":"1","a":"1"}	["A"]
+list	{}	[{"match":{"a":"1"},"data":"A"}]
+clear
+
+# The pattern that was lost before: it is refused, whatever is added after
+refuse	{"":"1"}	E
+add	{"a":"1"}	A
+find	{"":"1"}	null
+find	{"":"1","a":"1"}	A
+list	{}	[{"match":{"a":"1"},"data":"A"}]
+clear
+
+# A subject may have the empty string as a key. No pattern asks for it, so
+# find passes over it. No pattern has every key of such a subject, so
+# findexact finds nothing.
+add	{}	R
+add	{"a":"1"}	A
+add	{"a":"1","b":"2"}	AB
+add	{"b":"*"}	BS
+find	{"":"x"}	R
+find	{"":"x","a":"1"}	A
+find	{"":"x","a":"1","b":"2"}	AB
+find	{"":"x","b":"9"}	BS
+findexact	{"":"x"}	null
+findexact	{"":"x","a":"1"}	null
+findexact	{"":"x","a":"1","b":"2"}	null
+findexact	{"a":"1"}	A
+findexact	{}	R
+collect	{"":"x","a":"1","b":"2"}	["R","A","AB","BS"]
+clear
+
+# A partial pattern with the empty string as a key lists nothing: no
+# pattern has such a pair
+add	{}	R
+add	{"a":"1"}	A
+list	{"":"1"}	[]
+list	{"":"*"}	[]
+list	{"":"1","a":"1"}	[]
+clear	{}		{"gex":true}
+
+# The same with gex on
+add	{"a":"1"}	A
+refuse	{"":"1"}	E
+refuse	{"":"*","a":"1"}	ESA
+find	{"":"1"}	null
+find	{"":"1","a":"1"}	A
+findexact	{"":"1","a":"1"}	null
+collect	{"":"1","a":"1"}	["A"]
+list	{"":"*"}	[]
+list	{}	[{"match":{"a":"1"},"data":"A"}]
+clear
+
+# Keys are ordered by code point. Upper case comes before lower case, and
+# both before a letter with an accent.
+add	{"b":"1"}	LOWER-B
+add	{"Z":"1"}	UPPER-Z
+add	{"é":"1"}	E-ACUTE
+find	{"Z":"1","b":"1","é":"1"}	UPPER-Z
+find	{"b":"1","é":"1"}	LOWER-B
+collect	{"Z":"1","b":"1","é":"1"}	["UPPER-Z","LOWER-B","E-ACUTE"]
+clear
+
+# A character above U+FFFF comes after every character below it. In UTF-16
+# it is two code units that sort before U+E000 to U+FFFF, where the
+# fullwidth A is.
+add	{"😀":"1"}	FACE
+add	{"Ａ":"1"}	FULLWIDTH-A
+add	{"z":"1"}	Z
+find	{"Ａ":"1","😀":"1"}	FULLWIDTH-A
+find	{"z":"1","Ａ":"1","😀":"1"}	Z
+collect	{"z":"1","Ａ":"1","😀":"1"}	["Z","FULLWIDTH-A","FACE"]
+list	{}	[{"match":{"z":"1"},"data":"Z"},{"match":{"Ａ":"1"},"data":"FULLWIDTH-A"},{"match":{"😀":"1"},"data":"FACE"}]
+clear
+
+# The same keys added in the other order give the same answers
+add	{"z":"1"}	Z
+add	{"Ａ":"1"}	FULLWIDTH-A
+add	{"😀":"1"}	FACE
+find	{"Ａ":"1","😀":"1"}	FULLWIDTH-A
+collect	{"z":"1","Ａ":"1","😀":"1"}	["Z","FULLWIDTH-A","FACE"]
+clear
+
+# Two keys above U+FFFF and one just below, each beside the key a
+add	{"😀":"1","a":"1"}	FACE-A
+add	{"𐀀":"1","a":"1"}	LINEAR-A
+add	{"ｚ":"1","a":"1"}	FULLWIDTH-Z-A
+find	{"a":"1","𐀀":"1","😀":"1","ｚ":"1"}	FULLWIDTH-Z-A
+find	{"a":"1","𐀀":"1","😀":"1"}	LINEAR-A
+collect	{"a":"1","𐀀":"1","😀":"1","ｚ":"1"}	["FULLWIDTH-Z-A","LINEAR-A","FACE-A"]
+clear
