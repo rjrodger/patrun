@@ -1,4 +1,4 @@
-module github.com/rjrodger/patrun
+module github.com/rjrodger/patrun/go
 
 go 1.24.7
 

@@ -448,6 +448,15 @@ removed, listed, inspected) independently.
 
 ---
 
+## Releasing
+
+Releases are made by the
+[Publish workflow](.github/workflows/publish.yml), run by hand from the
+Actions tab. It publishes the npm package with npm trusted publishing
+(GitHub OIDC), so no npm token is stored anywhere, and tags the Go
+module. The comments at the top of the workflow say how to run it and
+what npmjs.com must be told once.
+
 ## License
 
 Copyright (c) 2013-2025, Richard Rodger and other contributors.
