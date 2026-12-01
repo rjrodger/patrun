@@ -1,0 +1,254 @@
+name: Publish
+
+# Publishes the npm package and tags the Go module. Run by hand from the
+# Actions tab (or `gh workflow run publish.yml -f npm=minor -f go=patch`).
+#
+# npm needs no token: the job publishes with OpenID Connect trusted
+# publishing, so npmjs.com must list this repository and workflow as a
+# trusted publisher of the `patrun` package (package settings, Trusted
+# Publisher: GitHub Actions, user `rjrodger`, repository `patrun`, workflow
+# `publish.yml`, no environment). npm attaches provenance to a package
+# published this way. The Go module is published by pushing its tag;
+# proxy.golang.org picks it up from there.
+#
+# Each input is a version bump (`patch`, `minor`, `major`), an explicit
+# `x.y.z`, `current` to publish the version already in the tree, or `skip`.
+# With the defaults nothing new goes out while the versions in the tree are
+# already released.
+#
+# With `dry-run`, the run builds, tests and reports what it would release,
+# and publishes, tags and pushes nothing.
+#
+# Only master is released. A run that failed part way can be re-run from the
+# Actions tab (Re-run jobs). The versions are worked out from the commit the
+# run was started on, so a re-run works out the same ones, and each thing is
+# done only if missing: a version on the registry is not published again, a
+# release that was pushed is taken up from master, and the GitHub release is
+# made if it is not there. A new run started after a release was pushed
+# starts from the bumped version: give it `current`, not the bump again.
+
+on:
+  workflow_dispatch:
+    inputs:
+      npm:
+        description: 'npm (package.json): patch | minor | major | x.y.z | current | skip'
+        required: true
+        default: current
+      go:
+        description: 'Go (const Version in go/patrun.go): patch | minor | major | x.y.z | current | skip'
+        required: true
+        default: current
+      dry-run:
+        description: 'Dry run: build, test and report the versions, but publish, tag and push nothing'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  id-token: write
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NPM_INPUT: ${{ inputs.npm }}
+      GO_INPUT: ${{ inputs.go }}
+      DRY_RUN: ${{ inputs.dry-run }}
+
+    steps:
+      - name: Only master is released
+        if: github.ref != 'refs/heads/master' && !inputs.dry-run
+        run: |
+          echo "publish runs on master only, not $GITHUB_REF; use dry-run to try another branch" >&2
+          exit 1
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.x
+          registry-url: https://registry.npmjs.org
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go/go.mod
+          cache: false
+
+      # The versions to release, worked out from the commit the run was
+      # started on, before anything changes it.
+      - name: Plan the versions
+        id: plan
+        run: |
+          set -euo pipefail
+          target() { # the version in the tree, the input
+            node -e '
+              const [cur, input] = process.argv.slice(1)
+              let out = input
+              if ("current" === input) out = cur
+              else if (["major", "minor", "patch"].includes(input)) {
+                const v = cur.split(".").map(Number)
+                const i = { major: 0, minor: 1, patch: 2 }[input]
+                v[i]++
+                for (let j = i + 1; j < 3; j++) v[j] = 0
+                out = v.join(".")
+              }
+              if (!/^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/.test(out)) {
+                console.error("\"" + out + "\" is not an x.y.z version")
+                process.exit(1)
+              }
+              console.log(out)
+            ' "$1" "$2"
+          }
+          NPM_CUR=$(node -p "require('./package.json').version")
+          GO_CUR=$(sed -n 's/^const Version = "\(.*\)"/\1/p' go/patrun.go)
+          NPM_V=
+          GO_V=
+          if [ "$NPM_INPUT" != skip ]; then NPM_V=$(target "$NPM_CUR" "$NPM_INPUT"); fi
+          if [ "$GO_INPUT" != skip ]; then GO_V=$(target "$GO_CUR" "$GO_INPUT"); fi
+          if [ -n "$GO_V" ]; then
+            # From version 2 on, Go needs the major version in the module path.
+            MODULE=$(sed -n 's/^module //p' go/go.mod)
+            MAJOR=${GO_V%%.*}
+            SUFFIX=
+            if [ "$MAJOR" -ge 2 ]; then SUFFIX="/v$MAJOR"; fi
+            if [ -n "$SUFFIX" ] && [[ "$MODULE" != *"$SUFFIX" ]]; then
+              echo "go: v$GO_V needs a module path that ends in $SUFFIX, but go/go.mod names $MODULE" >&2; exit 1
+            fi
+            if [ -z "$SUFFIX" ] && [[ "$MODULE" =~ /v[0-9]+$ ]]; then
+              echo "go: v$GO_V does not fit the module path $MODULE in go/go.mod" >&2; exit 1
+            fi
+          fi
+          echo "npm: ${NPM_V:-skip} (the tree has $NPM_CUR), go: ${GO_V:-skip} (the tree has $GO_CUR)"
+          {
+            echo "npm_cur=$NPM_CUR"
+            echo "npm_v=$NPM_V"
+            echo "go_cur=$GO_CUR"
+            echo "go_v=$GO_V"
+          } >> "$GITHUB_OUTPUT"
+
+      # Trusted publishing needs npm 11.5.1 or later.
+      - run: npm install -g npm@latest && npm --version
+
+      - name: Build and test both ports
+        run: |
+          npm ci
+          make build test
+
+      - name: Git identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Publish npm
+        if: inputs.npm != 'skip'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CUR: ${{ steps.plan.outputs.npm_cur }}
+          V: ${{ steps.plan.outputs.npm_v }}
+        run: |
+          set -euo pipefail
+          ON_REGISTRY=false
+          if npm view "patrun@$V" version >/dev/null 2>&1; then ON_REGISTRY=true; fi
+          TAGGED=false
+          if git rev-parse -q --verify "refs/tags/v$V" >/dev/null; then TAGGED=true; fi
+
+          if [ "$DRY_RUN" = true ]; then
+            if [ "$ON_REGISTRY" = true ]; then
+              echo "Dry run: patrun@$V is already on the registry; nothing to publish"
+            else
+              echo "Dry run: would publish v$V"
+              npm version "$V" --no-git-tag-version --allow-same-version >/dev/null
+              npm publish --dry-run --access public
+              git checkout -- package.json package-lock.json
+            fi
+            exit 0
+          fi
+
+          if [ "$TAGGED" = true ]; then
+            # The tag is never moved. Either the release is out already, by
+            # an earlier try of this run or before it, or the tag is on this
+            # very commit and only the publish is left to do.
+            TAG_SHA=$(git rev-parse "refs/tags/v$V^{commit}")
+            if [ "$ON_REGISTRY" = true ]; then
+              if [ "$CUR" != "$V" ] && ! git merge-base --is-ancestor "$GITHUB_SHA" "$TAG_SHA"; then
+                echo "v$V was released from an earlier commit, but package.json here says $CUR" >&2; exit 1
+              fi
+              echo "patrun@$V is already on the registry and tagged; completing the release"
+            elif [ "$TAG_SHA" = "$(git rev-parse HEAD)" ] && [ "$CUR" = "$V" ]; then
+              echo "Publishing v$V, which is tagged on this commit"
+              npm publish --access public
+            else
+              echo "v$V is already tagged on another commit, but patrun@$V is not on the registry" >&2; exit 1
+            fi
+          else
+            echo "Publishing v$V"
+            npm version "$V" --no-git-tag-version --allow-same-version >/dev/null
+            git add package.json package-lock.json
+            git diff --cached --quiet || git commit -m "v$V"
+            git tag "v$V"
+            # A version already on the registry is a run that failed between
+            # publishing and pushing: finish it rather than publish again.
+            if [ "$ON_REGISTRY" = true ]; then
+              echo "patrun@$V is already on the registry; completing the release"
+            else
+              npm publish --access public
+            fi
+            git push --atomic origin HEAD:master "v$V"
+          fi
+
+          # Carry on from master, which has the release whichever try pushed it.
+          git fetch -q origin master
+          git merge -q --ff-only FETCH_HEAD
+          gh release view "v$V" >/dev/null 2>&1 ||
+            gh release create "v$V" --title "v$V" --notes "npm package release v$V"
+
+      - name: Publish Go
+        if: inputs.go != 'skip'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CUR: ${{ steps.plan.outputs.go_cur }}
+          V: ${{ steps.plan.outputs.go_v }}
+        run: |
+          set -euo pipefail
+          TAGGED=false
+          if git rev-parse -q --verify "refs/tags/go/v$V" >/dev/null; then TAGGED=true; fi
+
+          if [ "$DRY_RUN" = true ]; then
+            if [ "$TAGGED" = true ]; then
+              echo "Dry run: go/v$V is already tagged; nothing to publish"
+            else
+              echo "Dry run: would tag go/v$V"
+            fi
+            exit 0
+          fi
+
+          if [ "$TAGGED" = true ]; then
+            # The tag is never moved: the release is out already, by an
+            # earlier try of this run or before it.
+            TAG_SHA=$(git rev-parse "refs/tags/go/v$V^{commit}")
+            if [ "$CUR" != "$V" ] && ! git merge-base --is-ancestor "$GITHUB_SHA" "$TAG_SHA"; then
+              echo "go/v$V was tagged on an earlier commit, but go/patrun.go here says $CUR" >&2; exit 1
+            fi
+            echo "go/v$V is already tagged; completing the release"
+          else
+            echo "Publishing go/v$V"
+            sed -i "s/^const Version = \".*\"/const Version = \"$V\"/" go/patrun.go go/README.md
+            git add go/patrun.go go/README.md
+            git diff --cached --quiet || git commit -m "go: v$V"
+            git tag "go/v$V"
+            git push --atomic origin HEAD:master "go/v$V"
+          fi
+
+          git fetch -q origin master
+          git merge -q --ff-only FETCH_HEAD
+          gh release view "go/v$V" >/dev/null 2>&1 ||
+            gh release create "go/v$V" --title "go/v$V" --notes "Go module release v$V"
+          # Ask the proxy for the new version so it is cached at once.
+          GOPROXY=https://proxy.golang.org GOFLAGS=-mod=mod go list -m "github.com/rjrodger/patrun/go@v$V" || true

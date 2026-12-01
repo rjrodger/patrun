@@ -17,7 +17,7 @@ section.
 Install:
 
 ```sh
-go get github.com/rjrodger/patrun
+go get github.com/rjrodger/patrun/go
 ```
 
 Register a few patterns and look one up:
@@ -28,7 +28,7 @@ package main
 import (
     "fmt"
 
-    "github.com/rjrodger/patrun"
+    patrun "github.com/rjrodger/patrun/go"
 )
 
 func s(v string) *string { return &v }
@@ -329,7 +329,7 @@ type MatchValue interface {
 ### Constants
 
 ```go
-const Version = "0.1.0"
+const Version = "0.1.1"
 ```
 
 ---

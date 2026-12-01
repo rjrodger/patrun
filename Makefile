@@ -35,11 +35,12 @@ spec:
 	cd spec && lake exe oracle rows > ../test/data/spec.tsv
 	cd spec && lake exe oracle check ../test/data
 
-# Publish Go module: make publish-go V=0.1.7
+# Releases are made by the Publish workflow, .github/workflows/publish.yml,
+# which publishes the npm package without a token and tags the Go module.
+# This is the local equivalent for the Go module: make publish-go V=0.1.7
 publish-go: test-go
 	@test -n "$(V)" || (echo "Usage: make publish-go V=x.y.z" && exit 1)
-	sed -i '' 's/^const Version = ".*"/const Version = "$(V)"/' go/patrun.go
-	sed -i '' 's/^Version: .*/Version: $(V)/' go/README.md
+	sed -i '' 's/^const Version = ".*"/const Version = "$(V)"/' go/patrun.go go/README.md
 	git add go/patrun.go go/README.md
 	git commit -m "go: v$(V)"
 	git tag go/v$(V)
