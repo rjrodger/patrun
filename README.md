@@ -391,6 +391,16 @@ They are stored inside the matcher only, so adding them cannot change
 other objects. A subject has such a key only if it sets it, or
 inherits it from somewhere other than `Object.prototype`.
 
+### The definition
+
+[`spec/`](spec/) defines what a matcher answers for exact values, in
+Lean 4: which patterns match, which one `find` picks, and what
+`findexact`, collect and `list` give. A model computes those answers,
+with a proof for each operation, and checks the rows that both ports
+share in `test/data/`. It also writes `test/data/spec.tsv`, which both
+ports run. [spec/README.md](spec/README.md) lists where the ports still
+differ from it. Run `make spec` with Lean 4.24.1 installed.
+
 ### Why not "just write `if` statements"?
 
 A handful of cases is fine as `if` statements. But once your dispatch

@@ -1,0 +1,12 @@
+name = "patrun-spec"
+defaultTargets = ["Patrun", "oracle"]
+
+# The definition, and the model that computes it.
+[[lean_lib]]
+name = "Patrun"
+
+# Checks the shared rows in test/data against the definition, and writes
+# the rows it generates.
+[[lean_exe]]
+name = "oracle"
+root = "Oracle"
