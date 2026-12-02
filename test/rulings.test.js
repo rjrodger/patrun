@@ -718,6 +718,54 @@ describe('rulings', function () {
     }
   })
 
+  it('tojson-in-stringify', async () => {
+    // JSON.stringify calls the toJSON of a matcher that it comes to, with
+    // the key that the matcher is the value of. A key is not an indent.
+    // Before, the text of a matcher inside another value was indented with
+    // its key: with the letter r for { r: matcher }.
+    var pm = Patrun({ gex: true })
+      .add({ a: 1 }, 'A')
+      .add({ a: 1, b: 2 }, 'AB')
+      .add({ a: 'x*' }, 'G')
+    var text = pm.toJSON()
+
+    assert.equal(JSON.stringify(pm), JSON.stringify(text))
+    assert.equal(JSON.stringify({ r: pm }), JSON.stringify({ r: text }))
+    assert.equal(JSON.stringify([pm, pm]), JSON.stringify([text, text]))
+    assert.equal(
+      JSON.stringify({ deep: { er: [pm] } }, null, 2),
+      JSON.stringify({ deep: { er: [text] } }, null, 2),
+    )
+    assert.equal(
+      JSON.stringify({ 'not blank': pm, 0: pm }, null, '\t'),
+      JSON.stringify({ 'not blank': text, 0: text }, null, '\t'),
+    )
+
+    // What is written for the matcher is its text, which is the tree.
+    assert.deepStrictEqual(
+      JSON.parse(JSON.parse(JSON.stringify({ r: pm })).r),
+      JSON.parse(text),
+    )
+
+    // An indent is a number, or a string of spaces and tabs.
+    var two = pm.toJSON(2)
+    assert.ok(two.startsWith('{\n  "k": "a",\n'))
+    assert.equal(pm.toJSON('  '), two)
+    assert.ok(pm.toJSON('\t').startsWith('{\n\t"k": "a",\n'))
+    assert.deepStrictEqual(JSON.parse(two), JSON.parse(text))
+    assert.deepStrictEqual(JSON.parse(pm.toJSON('\t')), JSON.parse(text))
+
+    // With no indent, or an empty one, the text has none.
+    assert.equal(pm.toJSON(''), text)
+    assert.equal(pm.toJSON(0), text)
+    assert.equal(pm.toJSON(null), text)
+
+    // A string that is not blank is not an indent.
+    ;['r', '--', '0', 'a b', ' x ', '__proto__'].forEach(function (key) {
+      assert.equal(pm.toJSON(key), text)
+    })
+  })
+
   it('interval-or-exact', async () => {
     // A value that gives no working interval is an exact value. Before,
     // a value with a dot and no operator, such as 1.0, became an interval

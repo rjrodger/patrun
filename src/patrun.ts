@@ -390,6 +390,10 @@ function paircount(subject: any): number {
 // length compare as text.
 const WHOLE = /^(0|[1-9][0-9]*)$/
 
+// A string that can indent JSON text: nothing but the white space that
+// JSON allows between its tokens.
+const BLANK = /^[ \t\r\n]*$/
+
 function valcmp(a: string, b: string): number {
   var ca = STAR === a ? 2 : WHOLE.test(a) ? 0 : 1
   var cb = STAR === b ? 2 : WHOLE.test(b) ? 0 : 1
@@ -689,7 +693,12 @@ function Patrun(custom?: any) {
     if (!ismap(pat)) return collect ? [] : null
 
     var patlen = exact ? paircount(pat) : 0
-    var collection: any[] = []
+
+    // The data of every match, for collect. Like the list of untried
+    // alternatives below, it is made only when there is something to put
+    // in it: most finds need neither, and making the two took a tenth of
+    // the time of a find.
+    var collection: any[] | null = collect ? [] : null
 
     // The most specific match so far. A branch is followed only while it
     // could match more than `beat` pairs, going by the reach that add noted
@@ -701,7 +710,7 @@ function Patrun(custom?: any) {
     var keymap: any = null
     var alt = 0 // next alternative at keymap: the exact value, matchers, the star
     var depth = 0 // pairs matched on the current path
-    var pending: any[] = [] // untried alternatives: keymap, alt, depth
+    var pending: any[] | null = null // untried alternatives: keymap, alt, depth
     var node: any = top // the node just reached; the root matches any subject
 
     while (true) {
@@ -709,7 +718,7 @@ function Patrun(custom?: any) {
         if (void 0 !== node.d) {
           if (collect) {
             if (!exact || depth === patlen) {
-              collection.push(node.d)
+              ;(collection as any[]).push(node.d)
             }
           } else if (exact ? depth === patlen : beat < depth) {
             best = node
@@ -764,9 +773,9 @@ function Patrun(custom?: any) {
             // the star, and then the patterns that do not have this key
             // (the skip trail).
             if (alt <= galen || (alt === galen + 1 && any)) {
-              pending.push(keymap, alt, depth)
+              ;(pending || (pending = [])).push(keymap, alt, depth)
             } else if (keymap.s && !exact) {
-              pending.push(keymap.s, 0, depth)
+              ;(pending || (pending = [])).push(keymap.s, 0, depth)
             }
             break
           }
@@ -787,7 +796,7 @@ function Patrun(custom?: any) {
       }
 
       // Dead end: go back to the latest untried alternative.
-      if (0 === pending.length) break
+      if (null === pending || 0 === pending.length) break
 
       depth = pending.pop()
       alt = pending.pop()
@@ -1036,7 +1045,19 @@ function Patrun(custom?: any) {
   // on the order in which they were added: the members of a node are
   // written in one order, k, v, g, s, d, f and r, and the values of a key
   // in the order in which list gives them.
+  // The tree as JSON text, indented as JSON.stringify would with indent: a
+  // number of spaces, or a string of spaces and tabs.
+  //
+  // JSON.stringify itself calls the toJSON of a matcher that it comes to,
+  // with the key that the matcher is the value of: the name of a member,
+  // the place in an array, or the empty string. A key is not an indent, so
+  // a string that is not blank is not taken for one, and the text is then
+  // written with none.
   self.toJSON = function (indent: any) {
+    if ('string' === typeof indent && !BLANK.test(indent)) {
+      indent = void 0
+    }
+
     // A node as it is written. Its data is written as it is. Like the
     // tree, what is written is held in maps with no prototype, so that a
     // value such as __proto__ is a member like any other.

@@ -133,6 +133,12 @@ callers that you do not trust.
   `g`, `s`, `d`, the values of a key in the order of `list`, and a `g`
   with nothing in it is left out. In 7.3.0 the order of members and of
   values followed the order of adding.
+- `JSON.stringify` calls `toJSON` itself for a matcher inside another
+  value, with the matcher's key. A string that is not blank is no
+  longer taken as the indent, so the matcher is written as its text
+  with no indent, as a string. In 7.3.0, `JSON.stringify({ r: matcher })`
+  gave text indented with the letter `r`. An indent given as a string
+  is spaces and tabs.
 
 ### Added
 

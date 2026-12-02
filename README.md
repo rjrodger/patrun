@@ -702,7 +702,8 @@ Render the decision tree.
 ### `.toJSON(indent?)`
 
 Return the internal trie as JSON text, indented as `JSON.stringify`
-would with `indent`. A node has, in this order, `k`, its key; `v`, the
+would with `indent`: a number of spaces, or a string of spaces and
+tabs. A node has, in this order, `k`, its key; `v`, the
 node of each exact value of the key and of the `*`; `g`, the matchers'
 values for the key, each with its own node as `keymap`; `s`, the skip
 path, to the patterns that do not have the key; and `d`, the data. A
@@ -713,6 +714,12 @@ and the matchers' values in ranking order. So the text depends only on
 the patterns and their data, and not on the order of adding. An
 interval that was written in more than one way shows as it was last
 written. A function is written as `"[Function]"`.
+
+`JSON.stringify` calls `toJSON` itself for a matcher that it comes to,
+with the key that the matcher is the value of. A key is not an indent,
+so a string that is not blank is not taken for one. The matcher is
+then written as its text with no indent, as a string:
+`JSON.stringify({ r: matcher })` gives `{"r":"{\"k\": ... }"}`.
 
 ### Types
 
