@@ -78,11 +78,11 @@ type ListEntry struct {
 
 // keymap is the internal trie node.
 type keymap struct {
-	k string            // current key name
-	v map[string]*keymap // value -> sub-trie (exact matches)
-	s *keymap            // skip path (patterns without this key)
+	k string                  // current key name
+	v map[string]*keymap      // value -> sub-trie (exact matches)
+	s *keymap                 // skip path (patterns without this key)
 	g map[string][]MatchValue // gex/interval matchers per key
-	d *string           // data stored here (nil = no data)
+	d *string                 // data stored here (nil = no data)
 
 	// The star's node, v["*"], if this key has it. find looks for it at
 	// every key it matches.
@@ -1012,7 +1012,7 @@ func (v *gexMatchValue) Same(other MatchValue) bool {
 	return other.Kind() == "gex" && other.Fix() == v.fix
 }
 
-func (v *gexMatchValue) Kind() string       { return "gex" }
-func (v *gexMatchValue) Fix() string        { return v.fix }
-func (v *gexMatchValue) Keymap() *keymap     { return v.keymap }
+func (v *gexMatchValue) Kind() string         { return "gex" }
+func (v *gexMatchValue) Fix() string          { return v.fix }
+func (v *gexMatchValue) Keymap() *keymap      { return v.keymap }
 func (v *gexMatchValue) SetKeymap(km *keymap) { v.keymap = km }

@@ -32,6 +32,16 @@ jobs:
         with:
           go-version-file: go/go.mod
           cache: false
+      - name: The Go sources are laid out as gofmt lays them out
+        run: |
+          out=$(gofmt -l .)
+          if [ -n "$out" ]; then
+            echo "not laid out as gofmt lays them out:"
+            echo "$out"
+            gofmt -d .
+            exit 1
+          fi
+        working-directory: go
       - run: go vet ./...
         working-directory: go
       # With the race detector, as the Go port says that a matcher may be
