@@ -232,7 +232,7 @@ function kind(val: any, object: string): string {
 // empty string as a key, which is not a key, and any other kind of value.
 //
 // `what` names the method, for the message of the error. With none, as
-// for a pattern that is only asked about, nothing is thrown: what cannot
+// for a pattern that is only asked about, nothing is refused: what cannot
 // be a pattern has no pairs, and the answer is undefined.
 type Pairs = { keys: string[]; fixes: string[] }
 
@@ -450,6 +450,43 @@ function plain(pairs: string[]): any {
   }
   return obj
 }
+
+// Whether any pattern from a node on has as many pairs as a listing still
+// asks for, going by the reach that add noted on the node: the most pairs
+// that a pattern has from there on, along the skip trail too. A node with
+// no key has no pairs after it.
+function reaches(node: any, missing: number): boolean {
+  return 0 === missing || missing <= node.m
+}
+
+// Where a listing is at one node of the tree.
+type Place = {
+  // The node, which has a key and the values of it.
+  keymap: any
+  // How many of the pairs asked for the patterns from the node on are
+  // still to have, and how many after a value of its key.
+  missing: number
+  after: number
+  // Whether the node has just been come to.
+  fresh: boolean
+  // The node of the one exact value asked for, if the key has it and it
+  // is still to be gone into.
+  one: any
+  // Every exact value of the key that is to be gone into, in order, and
+  // how many of them have been.
+  vals: string[]
+  vi: number
+  // The matchers' values likewise, and the one that they are to be the
+  // same as, if only one value is asked for.
+  mvs: MatchValue[]
+  gi: number
+  wantmv: MatchValue | null
+  // Whether the star is still to be gone into.
+  star: boolean
+}
+
+// No values. It is shared, and never changed.
+const NONE: any[] = []
 
 function Patrun(custom?: any) {
   // The matcher itself is an ordinary object, as callers hold it. Every
@@ -883,7 +920,12 @@ function Patrun(custom?: any) {
   //
   // The data is given as it was added. A customizer's find function, which
   // answers for a subject, is not called. What cannot be a pattern holds
-  // nothing, so the answer for it is null, and nothing is thrown.
+  // nothing, so the answer for it is null, where add throws.
+  //
+  // An exact value is looked up, however many values its key has. The
+  // keys that come before each of the pattern's own are passed over along
+  // the skip trail, as find passes over them, and a matcher's value is
+  // looked for among those of its key one at a time.
   self.get = function (pat: any) {
     var pairs = pairsof(pat, null, keycmp)
     var node = pairs && locate(pairs.keys, pairs.fixes)
@@ -934,9 +976,11 @@ function Patrun(custom?: any) {
     // A value asked for that a matcher takes, as the matcher's value, or
     // null if none takes it. It is made when a key that has matchers'
     // values is first come to, as most listings need none.
-    var askedmv = strmap()
+    var askedmv: any = null
 
     function askedvalue(key: string): MatchValue | null {
+      if (null === askedmv) askedmv = strmap()
+
       var mv = askedmv[key]
 
       if (void 0 === mv) {
@@ -948,118 +992,6 @@ function Patrun(custom?: any) {
 
     var acc: any[] = []
 
-    // The pairs on the way to the node that is being listed, laid end to
-    // end. One list serves the whole listing: a pair is put on it for the
-    // patterns that have it, and taken off after them.
-    var match: string[] = []
-
-    // Whether any pattern from a node on has as many pairs as are still
-    // asked for, going by the reach that add noted on the node: the most
-    // pairs that a pattern has from there on, along the skip trail too. A
-    // node with no key has no pairs after it.
-    function reaches(node: any, missing: number): boolean {
-      return 0 === missing || missing <= node.m
-    }
-
-    // A value of a key, and the patterns that have it. `missing` is how
-    // many of the pairs asked for are still to come after this one.
-    function value(key: string, val: string, next: any, missing: number) {
-      if (!reaches(next, missing)) return
-
-      match.push(key, val)
-
-      if (0 === missing && void 0 !== next.d) {
-        acc.push({
-          match: plain(match),
-          data: next.d,
-          find: next.f,
-        })
-      }
-
-      descend(next, missing)
-
-      match.length -= 2
-    }
-
-    // Every value of a key, in ranking order: the exact values, which are
-    // sorted for this, then the matchers' values, as the tree keeps them,
-    // then the star. A value is left out before the sort if no pattern
-    // that has it can have the pairs still asked for.
-    function every(keymap: any, key: string, missing: number) {
-      var vals = Object.keys(keymap.v)
-
-      if (0 < missing) {
-        vals = vals.filter((val) => reaches(keymap.v[val], missing))
-      }
-
-      vals.sort(valcmp)
-
-      for (var vi = 0; vi < vals.length; vi++) {
-        if (STAR !== vals[vi]) {
-          value(key, vals[vi], keymap.v[vals[vi]], missing)
-        }
-      }
-
-      var ga = keymap.g && keymap.g[key]
-
-      for (var gi = 0; ga && gi < ga.length; gi++) {
-        value(key, ga[gi].fix, ga[gi].keymap, missing)
-      }
-
-      if (void 0 !== keymap.v[STAR]) {
-        value(key, STAR, keymap.v[STAR], missing)
-      }
-    }
-
-    // The patterns from a node on: those that have a value of its key,
-    // and then, along the skip trail, those that do not, a key at a time.
-    // The trail is as long as the tree has keys, so it is followed in a
-    // loop. The depth of the calls is the number of pairs of a pattern.
-    function descend(keymap: any, missing: number) {
-      // With exact, a pattern that has every pair asked for has no other.
-      if (exact && 0 === missing) return
-
-      for (; keymap && keymap.v; keymap = keymap.s) {
-        // No pattern from here on, along the trail either, has as many
-        // pairs as are still asked for.
-        if (!reaches(keymap, missing)) return
-
-        var key = keymap.k
-        var want = asked[key]
-
-        // A key that is not asked for may have any value, unless the
-        // patterns are to have no other keys.
-        if (void 0 === want) {
-          if (!exact) every(keymap, key, missing)
-        }
-
-        // The star asks only that a pattern has the key.
-        else if (STAR === want) {
-          every(keymap, key, missing - 1)
-        }
-
-        // One value is asked for. It is looked up, and nothing is sorted:
-        // an exact value of the key, or the matcher's value that is the
-        // same as it.
-        else {
-          var node = keymap.v[want]
-
-          if (void 0 !== node) {
-            value(key, want, node, missing - 1)
-          }
-
-          var ga = keymap.g && keymap.g[key]
-          var wantmv = ga && 0 < ga.length ? askedvalue(key) : null
-
-          for (var gi = 0; wantmv && gi < ga.length; gi++) {
-            if (ga[gi].same(wantmv)) {
-              value(key, ga[gi].fix, ga[gi].keymap, missing - 1)
-            }
-          }
-        }
-      }
-    }
-
     // The empty pattern has no pairs, so it has every pair of a partial
     // pattern only when that has none.
     if (0 === count && void 0 !== top.d) {
@@ -1070,7 +1002,193 @@ function Patrun(custom?: any) {
       })
     }
 
-    descend(top, count)
+    // The pairs on the way to the node that is being listed, laid end to
+    // end. One list serves the whole listing: a pair is put on it for the
+    // patterns that have it, after the pairs that they have before it.
+    var match: string[] = []
+
+    // The listing keeps its own stack in place of calling itself, so a
+    // pattern may have more pairs than the call stack has room for. The
+    // stack has a place for each pair on the way, and one before the
+    // first: the node that is being listed after those pairs, and how far
+    // the listing is through the values of its key. A place is used again
+    // by each node that is come to after as many pairs.
+    var places: Place[] = []
+    var depth = 0
+
+    // The value of the pair that nextvalue last gave.
+    var val = ''
+
+    // Go into a node: the patterns that have the pairs on the way to it,
+    // and more. `missing` is how many of the pairs asked for they are
+    // still to have. A node with no key has no pairs after it. With exact,
+    // a pattern that has every pair asked for has no other.
+    function enter(node: any, missing: number) {
+      if (!node.v || (exact && 0 === missing)) return
+
+      // A place past the end of the stack is made, and never looked for:
+      // an index that a list does not have is read from its prototypes.
+      if (depth < places.length) {
+        var place = places[depth]
+        place.keymap = node
+        place.missing = missing
+        place.fresh = true
+      } else {
+        places.push({
+          keymap: node,
+          missing: missing,
+          after: 0,
+          fresh: true,
+          one: void 0,
+          vals: NONE,
+          vi: 0,
+          mvs: NONE,
+          gi: 0,
+          wantmv: null,
+          star: false,
+        })
+      }
+
+      depth++
+    }
+
+    // Come to a node, from a pair or along the skip trail, and note which
+    // values of its key are to be gone into.
+    function arrive(place: Place) {
+      var keymap = place.keymap
+      var key = keymap.k
+      var want = asked[key]
+      var ga = keymap.g && keymap.g[key]
+
+      place.fresh = false
+      place.one = void 0
+      place.vals = NONE
+      place.vi = 0
+      place.mvs = NONE
+      place.gi = 0
+      place.wantmv = null
+      place.star = false
+
+      // A key that is not asked for may have any value, unless the
+      // patterns are to have no other keys.
+      if (void 0 === want) {
+        if (exact) return
+        place.after = place.missing
+      } else {
+        place.after = place.missing - 1
+      }
+
+      // Every value of the key, when it is not asked for, or the star is,
+      // which asks only that a pattern has the key. They come in ranking
+      // order: the exact values, which are sorted for this, then the
+      // matchers' values, as the tree keeps them, then the star. A value
+      // is left out before the sort if no pattern that has it can have the
+      // pairs still asked for.
+      if (void 0 === want || STAR === want) {
+        var vals = Object.keys(keymap.v)
+        var after = place.after
+
+        if (0 < after) {
+          vals = vals.filter((val) => reaches(keymap.v[val], after))
+        }
+
+        place.vals = vals.sort(valcmp)
+        place.mvs = ga || NONE
+        place.star = true
+      }
+
+      // One value is asked for. It is looked up, and nothing is sorted:
+      // an exact value of the key, and each matcher's value that is the
+      // same as it.
+      else {
+        place.one = keymap.v[want]
+        place.wantmv = ga && 0 < ga.length ? askedvalue(key) : null
+
+        if (null !== place.wantmv) {
+          place.mvs = ga
+        }
+      }
+    }
+
+    // The next value to go into of the key of a place's node, as the node
+    // that the value leads to, with the value itself in `val`. Nothing
+    // when the values are done.
+    function nextvalue(place: Place): any {
+      var keymap = place.keymap
+      var one = place.one
+
+      if (void 0 !== one) {
+        place.one = void 0
+        val = asked[keymap.k]
+        return one
+      }
+
+      while (place.vi < place.vals.length) {
+        val = place.vals[place.vi++]
+        if (STAR !== val) return keymap.v[val]
+      }
+
+      while (place.gi < place.mvs.length) {
+        var mv = place.mvs[place.gi++]
+
+        if (null === place.wantmv || mv.same(place.wantmv)) {
+          val = mv.fix
+          return mv.keymap
+        }
+      }
+
+      if (place.star) {
+        place.star = false
+        val = STAR
+        return keymap.v[STAR]
+      }
+    }
+
+    enter(top, count)
+
+    while (0 < depth) {
+      var place = places[depth - 1]
+      var keymap = place.keymap
+
+      if (place.fresh) {
+        // The skip trail has ended, or no pattern from here on, along the
+        // trail either, has as many pairs as are still asked for.
+        if (!keymap || !keymap.v || !reaches(keymap, place.missing)) {
+          depth--
+          continue
+        }
+
+        arrive(place)
+      }
+
+      var next = nextvalue(place)
+
+      // The patterns that have a value of the key are listed. Those that
+      // do not have the key come next, a key at a time along the skip
+      // trail, which is as long as the tree has keys.
+      if (void 0 === next) {
+        place.keymap = keymap.s
+        place.fresh = true
+        continue
+      }
+
+      if (!reaches(next, place.after)) continue
+
+      // The pairs before this one are those of the places before this.
+      match.length = 2 * (depth - 1)
+      match.push(keymap.k, val)
+
+      if (0 === place.after && void 0 !== next.d) {
+        acc.push({
+          match: plain(match),
+          data: next.d,
+          find: next.f,
+        })
+      }
+
+      enter(next, place.after)
+    }
+
     return acc
   }
 

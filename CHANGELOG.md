@@ -5,8 +5,8 @@ own list in [go/CHANGELOG.md](go/CHANGELOG.md).
 
 ## 8.1.0
 
-A new method, `get`, and a `list` that takes time in proportion to what
-it lists. No answer of 8.0.0 changes.
+A new method, `get`, and a `list` that looks up the values it is asked
+for. No answer of 8.0.0 changes.
 
 ### Added
 
@@ -15,11 +15,14 @@ it lists. No answer of 8.0.0 changes.
   `get` asks what one pattern itself holds: not a pattern with fewer
   pairs, which `find` would settle for, nor one with more, which `list`
   would give. A glob and the `*` are asked for as themselves, and an
-  interval by any of its spellings. It goes straight to the pattern's
-  place in the tree, so it takes no longer with more patterns: a
-  millionth of a second among 10,000. For what cannot be a pattern it
-  answers `null`, and throws nothing. See "Get the data of one pattern"
-  in the README.
+  interval by any of its spellings. It goes down the tree by the
+  pattern's own pairs, as `add` does. An exact value is looked up,
+  however many values its key has: a pattern of exact values among
+  10,000 is got in under a millionth of a second. Like `find`, it
+  passes over the keys that come before each of the pattern's own, and
+  it looks for a glob or an interval among those of its key one at a
+  time. For what `add` would refuse, it answers `null`. See "Get the
+  data of one pattern" in the README.
 - [`spec/`](https://github.com/rjrodger/patrun/tree/master/spec)
   defines `get`, with proofs that it gives what was last added at a
   pattern, and that adding at one pattern leaves every other as it was.
@@ -32,13 +35,15 @@ Node 24.
 
 - A value that is asked for is looked up. 8.0.0 sorted every value of
   the key and went through them all, so listing one pattern in a
-  matcher with 10,000 values of one key took 1.6 ms. It takes a
-  millionth of a second, as it does with 100 values. In a matcher of
-  2,200 patterns with a `role` and a `cmd`, `list({ role: 'r7' })` took
-  0.44 ms, and takes 0.06 ms.
-- `list` works with any number of keys. 8.0.0 called itself once for
-  each key that some pattern begins with, and threw a `RangeError` with
-  some 6,000 of them.
+  matcher with 10,000 values of one key took 1.5 ms. It takes under a
+  millionth of a second, much as it does with 100 values. In a matcher
+  of 2,200 patterns with a `role` and a `cmd`, `list({ role: 'r7' })`
+  took 0.4 ms, and takes 0.05 ms.
+- `list` works with any number of keys, and with a pattern of any
+  number of pairs. 8.0.0 called itself once for each key that some
+  pattern begins with, and for each pair of a pattern, and threw a
+  `RangeError` with a few thousand of either. A listing now keeps its
+  own stack in place of calling itself.
 - A glob that is asked for is not compiled, by `list`, by `remove`, or
   by an `add` with no data. A glob is the same as another when its text
   is. With `gex` on, 8.0.0 threw a `RangeError` for a glob of 130,000
@@ -47,7 +52,7 @@ Node 24.
 - A branch of the tree whose patterns have too few pairs for those
   asked for is not gone into, and a listing keeps one list of the pairs
   on its way, where 8.0.0 copied it at every value. Listing every
-  pattern of 10,000 takes a third less time.
+  pattern of 10,000 takes about a tenth less time.
 
 A key that is not asked for, or is asked for with `*`, still has each
 of its values gone into, as its patterns may be anywhere under them.

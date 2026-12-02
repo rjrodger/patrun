@@ -461,10 +461,10 @@ pm.List(nil)
 // -> NINE, TEN, X, ANY
 ```
 
-A value that is asked for is looked up, so a listing by values takes
-time in proportion to the patterns it gives, and not to the patterns
-there are. A key that is not asked for, or is asked for with `"*"`,
-has each of its values looked into.
+A value that is asked for is looked up, however many values its key
+has. A key that is not asked for, or is asked for with `"*"`, has each
+of its values looked into. A branch whose patterns have too few pairs
+for those still asked for is left.
 
 ### Get the data of one pattern
 
@@ -488,8 +488,13 @@ pm.Get(map[string]string{"cmd": "list"})  // -> "LIST", true
 that pattern holds any: not a pattern with fewer pairs, which `Find`
 would settle for, nor one with more, which `List` would give. A glob
 and the `"*"` are asked for as themselves, and an interval by any of
-its spellings. It goes straight to the pattern's place in the tree, as
-`Add` does, so it takes no longer with more patterns.
+its spellings.
+
+It goes down the tree by the pattern's own pairs, as `Add` does. An
+exact value is looked up, however many values its key has. Like `Find`,
+it passes over the keys that come before each of the pattern's own, and
+it looks for a glob or an interval among those of its key one at a
+time.
 
 `Get` is only asked, so it does not panic: for `nil`, and for a map
 with the empty string as a key, it gives `nil` and `false`.

@@ -729,6 +729,47 @@ describe('maps', function () {
     assert.deepStrictEqual(asked[7], [null, [], []])
     assert.deepStrictEqual(clean[4].slice(-3, -1), [null, null])
 
+    // A list has nothing at an index past its end, and the matcher reads
+    // nothing there: such a read finds a member of that name that
+    // Object.prototype has been given.
+    var indexes = `
+      for (var index = 0; index < 20; index++) {
+        Object.prototype[index] = true
+      }
+    `
+    var noindexes = `
+      for (var index = 0; index < 20; index++) {
+        delete Object.prototype[index]
+      }
+    `
+    assert.deepStrictEqual(
+      isolated(
+        work +
+          indexes +
+          `
+      var out = customs.map(function (custom) {
+        return answers(build(custom))
+      })
+      ${noindexes}
+      return out
+    `,
+      ),
+      clean,
+    )
+    assert.deepStrictEqual(
+      isolated(
+        work +
+          `
+      var built = customs.map(build)
+      ${indexes}
+      var out = built.map(answers)
+      ${noindexes}
+      return out
+    `,
+      ),
+      clean,
+    )
+
     // A member that is no function is not called as one.
     var plain = isolated(
       work +

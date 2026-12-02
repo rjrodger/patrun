@@ -481,11 +481,11 @@ pm.list().map((entry) => entry.data)
 Pass `true` as the second argument to list only the patterns that
 have no other keys than the partial pattern's.
 
-A value that is asked for is looked up, so a listing by values takes
-time in proportion to the patterns it gives, and not to the patterns
-there are. A key that is not asked for, or is asked for with `'*'`,
-has each of its values looked into: `pm.list({ b: 1 })` walks every
-value of `a` to find the patterns that have `b`.
+A value that is asked for is looked up, however many values its key
+has. A key that is not asked for, or is asked for with `'*'`, has each
+of its values looked into: `pm.list({ b: 1 })` walks every value of `a`
+to find the patterns that have `b`. A branch whose patterns have too
+few pairs for those still asked for is left.
 
 ### Get the data of one pattern
 
@@ -509,8 +509,13 @@ pm.get({ cmd: 'list' })   // → 'LIST'
 that pattern holds none: not a pattern with fewer pairs, which `find`
 would settle for, nor one with more, which `list` would give. A glob
 and the `'*'` are asked for as themselves, and an interval by any of
-its spellings. It goes straight to the pattern's place in the tree, as
-`add` does, so it takes no longer with more patterns.
+its spellings.
+
+It goes down the tree by the pattern's own pairs, as `add` does. An
+exact value is looked up, however many values its key has. Like `find`,
+it passes over the keys that come before each of the pattern's own, and
+it looks for a glob or an interval among those of its key one at a
+time.
 
 Use it to see whether a pattern is there before adding to it, or to
 read back what `add` stored:
@@ -717,7 +722,7 @@ and an interval by any of its spellings. The data is given as it was
 added, and a customizer's function is not called.
 
 A `pattern` that `add` would refuse holds nothing: the answer for it is
-`null`, and nothing is thrown.
+`null`, where `add` throws.
 
 ### `.list(partial?, exact?)`
 

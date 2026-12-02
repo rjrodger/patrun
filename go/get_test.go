@@ -3,6 +3,7 @@ package patrun
 import (
 	"fmt"
 	"math/rand"
+	"reflect"
 	"sort"
 	"strings"
 	"testing"
@@ -353,6 +354,77 @@ func TestListManyKeys(t *testing.T) {
 	}
 	if got := pm.List(nil); len(got) != count-1 {
 		t.Errorf("List gave %d patterns, expected %d", len(got), count-1)
+	}
+}
+
+// The pairs of a pattern lie one after another down the tree, and a
+// listing goes as far down as a pattern has pairs.
+func TestListManyPairs(t *testing.T) {
+	pm := New(Options{Gex: true})
+	count := 20000
+	name := func(i int) string { return fmt.Sprintf("k%05d", i) }
+
+	long := make(map[string]string, count)
+	shorter := make(map[string]string, count)
+	for i := 0; i < count; i++ {
+		long[name(i)] = "v"
+		if i < count-1 {
+			shorter[name(i)] = "v"
+		}
+	}
+
+	add := func(pat map[string]string, data string) { pm.Add(pat, &data) }
+	add(long, "LONG")
+	add(shorter, "SHORTER")
+	add(map[string]string{name(0): "v"}, "ONE")
+	add(map[string]string{name(0): "v*", name(count - 1): "*"}, "GLOB")
+
+	data := func(list []ListEntry) string {
+		out := make([]string, 0, len(list))
+		for _, entry := range list {
+			out = append(out, entry.Data)
+		}
+		return strings.Join(out, ",")
+	}
+
+	for _, c := range []struct {
+		pat  map[string]string
+		want string
+	}{
+		{nil, "ONE,SHORTER,LONG,GLOB"},
+		{long, "LONG"},
+		{shorter, "SHORTER,LONG"},
+		{map[string]string{name(count - 1): "v"}, "LONG"},
+		{map[string]string{name(count - 1): "*"}, "LONG,GLOB"},
+		{map[string]string{name(count - 2): "*"}, "SHORTER,LONG"},
+		{map[string]string{name(0): "v*"}, "GLOB"},
+	} {
+		if got := data(pm.List(c.pat)); got != c.want {
+			t.Errorf("List of %d pairs gave %s, expected %s", len(c.pat), got, c.want)
+		}
+	}
+
+	// Each pattern is listed with every pair it has.
+	if listed := pm.List(long); len(listed) != 1 || !reflect.DeepEqual(listed[0].Match, long) {
+		t.Errorf("List of the long pattern did not give its pairs")
+	}
+
+	if res, ok := pm.Get(long); !ok || *res != "LONG" {
+		t.Errorf("Get of the long pattern gave %v", res)
+	}
+	if res, ok := pm.Find(long); !ok || *res != "LONG" {
+		t.Errorf("Find of the long pattern gave %v", res)
+	}
+
+	pm.Remove(long)
+	if _, ok := pm.Get(long); ok {
+		t.Errorf("Get of a pattern that was removed gave data")
+	}
+	if got := data(pm.List(nil)); got != "ONE,SHORTER,GLOB" {
+		t.Errorf("List gave %s after the long pattern was removed", got)
+	}
+	if got := data(pm.List(long)); got != "" {
+		t.Errorf("List of the long pattern gave %s after it was removed", got)
 	}
 }
 

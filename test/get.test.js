@@ -372,6 +372,62 @@ describe('list-cost', function () {
     assert.equal(pm.list().length, count - 1)
   })
 
+  it('as-many-pairs-as-there-are', async () => {
+    // The pairs of a pattern lie one after another down the tree. A
+    // listing keeps its own stack in place of calling itself, so a
+    // pattern may have more pairs than the call stack has room for.
+    var pm = Patrun({ gex: true })
+    var count = 20000
+    var name = (i) => 'k' + String(i).padStart(5, '0')
+    var long = {}
+    var shorter = {}
+
+    for (var i = 0; i < count; i++) {
+      long[name(i)] = 'v'
+      if (i < count - 1) shorter[name(i)] = 'v'
+    }
+
+    pm.add(long, 'LONG')
+    pm.add(shorter, 'SHORTER')
+    pm.add({ [name(0)]: 'v' }, 'ONE')
+    pm.add({ [name(0)]: 'v*', [name(count - 1)]: '*' }, 'GLOB')
+
+    var data = (list) => list.map((entry) => entry.data)
+
+    assert.deepStrictEqual(data(pm.list()), ['ONE', 'SHORTER', 'LONG', 'GLOB'])
+    assert.deepStrictEqual(data(pm.list(long)), ['LONG'])
+    assert.deepStrictEqual(data(pm.list(long, true)), ['LONG'])
+    assert.deepStrictEqual(data(pm.list(shorter)), ['SHORTER', 'LONG'])
+    assert.deepStrictEqual(data(pm.list(shorter, true)), ['SHORTER'])
+    assert.deepStrictEqual(data(pm.list({ [name(count - 1)]: 'v' })), ['LONG'])
+    assert.deepStrictEqual(data(pm.list({ [name(count - 1)]: '*' })), [
+      'LONG',
+      'GLOB',
+    ])
+    assert.deepStrictEqual(data(pm.list({ [name(count - 2)]: '*' })), [
+      'SHORTER',
+      'LONG',
+    ])
+    assert.deepStrictEqual(data(pm.list({ [name(0)]: 'v' }, true)), ['ONE'])
+    assert.deepStrictEqual(data(pm.list({ [name(1)]: 'v' }, true)), [])
+
+    // Each pattern is listed with every pair it has, in key order.
+    var listed = pm.list(long)[0].match
+    assert.equal(Object.keys(listed).length, count)
+    assert.equal(Object.keys(listed)[count - 1], name(count - 1))
+    assert.deepStrictEqual(listed, long)
+
+    assert.equal(pm.get(long), 'LONG')
+    assert.equal(pm.get(shorter), 'SHORTER')
+    assert.equal(pm.find(long), 'LONG')
+    assert.equal(pm.find(shorter), 'SHORTER')
+
+    pm.remove(long)
+    assert.equal(pm.get(long), null)
+    assert.deepStrictEqual(data(pm.list()), ['ONE', 'SHORTER', 'GLOB'])
+    assert.deepStrictEqual(data(pm.list(long)), [])
+  })
+
   it('a-glob-asked-for-is-not-compiled', async () => {
     var pm = Patrun({ gex: true }).add({ a: 'x*' }, 'GLOB').add({ b: 1 }, 'B')
     var long = 'x'.repeat(130000) + '*'
