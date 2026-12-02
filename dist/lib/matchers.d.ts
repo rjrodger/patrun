@@ -17,6 +17,21 @@ export interface MatchValue {
     meta: any;
     keymap?: any;
 }
+export declare function codecmp(a: string, b: string): number;
+export declare function decimal(text: any): number;
+export declare function mvcmp(a: MatchValue, b: MatchValue): number;
+export declare function globrank(fix: string): number[];
+type Piece = [number, number, number, number];
+export declare function intervalpieces(meta: any): Piece[];
+export interface Place {
+    kind: number;
+    lo: number;
+    hi: number;
+    way: number;
+    start: number;
+    ends: number;
+}
+export declare function intervalplace(meta: any): Place;
 export declare class GexMatcher implements Matcher {
     constructor();
     make(key: string, fix: any): MatchValue | undefined;
@@ -31,3 +46,4 @@ export declare class IntervalMatcher implements Matcher {
     scan(mvs: MatchValue[], opts?: any): ScanResult;
     half_intervals(mvs: MatchValue[]): any[];
 }
+export {};

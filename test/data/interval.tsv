@@ -194,4 +194,86 @@ find	{"a":"11"}	null
 add	{"a":"=10"}	TEN-AGAIN
 find	{"a":"10"}	TEN-AGAIN
 collect	{"a":"10"}	["TEN-AGAIN"]
+clear	{}		{"interval":true}
+
+# A subject's value is a number only when the whole of it is a decimal
+# number: an optional sign, digits with an optional fraction, and an
+# optional exponent
+add	{"n":">10"}	OVER
+find	{"n":"50"}	OVER
+find	{"n":"+50"}	OVER
+find	{"n":"50."}	OVER
+find	{"n":".5e2"}	OVER
+find	{"n":"5e1"}	OVER
+find	{"n":"5E+1"}	OVER
+find	{"n":"050"}	OVER
+find	{"n":"50.000"}	OVER
+find	{"n":"1e21"}	OVER
+find	{"n":"-50"}	null
+find	{"n":"1e-999"}	null
+find	{"n":"-0"}	null
+find	{"n":"10"}	null
+find	{"n":"1e1"}	null
+# ... and nothing else is a number: no spaces, no text after it, and no
+# Infinity, NaN, hexadecimal or underscores. A number too large to hold
+# is not one either
+find	{"n":"50; drop table x"}	null
+find	{"n":" 50"}	null
+find	{"n":"50 "}	null
+find	{"n":"5e1x"}	null
+find	{"n":"50px"}	null
+find	{"n":"0x200"}	null
+find	{"n":"0x1p6"}	null
+find	{"n":"1_000"}	null
+find	{"n":"Infinity"}	null
+find	{"n":"+Infinity"}	null
+find	{"n":"inf"}	null
+find	{"n":"NaN"}	null
+find	{"n":""}	null
+find	{"n":"."}	null
+find	{"n":"+"}	null
+find	{"n":"e5"}	null
+find	{"n":"5,0"}	null
+find	{"n":"1e999"}	null
+find	{"n":"5 0"}	null
+find	{"n":"٥٠"}	null
+find	{"n":"5e"}	null
+find	{"n":"5e+"}	null
+find	{"n":"--50"}	null
+find	{"n":"0b110010"}	null
+clear	{}		{"interval":true}
+
+# ... so a value that only starts with a number is no number, whatever
+# interval is asked
+add	{"n":"<100"}	UNDER
+add	{"n":"=7"}	SEVEN
+find	{"n":"7"}	SEVEN
+find	{"n":"7.0"}	SEVEN
+find	{"n":"7e0"}	SEVEN
+find	{"n":"0.7e1"}	SEVEN
+find	{"n":"7abc"}	null
+find	{"n":"7 "}	null
+find	{"n":"-1e999"}	null
+find	{"n":"-Infinity"}	null
+find	{"n":"-5"}	UNDER
+find	{"n":"1e-999"}	UNDER
+clear	{}		{"interval":true}
+
+# A number in a pattern is read the same way. A value with any other,
+# such as hexadecimal, gives no interval, and is an exact value
+add	{"n":">0x10"}	HEX
+add	{"n":">1e1"}	OVER-TEN
+add	{"n":"[1,0x20]"}	HEX-END
+add	{"n":"<1e999"}	TOO-LARGE
+add	{"n":">=+2.5E0&<3."}	SIGNED
+find	{"n":"17"}	OVER-TEN
+find	{"n":"10"}	null
+find	{"n":"2.5"}	SIGNED
+find	{"n":"2.75"}	SIGNED
+find	{"n":"3"}	null
+find	{"n":">0x10"}	HEX
+find	{"n":"[1,0x20]"}	HEX-END
+find	{"n":"<1e999"}	TOO-LARGE
+find	{"n":"5"}	null
+list	{}	[{"match":{"n":"<1e999"},"data":"TOO-LARGE"},{"match":{"n":">0x10"},"data":"HEX"},{"match":{"n":"[1,0x20]"},"data":"HEX-END"},{"match":{"n":">=+2.5E0&<3."},"data":"SIGNED"},{"match":{"n":">1e1"},"data":"OVER-TEN"}]
 clear

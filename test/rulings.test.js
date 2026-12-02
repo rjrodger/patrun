@@ -248,8 +248,10 @@ describe('rulings', function () {
     assert.deepStrictEqual(pm.find(null, true, true), [])
     assert.deepStrictEqual(pm.find('abc', true, true), [])
 
-    // With matchers: the exact value, then the matchers' values in the
-    // order they were added, then the star.
+    // With matchers: the exact value, then the matchers' values in their
+    // own order, then the star. The two globs here are alike in every
+    // count, so they come in the order of their text, *2 before 1*, and
+    // not in the order they were added.
     var pg = Patrun({ gex: true })
     pg.add({ a: '*' }, 'STAR')
     pg.add({ a: '1*' }, 'GLOB-1')
@@ -258,8 +260,8 @@ describe('rulings', function () {
     pg.add({ a: 12, b: 1 }, 'LONGER')
     assert.deepStrictEqual(pg.find({ a: 12 }, true, true), [
       'EXACT',
-      'GLOB-1',
       'GLOB-2',
+      'GLOB-1',
       'STAR',
     ])
     assert.deepStrictEqual(pg.find({ a: 13 }, true, true), ['GLOB-1', 'STAR'])
@@ -571,8 +573,12 @@ describe('rulings', function () {
     assert.equal(pm.find({ v: '>abc' }), 'NOT-A-NUMBER')
     assert.equal(pm.find({ v: 1 }), null)
     assert.equal(pm.find({ v: 30 }), 'OVER')
-    assert.equal(pm.find({ v: 15 }), 'OVER')
     assert.equal(pm.find({ v: 10 }), 'RANGE')
+
+    // 15 is in both intervals, and the narrower of them comes first: the
+    // one with two ends before the one that goes on for ever. Before, the
+    // one added first did, which was OVER.
+    assert.equal(pm.find({ v: 15 }), 'RANGE')
 
     assert.equal(
       pm.toString(),
@@ -581,8 +587,8 @@ describe('rulings', function () {
         'v=1.5,2.5 -> <PAIR>',
         'v=>abc -> <NOT-A-NUMBER>',
         'v=a.b -> <AB>',
-        'v~>10 -> <OVER>',
         'v~10..20 -> <RANGE>',
+        'v~>10 -> <OVER>',
       ].join('\n'),
     )
 

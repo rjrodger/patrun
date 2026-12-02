@@ -356,23 +356,107 @@ func (km *keymap) value(fix string) *keymap {
 	return node
 }
 
+// addMV returns the node for a matcher's value of a node's key, made if
+// need be. The values of one key are kept in ranking order, which is the
+// order in which find tries them: every glob before every interval, and of
+// two globs, or two intervals, the narrower first. So each new value goes to
+// its place, wherever it comes in the order of adding.
+//
+// An interval can be written in more than one way, and is the same pattern
+// however it is written. It is kept as it was last written.
 func (p *Patrun) addMV(km *keymap, key string, mv MatchValue) *keymap {
 	if km.g == nil {
 		km.g = make(map[string][]MatchValue)
 	}
 	ga := km.g[key]
 
-	// Check if same matcher already exists
 	for _, existing := range ga {
 		if existing.Same(mv) {
+			if iv, ok := existing.(*intervalMatchValue); ok {
+				iv.fix = mv.Fix()
+			}
 			return existing.Keymap()
 		}
 	}
 
-	km.g[key] = append(ga, mv)
+	at := 0
+	for at < len(ga) && mvLess(ga[at], mv) {
+		at++
+	}
+	ga = append(ga, nil)
+	copy(ga[at+1:], ga[at:])
+	ga[at] = mv
+	km.g[key] = ga
+
 	newKM := &keymap{}
 	mv.SetKeymap(newKM)
 	return newKM
+}
+
+// mvLess reports whether one matcher's value comes before another for the
+// same key. Of two that match a query's value the one that comes first
+// wins, and the order is fixed by the values alone, so no answer depends on
+// the order of adding. Every glob comes before every interval.
+func mvLess(a, b MatchValue) bool {
+	ia, aiv := a.(*intervalMatchValue)
+	ib, biv := b.(*intervalMatchValue)
+
+	if aiv != biv {
+		return biv
+	}
+
+	// Two intervals that the numbers they take do not tell apart come in an
+	// order of their tests and numbers, and not of their text, as one
+	// interval can be written in more than one way.
+	if aiv {
+		if c := placeCompare(ia.place, ib.place); c != 0 {
+			return c < 0
+		}
+		return metaCompare(ia.meta, ib.meta) < 0
+	}
+
+	ga, aok := a.(*gexMatchValue)
+	gb, bok := b.(*gexMatchValue)
+	if aok && bok {
+		for i := range ga.rank {
+			if ga.rank[i] != gb.rank[i] {
+				return ga.rank[i] < gb.rank[i]
+			}
+		}
+	}
+
+	// Two globs alike in every count come in the order of their text.
+	return a.Fix() < b.Fix()
+}
+
+// globRank gives what places a glob: how many of its characters are fixed,
+// and how many ?s and *s it has, as gex reads it. A * is any run of
+// characters and a ? any one character. First every ** is a star itself,
+// and then every *? a question mark itself, which are fixed characters like
+// any other.
+//
+// The glob with more fixed characters comes first, then the one with more
+// ?s, then the one with fewer *s. So ab* comes before a*, a? before a*, and
+// a* before *a*.
+func globRank(fix string) []float64 {
+	fixed, ones, runs := 0.0, 0.0, 0.0
+
+	// A character that is neither a star nor a question mark stands for each
+	// star or question mark that is written to be itself.
+	parts := strings.ReplaceAll(strings.ReplaceAll(fix, "**", "x"), "*?", "x")
+
+	for _, part := range parts {
+		switch part {
+		case '*':
+			runs++
+		case '?':
+			ones++
+		default:
+			fixed++
+		}
+	}
+
+	return []float64{-fixed, -ones, runs}
 }
 
 // Find looks up a pattern. Returns the data string and whether it was found.
@@ -419,8 +503,9 @@ type pending struct {
 // the one with the most key/value pairs. Patterns with equally many pairs
 // are ranked by their keys in the matcher's order of keys, which is
 // alphabetical unless Options.Order names keys to come first, then by an
-// exact value over a matcher, then by the order in which the matchers were
-// added, then by a matcher over the star.
+// exact value over a matcher's value, then by the matchers' values in their
+// own order, a glob before an interval and the narrower of two globs or two
+// intervals first, then by a matcher's value over the star.
 //
 // Each step down the tree matches one more pair, so the depth of a node is
 // the number of pairs in its pattern. The search is depth first, in ranking
@@ -484,9 +569,9 @@ func (p *Patrun) find(pat map[string]string, exact bool, collect bool) (*string,
 				}
 
 				// The alternatives for a key, in ranking order: the exact
-				// value, then the gex/interval matchers in the order they
-				// were added, then the star, which takes any value. The
-				// star's own text is no exact value.
+				// value, then the matchers' values, which Add keeps in their
+				// order, then the star, which takes any value. The star's
+				// own text is no exact value.
 				if alt == 0 {
 					if val != star {
 						node = km.v[val]
@@ -570,11 +655,17 @@ func (p *Patrun) Remove(pat map[string]string) {
 	}
 }
 
-// List returns the patterns that hold data and have every pair of a filter,
-// each key's values in the order of listedValues. A value of the filter is
-// had exactly, or is "*", which asks only that a pattern has the key. An
-// empty/nil filter returns all. A filter with the empty string as a key
-// returns none: no pattern has such a pair.
+// List returns the patterns that hold data and have every pair of a filter.
+// The values of a key come in ranking order: the exact values, in the order
+// of listedValues, then the matchers' values, the globs and then the
+// intervals, each in their own order, and then the star.
+//
+// A value of the filter is had exactly, or is "*", which asks only that a
+// pattern has the key. It is never a test of other values: x* asks for the
+// glob x* itself, and not for values that x* would take. An interval is
+// asked for by any of its spellings. An empty/nil filter returns all. A
+// filter with the empty string as a key returns none: no pattern has such a
+// pair.
 func (p *Patrun) List(pat map[string]string) []ListEntry {
 	if pat == nil {
 		pat = map[string]string{}
@@ -606,34 +697,56 @@ func (p *Patrun) listDescend(km *keymap, pat map[string]string, match map[string
 
 	key := km.k
 
-	// The values in the order of List: whole numbers, then the others as
-	// text, then the star.
-	vals := listedValues(km.v)
-
+	// A key that the filter lacks may have any value, and a star in the
+	// filter asks only that a pattern has the key.
 	patVal, patHasKey := pat[key]
+	any := !patHasKey || patVal == star
 
-	for _, val := range vals {
-		// Check if this value matches the filter. A star in the filter
-		// takes any value, so it asks only that a pattern has the key.
-		if val == patVal || !patHasKey || patVal == star {
-			iterMatch := copyMap(match)
-			iterMatch[key] = val
+	// A value of this key, and the patterns that have it.
+	value := func(val string, nextkm *keymap) {
+		iterMatch := copyMap(match)
+		iterMatch[key] = val
 
-			iterMissing := copyMap(missing)
-			delete(iterMissing, key)
+		iterMissing := copyMap(missing)
+		delete(iterMissing, key)
 
-			nextkm := km.v[val]
+		if len(iterMissing) == 0 && nextkm != nil && nextkm.d != nil {
+			*acc = append(*acc, ListEntry{
+				Match: copyMap(iterMatch),
+				Data:  *nextkm.d,
+			})
+		}
 
-			if len(iterMissing) == 0 && nextkm != nil && nextkm.d != nil {
-				*acc = append(*acc, ListEntry{
-					Match: copyMap(iterMatch),
-					Data:  *nextkm.d,
-				})
+		if nextkm != nil && nextkm.v != nil {
+			p.listDescend(nextkm, pat, iterMatch, iterMissing, acc)
+		}
+	}
+
+	// The exact values: whole numbers, then the others as text.
+	for _, val := range listedValues(km.v) {
+		if val != star && (any || val == patVal) {
+			value(val, km.v[val])
+		}
+	}
+
+	// The matchers' values, in their order. A value of the filter that a
+	// matcher takes asks for that matcher's value itself.
+	if ga := km.g[key]; len(ga) > 0 {
+		var want MatchValue
+		if !any {
+			want = p.matchValue(key, patVal)
+		}
+		for _, mv := range ga {
+			if any || (want != nil && mv.Same(want)) {
+				value(mv.Fix(), mv.Keymap())
 			}
+		}
+	}
 
-			if nextkm != nil && nextkm.v != nil {
-				p.listDescend(nextkm, pat, iterMatch, iterMissing, acc)
-			}
+	// The star, last, as it ranks.
+	if any {
+		if node := km.v[star]; node != nil {
+			value(star, node)
 		}
 	}
 
@@ -872,6 +985,7 @@ type GexMatcher struct{}
 type gexMatchValue struct {
 	fix    string
 	g      *gex.Gexer
+	rank   []float64
 	keymap *keymap
 }
 
@@ -882,7 +996,7 @@ func (m *GexMatcher) Make(key, fix string) (MatchValue, bool) {
 	// would panic.
 	if fix != star && strings.ContainsAny(fix, "*?") && utf8.ValidString(fix) {
 		g := gex.New(fix)
-		return &gexMatchValue{fix: fix, g: g}, true
+		return &gexMatchValue{fix: fix, g: g, rank: globRank(fix)}, true
 	}
 	return nil, false
 }

@@ -9,6 +9,12 @@ var __classPrivateFieldGet = (this && this.__classPrivateFieldGet) || function (
 var _IntervalMatcher_and, _IntervalMatcher_or, _IntervalMatcher_nil, _IntervalMatcher_err, _IntervalMatcher_mgt, _IntervalMatcher_mgte, _IntervalMatcher_mlt, _IntervalMatcher_mlte, _IntervalMatcher_meq;
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.IntervalMatcher = exports.GexMatcher = void 0;
+exports.codecmp = codecmp;
+exports.decimal = decimal;
+exports.mvcmp = mvcmp;
+exports.globrank = globrank;
+exports.intervalpieces = intervalpieces;
+exports.intervalplace = intervalplace;
 const gex_1 = require("gex");
 // A map with no prototype, so that reading a member it lacks never finds
 // one that other code has added to Object.prototype.
@@ -23,6 +29,253 @@ function bare(members) {
 const mvproto = Object.freeze(Object.create(null));
 function matchvalue(members) {
     return Object.assign(Object.create(mvproto), members);
+}
+// The order of strings: by code point, as Go orders strings, and as the
+// definition does. JavaScript's own order is by UTF-16 code unit, which
+// puts a character above U+FFFF, written as two surrogates, before the
+// characters from U+E000 to U+FFFF. So a surrogate comes after every code
+// unit that is not one.
+function codecmp(a, b) {
+    var len = a.length < b.length ? a.length : b.length;
+    for (var i = 0; i < len; i++) {
+        var ca = a.charCodeAt(i);
+        var cb = b.charCodeAt(i);
+        if (ca !== cb) {
+            var sa = 0xd800 <= ca && ca <= 0xdfff;
+            var sb = 0xd800 <= cb && cb <= 0xdfff;
+            return sa === sb ? ca - cb : sa ? 1 : -1;
+        }
+    }
+    return a.length - b.length;
+}
+// A number, as the interval matcher reads one, in a subject's value and in
+// a pattern alike: the whole text is a decimal number, with an optional
+// sign, digits with an optional fraction, and an optional exponent. There
+// are no spaces and nothing after it, and Infinity, NaN, hexadecimal and
+// underscores are not numbers. The Go port reads the same texts as the
+// same numbers. What is not a number here reads as NaN.
+const DecimalRE = /^[-+]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][-+]?[0-9]+)?$/;
+function decimal(text) {
+    if ('number' === typeof text)
+        return isFinite(text) ? text : NaN;
+    if ('string' !== typeof text || !DecimalRE.test(text))
+        return NaN;
+    // A number too large to hold is not one: it would read as infinity.
+    let n = Number(text);
+    return isFinite(n) ? n : NaN;
+}
+// The order of the matchers' values for one key. It is the order in which
+// find tries them, so of two that match a subject's value the one that
+// comes first wins. Every glob comes before every interval. Two globs,
+// and two intervals, come the narrower first: if every value that one
+// takes the other takes too, the one comes first. The order is fixed by
+// the values alone, so no answer depends on the order of adding.
+//
+// What places a value is worked out once, when it is first compared.
+const globranks = new WeakMap();
+const places = new WeakMap();
+function globrankof(mv) {
+    let rank = globranks.get(mv);
+    if (void 0 === rank) {
+        globranks.set(mv, rank = globrank(mv.fix));
+    }
+    return rank;
+}
+function placeof(mv) {
+    let place = places.get(mv);
+    if (void 0 === place) {
+        places.set(mv, place = intervalplace(mv.meta));
+    }
+    return place;
+}
+function mvcmp(a, b) {
+    let aiv = 'interval' === a.kind;
+    let biv = 'interval' === b.kind;
+    if (aiv !== biv)
+        return aiv ? 1 : -1;
+    // Two intervals that the numbers they take do not tell apart come in an
+    // order of their tests and numbers, and not of their text, as one
+    // interval can be written in more than one way.
+    if (aiv) {
+        return placecmp(placeof(a), placeof(b)) || metacmp(a.meta, b.meta);
+    }
+    let ra = globrankof(a);
+    let rb = globrankof(b);
+    for (let i = 0; i < ra.length; i++) {
+        if (ra[i] !== rb[i])
+            return ra[i] < rb[i] ? -1 : 1;
+    }
+    // Two globs alike in every count come in the order of their text.
+    return codecmp('' + a.fix, '' + b.fix);
+}
+// What places a glob: how many of its characters are fixed, and how many
+// ?s and *s it has, as gex reads it. A * is any run of characters and a ?
+// any one character. First every ** is a star itself, and then every *? a
+// question mark itself, which are fixed characters like any other.
+//
+// The glob with more fixed characters comes first, then the one with more
+// ?s, then the one with fewer *s. So ab* comes before a*, a? before a*,
+// and a* before *a*.
+function globrank(fix) {
+    let fixed = 0;
+    let ones = 0;
+    let runs = 0;
+    // A character that is neither a star nor a question mark stands for
+    // each star or question mark that is written to be itself.
+    let parts = ('' + fix).replace(/\*\*/g, 'x').replace(/\*\?/g, 'x');
+    for (let part of parts) {
+        if ('*' === part)
+            runs++;
+        else if ('?' === part)
+            ones++;
+        else
+            fixed++;
+    }
+    return [-fixed, -ones, runs];
+}
+function side(op, n) {
+    return 'gt' === op ? [[n, Infinity, 0, 0]] :
+        'gte' === op ? [[n, Infinity, 1, 0]] :
+            'lt' === op ? [[-Infinity, n, 0, 0]] :
+                'lte' === op ? [[-Infinity, n, 0, 1]] :
+                    'eq' === op ? [[n, n, 1, 1]] :
+                        [];
+}
+// The numbers in both of two pieces, if there are any.
+function meet(p, q) {
+    let lo = p[0] < q[0] ? q[0] : p[0];
+    let hi = p[1] < q[1] ? p[1] : q[1];
+    let loin = (p[0] === lo ? p[2] : 1) && (q[0] === lo ? q[2] : 1);
+    let hiin = (p[1] === hi ? p[3] : 1) && (q[1] === hi ? q[3] : 1);
+    if (hi < lo || (lo === hi && !(loin && hiin)))
+        return undefined;
+    return [lo, hi, loin, hiin];
+}
+// Pieces in ascending order, with those that overlap or touch made one.
+function join(pieces) {
+    let sorted = pieces.slice().sort((a, b) => a[0] < b[0] ? -1 : b[0] < a[0] ? 1 : b[2] - a[2]);
+    let out = [];
+    for (let p of sorted) {
+        let last = out[out.length - 1];
+        if (last && (p[0] < last[1] || (p[0] === last[1] && (p[2] || last[3])))) {
+            if (last[1] < p[1] || (p[1] === last[1] && p[3])) {
+                last[1] = p[1];
+                last[3] = p[3];
+            }
+        }
+        else {
+            out.push([p[0], p[1], p[2], p[3]]);
+        }
+    }
+    return out;
+}
+function intervalpieces(meta) {
+    let a = side(meta.o0, meta.n0);
+    let b = side(meta.o1, meta.n1);
+    if ('or' === meta.jo)
+        return join(a.concat(b));
+    let out = [];
+    for (let p of a) {
+        for (let q of b) {
+            let m = meet(p, q);
+            if (m)
+                out.push(m);
+        }
+    }
+    return join(out);
+}
+function intervalplace(meta) {
+    let pieces = intervalpieces(meta);
+    let up = pieces.some(p => Infinity === p[1]);
+    let down = pieces.some(p => -Infinity === p[0]);
+    let place = {
+        kind: 3,
+        lo: 0,
+        hi: 0,
+        way: 0,
+        start: 0,
+        ends: pieces.reduce((n, p) => n + (p[0] === p[1] ? 1 : p[2] + p[3]), 0),
+    };
+    if (!up && !down) {
+        // At most one piece is longer than a single number.
+        let span = pieces.find(p => p[0] !== p[1]);
+        place.kind = 0;
+        place.lo = span ? span[0] : 0;
+        place.hi = span ? span[1] : 0;
+    }
+    else if (up !== down) {
+        let ray = pieces[up ? pieces.length - 1 : 0];
+        place.kind = 1;
+        place.way = up ? 0 : 1;
+        place.start = up ? -ray[0] : ray[1];
+    }
+    else if (1 < pieces.length) {
+        place.kind = 2;
+        place.lo = pieces[0][1];
+        place.hi = pieces[1][0];
+    }
+    else {
+        place.ends = 0;
+    }
+    return place;
+}
+function placecmp(a, b) {
+    return a.kind - b.kind ||
+        (0 === a.kind ? spancmp(a.lo, a.hi, b.lo, b.hi) :
+            1 === a.kind ? (a.way - b.way || numcmp(a.start, b.start)) :
+                2 === a.kind ? spancmp(b.lo, b.hi, a.lo, a.hi) :
+                    0) ||
+        a.ends - b.ends;
+}
+// Which of two stretches of numbers is the shorter, exactly. The length of
+// a stretch is hi less lo, and that sum may not be a number that can be
+// held: two lengths that differ can round to the same number, as those of
+// [0,1] and [1e-17,1] do, and a long one can round to infinity. A longer
+// length never rounds to less than a shorter one, so lengths that round
+// apart are apart that way. Lengths that round the same are compared
+// again as whole numbers, which are exact.
+function spancmp(alo, ahi, blo, bhi) {
+    let alen = ahi - alo;
+    let blen = bhi - blo;
+    if (alen < blen)
+        return -1;
+    if (blen < alen)
+        return 1;
+    if (alo === blo && ahi === bhi)
+        return 0;
+    let diff = whole(ahi) - whole(alo) - whole(bhi) + whole(blo);
+    return diff < 0 ? -1 : 0 < diff ? 1 : 0;
+}
+// A number as a whole number of the smallest steps that a number can be
+// told apart by, which are 2 to the power of -1074. Every number that can
+// be held is a whole number of them, so sums of these are exact. They are
+// too large to be numbers themselves, and are held as BigInts.
+const BigWhole = globalThis.BigInt;
+const bits = new DataView(new ArrayBuffer(8));
+function whole(n) {
+    bits.setFloat64(0, n);
+    let top = bits.getUint32(0);
+    let power = (top >>> 20) & 0x7ff;
+    let digits = BigWhole(top & 0xfffff) * BigWhole(4294967296) +
+        BigWhole(bits.getUint32(4));
+    // A number that is not among the very smallest has a leading 1 that is
+    // not written among its digits.
+    let size = 0 === power ? digits :
+        (digits + BigWhole(4503599627370496)) * BigWhole(2) ** BigWhole(power - 1);
+    return top >>> 31 ? -size : size;
+}
+// A fixed order of two intervals that the numbers they take do not tell
+// apart: their numbers, the lower first, and then their tests.
+const OPS = ['gt', 'gte', 'eq', 'lte', 'lt', 'nil'];
+function numcmp(a, b) {
+    // A side that is not there has NaN for its number, and comes last.
+    return a < b ? -1 : b < a ? 1 : a === b ? 0 : (a !== a ? 1 : 0) - (b !== b ? 1 : 0);
+}
+function metacmp(a, b) {
+    return numcmp(a.n0, b.n0) || numcmp(a.n1, b.n1) ||
+        OPS.indexOf(a.o0) - OPS.indexOf(b.o0) ||
+        OPS.indexOf(a.o1) - OPS.indexOf(b.o1) ||
+        ('and' === a.jo ? 0 : 1) - ('and' === b.jo ? 0 : 1);
 }
 class GexMatcher {
     constructor() {
@@ -126,8 +379,11 @@ class IntervalMatcher {
                                             '>=' === os0 ? __classPrivateFieldGet(this, _IntervalMatcher_mgte, "f") :
                                                 '[' === os0 ? __classPrivateFieldGet(this, _IntervalMatcher_mgte, "f") :
                                                     __classPrivateFieldGet(this, _IntervalMatcher_err, "f");
-                let n0 = Number(m[2]);
-                let n1 = null == m[9] ? NaN : Number(m[9]);
+                // A number in a pattern is read as a subject's value is. One that
+                // is not a decimal number, such as 0x10, leaves the value no
+                // interval, which is seen below.
+                let n0 = decimal(m[2]);
+                let n1 = null == m[9] ? NaN : decimal(m[9]);
                 let jos = m[7];
                 let jo = null == jos ? __classPrivateFieldGet(this, _IntervalMatcher_or, "f") :
                     '&' === jos.substring(0, 1) ? __classPrivateFieldGet(this, _IntervalMatcher_and, "f") :
@@ -228,9 +484,10 @@ class IntervalMatcher {
                 let o1f = o1(n1);
                 let check = jo(o0f, o1f);
                 meta = bare({ jo: check.name, o0: o0f.name, n0, o1: o1f.name, n1 });
+                // A subject's value is a number only if the whole of it is one.
                 match = (val) => {
                     let res = false;
-                    let n = parseFloat(val);
+                    let n = decimal(val);
                     if (!isNaN(n)) {
                         res = check(n);
                     }

@@ -357,8 +357,67 @@ describe('matchers', function () {
     assert.equal(m30.o1, 'gte')
     assert.equal(m30.n1, 10)
 
-    assert.equal(tm('>= 0xA & >= 0xB'), '>= 10 and >= 11')
+    // A number in a pattern is a decimal number, and the whole of it. A
+    // value with any other is no interval, and is left an exact value.
+    // Before, hexadecimal was read: >= 0xA was >= 10.
+    assert.equal(tm('>= 1e1 & >= 1.1E1'), '>= 10 and >= 11')
+    assert.equal(tm('>=+10&<=-0.5e-1'), '<= -0.05 and >= 10')
+    assert.equal(tm('>= 0xA & >= 0xB'), void 0)
     assert.equal(tm('>= 0xA & x 0xB'), void 0)
+    assert.equal(tm('>0x10'), void 0)
+    assert.equal(tm('>0o17'), void 0)
+    assert.equal(tm('>0b11'), void 0)
+    assert.equal(tm('>1e'), void 0)
+    assert.equal(tm('>e5'), void 0)
+    assert.equal(tm('>--5'), void 0)
+    assert.equal(tm('>1e999'), void 0)
+    assert.equal(tm('>10&<0x20'), void 0)
+    assert.equal(tm('10..0x20'), void 0)
+
+    // A subject's value is read the same way. Before, the number at its
+    // start was read and the rest ignored.
+    var over = im.make('k', '>10')
+    ;['50', '+50', '50.', '.5e2', '5e1', '5E+1', '050', 50, 1e21].forEach(
+      function (val) {
+        assert.equal(over.match(val), true, JSON.stringify(val))
+      },
+    )
+    ;[
+      '50; drop table x',
+      ' 50',
+      '50 ',
+      '5e1x',
+      '50px',
+      '0x200',
+      '0x1p6',
+      '1_000',
+      'Infinity',
+      'inf',
+      'NaN',
+      '',
+      '.',
+      '+',
+      'e5',
+      '5,0',
+      '1e999',
+      Infinity,
+      NaN,
+      null,
+      void 0,
+      true,
+      [50],
+      {},
+    ].forEach(function (val) {
+      assert.equal(over.match(val), false, JSON.stringify(val))
+    })
+
+    var decimal = Matchers.decimal
+    assert.equal(decimal('1e-999'), 0)
+    assert.equal(decimal('-0'), 0)
+    assert.ok(isNaN(decimal('1e999')))
+    assert.ok(isNaN(decimal('-1e999')))
+    assert.equal(decimal('007'), 7)
+    assert.equal(decimal('1.7976931348623157e308'), Number.MAX_VALUE)
   })
 
   it('interval-half', async () => {

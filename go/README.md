@@ -120,7 +120,10 @@ patterns were added. It is decided by these three tests, in turn:
    first key where the other has a `"*"`.
 
 Two different patterns that match the same query always differ in one
-of the three, so there is never a tie. That holds for patterns that
+of the three, so there is never a tie. With `Gex` or `Interval` on,
+test 3 has more steps: at the first key where two patterns differ, an
+exact value comes first, then a glob, then an interval, then `"*"`, and
+of two globs or two intervals the narrower. That holds for patterns that
 have no key in common too. Test 2 decides between them, with the keys
 in alphabetical order unless you say which come first: see
 [Choose which keys come first](#choose-which-keys-come-first).
@@ -294,8 +297,34 @@ which is the same with or without `Gex`.
 The most-specific rule applies as usual: a glob match counts as a
 matched pair, so the pattern with the most pairs wins. Between
 patterns with the same number of pairs, an exact value beats a glob,
-a glob beats the star, and of two globs for the same key the one
-added first wins.
+and a glob beats the star.
+
+Of two globs for the same key that both match, the narrower wins,
+whichever was added first. A glob is narrower than another when it
+takes only values that the other takes too. The globs of a key come
+in this order:
+
+1. The glob with more fixed characters comes first.
+2. Then the one with more `?`s.
+3. Then the one with fewer `*`s.
+4. Then the one whose text comes first.
+
+```go
+pm := patrun.New(patrun.Options{Gex: true})
+pm.Add(map[string]string{"a": "a*"},  s("STARTS-A"))
+pm.Add(map[string]string{"a": "ab*"}, s("STARTS-AB"))
+pm.Add(map[string]string{"a": "a?"},  s("A-AND-ONE"))
+pm.Add(map[string]string{"a": "*a*"}, s("HAS-A"))
+
+pm.Find(map[string]string{"a": "abc"}) // -> "STARTS-AB"  two fixed characters
+pm.Find(map[string]string{"a": "ax"})  // -> "A-AND-ONE"  a? before a*
+pm.Find(map[string]string{"a": "axy"}) // -> "STARTS-A"   a* before *a*
+pm.Find(map[string]string{"a": "xa"})  // -> "HAS-A"
+```
+
+`**` is a star itself and `*?` a question mark itself. They are fixed
+characters like any other. Where neither of two globs is the narrower,
+as with `1*` and `*2`, the order is still fixed, by these same tests.
 
 A glob must be valid UTF-8 to be compiled. A value with `*` or `?`
 that is not valid UTF-8 is an exact value instead.
@@ -321,12 +350,51 @@ brackets `[a,b]` / `(a,b)`, joined comparisons `>=10&<20`, alternations
 
 A value needs an operator or a range to be an interval. A number on its
 own, such as `10` or `1.0`, is an exact value, and is matched as text:
-write `=10` to match the number. A query's value matches an interval
-when it reads as a number in it.
+write `=10` to match the number.
+
+A query's value matches an interval when it is a number in it. It is a
+number only when the whole of it is a decimal number: an optional sign,
+digits with an optional fraction, and an optional exponent, as in `15`,
+`-1.5` or `2e3`. A value with spaces, or with anything after the
+number, is no number, so `"15 "` and `"15px"` match no interval. Neither
+do `Infinity`, `inf`, `NaN`, hexadecimal such as `0x1p4`, or underscores
+such as `1_000`, though `strconv.ParseFloat` takes them. The numbers in
+a pattern are read the same way, and a value with any other is an exact
+value.
 
 An exact value beats an interval, and an interval beats the star. Of two
-intervals for the same key that both match, the one added first wins.
-`List` does not give a pattern that has an interval or a glob.
+intervals for the same key that both match, the narrower wins, whichever
+was added first. The intervals of a key come in this order:
+
+1. An interval with two ends, then one that goes on for ever one way,
+   such as `>10`, then one with a gap, such as `<10||>20`.
+2. With two ends, the shorter first, and one number before any. One way
+   for ever, the one that starts further along: `>20` before `>10`. With
+   a gap, the longer gap first.
+3. Then the one with fewer of its ends included: `(10,20)`, then
+   `[10,20)`, then `[10,20]`.
+
+```go
+pm := patrun.New(patrun.Options{Interval: true})
+pm.Add(map[string]string{"x": ">10"},     s("OVER-10"))
+pm.Add(map[string]string{"x": "[10,20]"}, s("TEN-TO-TWENTY"))
+pm.Add(map[string]string{"x": "[14,16]"}, s("AROUND-15"))
+pm.Add(map[string]string{"x": "=15"},     s("FIFTEEN"))
+
+pm.Find(map[string]string{"x": "15"}) // -> "FIFTEEN"
+pm.Find(map[string]string{"x": "16"}) // -> "AROUND-15"
+pm.Find(map[string]string{"x": "18"}) // -> "TEN-TO-TWENTY"
+pm.Find(map[string]string{"x": "30"}) // -> "OVER-10"
+```
+
+Where neither of two intervals is the narrower, the order is still
+fixed: by these tests, and then by their numbers, the lower first.
+
+An interval can be written in more than one way: `[10,20]`, `10..20`
+and `>=10&<=20` are one pattern. Adding it again, however written,
+replaces its data, and `Remove` and `List` find it by any spelling. `=1`
+and `[1,1]` take the same number with different tests, and are two
+patterns.
 
 ### Both at once
 
@@ -335,6 +403,9 @@ intervals for the same key that both match, the one added first wins.
 ```go
 pm := patrun.New(patrun.Options{Gex: true, Interval: true})
 ```
+
+A value can then match a glob and an interval for the same key, as `15`
+matches `1*` and `[10,20]`. Every glob comes before every interval.
 
 ### List every registered pattern
 
@@ -364,17 +435,20 @@ pm.List(map[string]string{"b": "*"})
 // -> every pattern that has a b
 ```
 
-A value of the partial pattern is had exactly, or is `"*"`. It is not a
-glob. Omitted keys are *not* equivalent to a wildcard — you must specify
-each key you want to filter on. A partial pattern with the empty string
-as a key lists nothing, as no pattern has that key. The empty pattern
-has no pairs, so it is listed only when the partial pattern has none.
+A value of the partial pattern is had exactly, or is `"*"`. It is never
+a test of other values: with `Gex` on, `"a": "x*"` lists the patterns
+that have the glob `x*` itself, and not those with values that `x*`
+would take. An interval is asked for by any of its spellings. Omitted
+keys are *not* equivalent to a wildcard — you must specify each key you
+want to filter on. A partial pattern with the empty string as a key
+lists nothing, as no pattern has that key. The empty pattern has no
+pairs, so it is listed only when the partial pattern has none.
 
 Patterns are listed key by key, in the matcher's order of keys, and
-the values of a key in this order: whole numbers first, in numeric
-order, then the other values as text, then `"*"`. A pattern comes
-before those that add pairs to it. The order never depends on the
-order of adding:
+the values of a key in ranking order: the exact values, whole numbers
+first, in numeric order, and then the others as text; then the globs;
+then the intervals; then `"*"`. A pattern comes before those that add
+pairs to it. The order never depends on the order of adding:
 
 ```go
 pm := patrun.New()
