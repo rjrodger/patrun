@@ -98,7 +98,9 @@ describe('star', function () {
     pm.add({ a: '*' }, 'STAR')
     pm.add({ b: '**' }, 'TWO')
     pm.add({ c: ' *' }, 'SPACE')
-    pm.add({ d: ['*'] }, 'ARRAY')
+
+    // An array is no value of a pattern, whatever it holds.
+    assert.throws(() => pm.add({ d: ['*'] }, 'ARRAY'), TypeError)
 
     assert.equal(pm.find({ a: 'x' }), 'STAR')
 
@@ -108,9 +110,7 @@ describe('star', function () {
     assert.equal(pm.find({ c: 'x' }), null)
     assert.equal(pm.find({ c: ' *' }), 'SPACE')
 
-    // A pattern's value is stored as the string it converts to, so ['*']
-    // is the star too.
-    assert.equal(pm.find({ d: 'x' }), 'ARRAY')
+    assert.equal(pm.find({ d: 'x' }), null)
 
     // With gex, ** is its glob for the text of the star.
     var pg = Patrun({ gex: true })

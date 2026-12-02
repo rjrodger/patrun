@@ -118,18 +118,87 @@ func mustPattern(op string, pat map[string]string) {
 	}
 }
 
-// Add inserts a pattern with associated data. It panics if the pattern is
-// nil or has the empty string as a key, as http.ServeMux.Handle does for a
-// pattern that it cannot take. The matcher is then left as it was.
-func (p *Patrun) Add(pat map[string]string, data *string) *Patrun {
-	mustPattern("Add", pat)
-
+// sortedKeys returns the keys of a pattern in order.
+func sortedKeys(pat map[string]string) []string {
 	keys := make([]string, 0, len(pat))
-	for k, v := range pat {
-		_ = v
+	for k := range pat {
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
+	return keys
+}
+
+// matchValue returns the matcher's value for a pattern's value, if a
+// matcher takes it: a glob with Gex on, or an interval. The star is not a
+// matcher's value.
+func (p *Patrun) matchValue(key, fix string) MatchValue {
+	if fix != star {
+		for _, m := range p.matchers {
+			if v, ok := m.Make(key, fix); ok {
+				return v
+			}
+		}
+	}
+	return nil
+}
+
+// locate returns the node of a pattern, if the tree has one: where Add puts
+// its data. It makes nothing. At each of the pattern's keys, the keys of
+// the tree that come before it, which the pattern lacks, are passed over
+// along the skip path.
+func (p *Patrun) locate(pat map[string]string) *keymap {
+	km := p.top
+
+	for _, key := range sortedKeys(pat) {
+		for km != nil && km.v != nil && km.k < key {
+			km = km.s
+		}
+
+		if km == nil || km.v == nil || km.k != key {
+			return nil
+		}
+
+		fix := pat[key]
+
+		if mv := p.matchValue(key, fix); mv != nil {
+			var node *keymap
+			for _, existing := range km.g[key] {
+				if existing.Same(mv) {
+					node = existing.Keymap()
+					break
+				}
+			}
+			km = node
+		} else {
+			km = km.v[fix]
+		}
+
+		if km == nil {
+			return nil
+		}
+	}
+
+	return km
+}
+
+// Add inserts a pattern with associated data. With nil data it leaves the
+// pattern holding nothing, as Remove does, and makes nothing in the tree
+// for it.
+//
+// It panics if the pattern is nil or has the empty string as a key, as
+// http.ServeMux.Handle does for a pattern that it cannot take. The matcher
+// is then left as it was.
+func (p *Patrun) Add(pat map[string]string, data *string) *Patrun {
+	mustPattern("Add", pat)
+
+	if data == nil {
+		if km := p.locate(pat); km != nil {
+			km.d = nil
+		}
+		return p
+	}
+
+	keys := sortedKeys(pat)
 
 	km := p.top
 
@@ -137,16 +206,7 @@ func (p *Patrun) Add(pat map[string]string, data *string) *Patrun {
 		key := keys[i]
 		fix := pat[key]
 
-		// Try matchers. The star is not a matcher's value.
-		var mv MatchValue
-		if fix != star {
-			for _, m := range p.matchers {
-				if v, ok := m.Make(key, fix); ok {
-					mv = v
-					break
-				}
-			}
-		}
+		mv := p.matchValue(key, fix)
 
 		// This pattern has this many pairs still to match from here.
 		reached := km.m
@@ -219,9 +279,7 @@ func (p *Patrun) Add(pat map[string]string, data *string) *Patrun {
 		}
 	}
 
-	if km != nil {
-		km.d = data
-	}
+	km.d = data
 
 	return p
 }
@@ -284,6 +342,14 @@ func (p *Patrun) Collect(pat map[string]string) []string {
 	return collection
 }
 
+// CollectExact returns the data of every pattern that matches the query and
+// has every key of it, in the order of Find. Such patterns have the same
+// keys, and differ in where they have a matcher's value or the star.
+func (p *Patrun) CollectExact(pat map[string]string) []string {
+	_, collection := p.find(pat, true, true)
+	return collection
+}
+
 // An alternative not yet tried: where to resume, and the depth of the path.
 type pending struct {
 	km    *keymap
@@ -329,7 +395,9 @@ func (p *Patrun) find(pat map[string]string, exact bool, collect bool) (*string,
 		if node != nil {
 			if node.d != nil {
 				if collect {
-					collection = append(collection, *node.d)
+					if !exact || depth == patlen {
+						collection = append(collection, *node.d)
+					}
 				} else if (exact && depth == patlen) || (!exact && beat < depth) {
 					best = node
 					beat = depth
@@ -431,77 +499,23 @@ func (p *Patrun) find(pat map[string]string, exact bool, collect bool) (*string,
 	return data, nil
 }
 
-// Remove deletes data associated with a pattern. Like Add, it panics if
-// the pattern is nil or has the empty string as a key.
+// Remove leaves a pattern holding nothing. It looks for the pattern's own
+// node, as Add would reach it, so a pattern that was never added changes
+// nothing. Like Add, it panics if the pattern is nil or has the empty string
+// as a key.
 func (p *Patrun) Remove(pat map[string]string) {
 	mustPattern("Remove", pat)
 
-	km := p.top
-	var data *string
-
-	type pathEntry struct {
-		km *keymap
-		v  string
-		mv MatchValue
-	}
-
-	var path []pathEntry
-
-	for km != nil {
-		key := km.k
-
-		if km.v != nil || km.g != nil {
-			var nextkm *keymap
-
-			if km.v != nil {
-				if nk, ok := km.v[pat[key]]; ok {
-					path = append(path, pathEntry{km: km, v: pat[key]})
-					nextkm = nk
-				}
-			}
-
-			if nextkm == nil && km.g != nil {
-				if mvs, ok := km.g[key]; ok {
-					for _, mv := range mvs {
-						if mv.Fix() == pat[key] {
-							path = append(path, pathEntry{km: km, v: pat[key], mv: mv})
-							nextkm = mv.Keymap()
-							break
-						}
-					}
-				}
-			}
-
-			if nextkm != nil {
-				data = nextkm.d
-				km = nextkm
-			} else {
-				km = km.s
-			}
-		} else {
-			km = nil
-		}
-	}
-
-	if data != nil && len(path) > 0 {
-		part := path[len(path)-1]
-		if part.km != nil && part.km.v != nil {
-			var point *keymap
-			if part.mv != nil {
-				point = part.mv.Keymap()
-			} else {
-				point = part.km.v[part.v]
-			}
-			if point != nil {
-				point.d = nil
-			}
-		}
+	if km := p.locate(pat); km != nil {
+		km.d = nil
 	}
 }
 
-// List returns all patterns matching a filter. An empty/nil filter returns
-// all. A filter with the empty string as a key returns none: no pattern has
-// such a pair.
+// List returns the patterns that hold data and have every pair of a filter,
+// each key's values in the order of listedValues. A value of the filter is
+// had exactly, or is "*", which asks only that a pattern has the key. An
+// empty/nil filter returns all. A filter with the empty string as a key
+// returns none: no pattern has such a pair.
 func (p *Patrun) List(pat map[string]string) []ListEntry {
 	if pat == nil {
 		pat = map[string]string{}
@@ -513,7 +527,9 @@ func (p *Patrun) List(pat map[string]string) []ListEntry {
 		return acc
 	}
 
-	if p.top.d != nil {
+	// The empty pattern has no pairs, so it has every pair of a filter only
+	// when the filter has none.
+	if len(pat) == 0 && p.top.d != nil {
 		acc = append(acc, ListEntry{
 			Match: map[string]string{},
 			Data:  *p.top.d,
@@ -531,9 +547,9 @@ func (p *Patrun) listDescend(km *keymap, pat map[string]string, match map[string
 
 	key := km.k
 
-	// Sorted values for deterministic ordering, the star after the exact
-	// values, as it ranks.
-	vals := sortedValues(km.v)
+	// The values in the order of List: whole numbers, then the others as
+	// text, then the star.
+	vals := listedValues(km.v)
 
 	patVal, patHasKey := pat[key]
 
@@ -581,6 +597,53 @@ func sortedValues(v map[string]*keymap) []string {
 	if _, ok := v[star]; ok {
 		vals = append(vals, star)
 	}
+	return vals
+}
+
+// isWhole reports whether a value is a whole number: written in digits,
+// with no leading zero.
+func isWhole(val string) bool {
+	if val == "" || (val[0] == '0' && len(val) > 1) {
+		return false
+	}
+	for i := 0; i < len(val); i++ {
+		if val[i] < '0' || '9' < val[i] {
+			return false
+		}
+	}
+	return true
+}
+
+// listedValues returns the values of a key in the order in which List gives
+// them: whole numbers first, in numeric order, then the other values as
+// text, and the star last, as it ranks. Of two whole numbers the shorter is
+// the smaller, and two of one length compare as text.
+func listedValues(v map[string]*keymap) []string {
+	class := func(val string) int {
+		if val == star {
+			return 2
+		}
+		if isWhole(val) {
+			return 0
+		}
+		return 1
+	}
+
+	vals := make([]string, 0, len(v))
+	for val := range v {
+		vals = append(vals, val)
+	}
+	sort.Slice(vals, func(i, j int) bool {
+		a, b := vals[i], vals[j]
+		ca, cb := class(a), class(b)
+		if ca != cb {
+			return ca < cb
+		}
+		if ca == 0 && len(a) != len(b) {
+			return len(a) < len(b)
+		}
+		return a < b
+	})
 	return vals
 }
 

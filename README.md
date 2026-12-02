@@ -101,8 +101,15 @@ the patterns were added. It is decided by these three tests, in turn:
    first key where the other has a `'*'`.
 
 Two different patterns that match the same subject always differ in
-one of the three, so there is never a tie. That holds for patterns
-that have no key in common too. Test 2 decides between them:
+one of the three, so there is never a tie.
+
+The order always puts the narrower pattern first. One pattern is
+narrower than another when it has every pair of the other, or, where
+the other has a `'*'`, the key: every subject that matches it then
+matches the other too. So `{ a: 1, b: 2 }` comes before `{ a: 1 }`, and
+`{ a: 1, b: 2 }` before `{ a: 1, b: '*' }`. The tests only ever choose
+between patterns of which neither is the narrower, and that holds for
+patterns that have no key in common too. Test 2 decides between them:
 
 ```js
 const pm = patrun()
@@ -167,17 +174,27 @@ comes before the one with a star.
 
 ### Collect every match along the path
 
-Pass `true` as the third argument to `find` to get *all* data
-matched on the way down, widest first:
+Pass `true` as the third argument to `find` to get the data of *every*
+pattern that matches, a pattern before those that add pairs to it:
 
 ```js
 const pm = patrun()
   .add({},                 'ROOT')
   .add({ a: 1 },           'A')
   .add({ a: 1, b: 1 },     'AB')
+  .add({ a: '*', b: 1 },   'SB')
 
 pm.find({ a: 1, b: 1 }, false, true)
-// → ['ROOT', 'A', 'AB']
+// → ['ROOT', 'A', 'AB', 'SB']
+```
+
+With `exact` as well, you get only the patterns that have every key of
+the subject, in the order `find` would pick them. The first is what
+`findexact` returns:
+
+```js
+pm.find({ a: 1, b: 1 }, true, true)
+// → ['AB', 'SB']
 ```
 
 ### Match values with glob expressions
@@ -265,14 +282,41 @@ pm.list({ a: 1, b: '*' })   // the patterns with a:1 that have a b
 pm.list({ a: 1, c: 1 })     // []  (no matches)
 ```
 
-A `'*'` in the partial pattern asks only that a pattern has the key.
-Other globs are allowed too. Omitted keys are *not* equivalent to
-`'*'` — you must specify each key you want to filter on.
+A value of the partial pattern is had exactly, or is `'*'`, which asks
+only that a pattern has the key. It is not a glob. Omitted keys are
+*not* equivalent to `'*'` — you must specify each key you want to
+filter on. The empty pattern `{}` has no pairs, so it is listed only
+when the partial pattern has none.
+
+Patterns are listed key by key, and the values of a key in this order:
+whole numbers first, in numeric order, then the other values as text,
+then `'*'`. A pattern comes before those that add pairs to it. The
+order never depends on the order of adding:
+
+```js
+const pm = patrun()
+  .add({ a: 'x' }, 'X').add({ a: 10 }, 'TEN')
+  .add({ a: '*' }, 'ANY').add({ a: 9 }, 'NINE')
+
+pm.list().map((entry) => entry.data)
+// [ 'NINE', 'TEN', 'X', 'ANY' ]
+```
+
+Pass `true` as the second argument to list only the patterns that
+have no other keys than the partial pattern's.
 
 ### Remove a pattern
 
 ```js
 pm.remove({ a: 1, b: 1 })
+```
+
+`remove` clears the data of exactly the pattern it is given. A pattern
+that was never added changes nothing. Adding a pattern with no data
+does the same:
+
+```js
+pm.add({ a: 1, b: 1 }, null)   // as pm.remove({ a: 1, b: 1 })
 ```
 
 ### Customise stored data
@@ -326,6 +370,13 @@ many.remove({ a: 1 })
 many.find({ a: 1 })   // ['A']
 ```
 
+The patterns alone decide which pattern matches. `find` picks the most
+specific pattern as always, and only then calls that pattern's
+function on its data. Whatever the function returns is the answer,
+`null` included: `find` does not go on to another pattern. collect and
+`list` give the data as it was stored, and each entry of `list` has
+the pattern's function as `find`.
+
 ### Inspect the decision tree
 
 `toString` renders the tree as a flat list of patterns and their
@@ -361,14 +412,19 @@ Create a new pattern matcher. `custom` may be:
 
 ### `.add(pattern, data)`
 
-Register `pattern` (object of strings — other types are coerced) and
-its associated `data`. Returns the matcher for chaining. A value of
-`'*'` takes any value: see
+Register `pattern` and its associated `data`. Returns the matcher for
+chaining. A value of `'*'` takes any value: see
 [Require a key, whatever its value](#require-a-key-whatever-its-value).
 
 `pattern` must be a map, and none of its keys may be the empty string.
-Otherwise `add` throws a `TypeError` and changes nothing: see
-[Maps only](#maps-only).
+Each of its values must be a string, a number or a boolean. A key
+whose value is `null` or `undefined` is left out. Otherwise `add`
+throws a `TypeError` and changes nothing: see
+[Maps only](#maps-only) and [Strings everywhere](#strings-everywhere).
+
+`data` may be anything but `null` and `undefined`, which are no data:
+with either, `add` leaves the pattern holding nothing, as `remove`
+does.
 
 ### `.find(subject, exact?, collect?)`
 
@@ -380,11 +436,10 @@ Nothing matches a `subject` that is not a map: see
 
 - `exact` *(boolean, default `false`)* — require the pattern to have
   every key that `subject` has a value for.
-- `collect` *(boolean, default `false`)* — return an array of every
-  data value matched along the way (widest first) instead of a single
-  value. With `collect=true` and `exact=false`, every sub-pattern of
-  `subject` is searched. With `exact=true`, only sub-patterns in
-  lexicographic order are considered.
+- `collect` *(boolean, default `false`)* — return an array with the
+  data of every pattern that matches, instead of the data of the most
+  specific one. With `exact` as well, of every pattern that matches
+  and has every key that `subject` has a value for.
 
 Returns the data, or `null` if no pattern matched. With `collect`,
 returns an array, which is empty if no pattern matched.
@@ -395,17 +450,25 @@ Shorthand for `.find(subject, true)`.
 
 ### `.list(partial?, exact?)`
 
-Return all registered patterns matching `partial` (a partial pattern;
-values may be globs). Omitted keys are *not* wildcards. With no
-argument, or `null`, lists every registered pattern. Returns an array
-of `{ match, data, find }`. A `partial` that is not a map, or that has
-the empty string as a key, lists nothing.
+Return the registered patterns that have every pair of `partial`, a
+partial pattern. A value of it is had exactly, or is `'*'` for any
+value. Omitted keys are *not* wildcards. With no argument, or `null`,
+lists every registered pattern. Returns an array of
+`{ match, data, find }`, in the order given under
+[List every registered pattern](#list-every-registered-pattern).
+
+- `exact` *(boolean, default `false`)* — list only the patterns that
+  have no other keys than those of `partial`.
+
+A `partial` that is not a map, or that has a pair no pattern can have,
+with the empty string as its key or a value that is not a string, a
+number or a boolean, lists nothing.
 
 ### `.remove(pattern)`
 
-Clear the data stored at `pattern`. Like `add`, it throws a
-`TypeError` if `pattern` is not a map, or has the empty string as a
-key.
+Clear the data stored at exactly `pattern`. A pattern that was never
+added changes nothing. Like `add`, it throws a `TypeError` for a
+`pattern` that `add` would refuse.
 
 ### `.toString(formatter?, tree?)`
 
@@ -472,11 +535,14 @@ does not hide a longer pattern on later keys.
 
 ### Strings everywhere
 
-Keys and values are coerced to strings before storage. This keeps the
-matching logic simple and avoids surprises around `==` vs `===` /
-type coercion. If you need numeric-range matching, the Go port
-includes an `Interval` matcher (the JS port currently only ships
-gex).
+Values are stored as strings. A pattern's value is a string, a number
+or a boolean, and a number or a boolean is stored as the text that
+JavaScript gives it: `1.0` as `'1'`, and `1e21` as `'1e+21'`. This
+keeps the matching logic simple and avoids surprises around `==` vs
+`===` / type coercion. Any other value in a pattern is refused, except
+`null` and `undefined`, whose keys are left out. If you need
+numeric-range matching, the Go port includes an `Interval` matcher
+(the JS port currently only ships gex).
 
 Only a string, a number or a boolean in a subject can match. A number
 or a boolean matches as the string it converts to, so `{ a: 1 }`
@@ -508,7 +574,8 @@ The empty string is not a key. No pattern can have it.
 What happens to anything else depends on what was asked:
 
 - `add` and `remove`, which change the matcher, throw a `TypeError`
-  and change nothing.
+  and change nothing. They do the same for a pattern with a value that
+  is not a string, a number or a boolean.
 - `find` and `findexact` answer `null`, and collect answers `[]`.
   Nothing matches a subject that is not a map, not even the empty
   pattern `{}`.
@@ -519,6 +586,10 @@ What happens to anything else depends on what was asked:
 A subject may have the empty string as a key. No pattern asks for it,
 so `find` passes over it, and `findexact` finds nothing, as no pattern
 has every key of that subject.
+
+A subject must give the same value each time one of its keys is read.
+`find` may read a key more than once, so a getter, or a `Proxy`, that
+answers differently each time has no defined match.
 
 ```js
 const pm = patrun().add({}, 'ROOT').add({ length: 3 }, 'LEN3')

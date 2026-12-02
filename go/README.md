@@ -64,9 +64,10 @@ The matcher stores patterns in a trie keyed by sorted property names,
 so `Find` makes the minimum number of comparisons needed to pick out
 the most specific match.
 
-Data is held as `*string`. Use `nil` for "registered but no payload";
-the helper `s := func(v string) *string { return &v }` is just a
-convenience.
+Data is held as `*string`. `nil` is no data: a pattern with none holds
+nothing and is never found, so `Add` with `nil` clears a pattern. The
+empty string is data like any other. The helper
+`s := func(v string) *string { return &v }` is just a convenience.
 
 ---
 
@@ -185,17 +186,27 @@ comes before the one with a star.
 
 ### Collect every match along the path
 
-`Collect` returns the data for every pattern matched on the way down,
-from widest to narrowest:
+`Collect` returns the data of every pattern that matches, a pattern
+before those that add pairs to it:
 
 ```go
 pm := patrun.New()
 pm.Add(map[string]string{},                              s("ROOT"))
 pm.Add(map[string]string{"a": "1"},                      s("A"))
 pm.Add(map[string]string{"a": "1", "b": "1"},            s("AB"))
+pm.Add(map[string]string{"a": "*", "b": "1"},            s("SB"))
 
 pm.Collect(map[string]string{"a": "1", "b": "1"})
-// -> ["ROOT", "A", "AB"]
+// -> ["ROOT", "A", "AB", "SB"]
+```
+
+`CollectExact` returns only the patterns that have every key of the
+query, in the order `Find` would pick them. The first is what
+`FindExact` returns:
+
+```go
+pm.CollectExact(map[string]string{"a": "1", "b": "1"})
+// -> ["AB", "SB"]
 ```
 
 ### Match values with glob expressions
@@ -284,9 +295,27 @@ pm.List(map[string]string{"b": "*"})
 // -> every pattern that has a b
 ```
 
-Omitted keys are *not* equivalent to a wildcard — you must specify
+A value of the partial pattern is had exactly, or is `"*"`. It is not a
+glob. Omitted keys are *not* equivalent to a wildcard — you must specify
 each key you want to filter on. A partial pattern with the empty string
-as a key lists nothing, as no pattern has that key.
+as a key lists nothing, as no pattern has that key. The empty pattern
+has no pairs, so it is listed only when the partial pattern has none.
+
+Patterns are listed key by key, and the values of a key in this order:
+whole numbers first, in numeric order, then the other values as text,
+then `"*"`. A pattern comes before those that add pairs to it. The order
+never depends on the order of adding:
+
+```go
+pm := patrun.New()
+pm.Add(map[string]string{"a": "x"},  s("X"))
+pm.Add(map[string]string{"a": "10"}, s("TEN"))
+pm.Add(map[string]string{"a": "*"},  s("ANY"))
+pm.Add(map[string]string{"a": "9"},  s("NINE"))
+
+pm.List(nil)
+// -> NINE, TEN, X, ANY
+```
 
 ### Remove a pattern
 
@@ -294,8 +323,13 @@ as a key lists nothing, as no pattern has that key.
 pm.Remove(map[string]string{"a": "1", "b": "1"})
 ```
 
-The slot is cleared in place; sibling patterns under the same trie
-prefix are unaffected.
+`Remove` clears the data of exactly the pattern it is given. A pattern
+that was never added changes nothing, and sibling patterns under the
+same trie prefix are unaffected. `Add` with `nil` data does the same:
+
+```go
+pm.Add(map[string]string{"a": "1", "b": "1"}, nil) // as Remove
+```
 
 ### Give `Add` a pattern it can take
 
@@ -351,12 +385,13 @@ type Options struct {
 
 | Method                                                | Description                                                              |
 | ----------------------------------------------------- | ------------------------------------------------------------------------ |
-| `Add(pat map[string]string, data *string) *Patrun`    | Register a pattern. Returns the receiver for chaining. Panics if the pattern is `nil` or has the empty string as a key. |
+| `Add(pat map[string]string, data *string) *Patrun`    | Register a pattern. Returns the receiver for chaining. With `nil` data, clears the pattern as `Remove` does. Panics if the pattern is `nil` or has the empty string as a key. |
 | `Find(pat map[string]string) (*string, bool)`         | Most-specific match; falls back to wider matches. Unknown keys ignored. Nothing matches a `nil` query. |
 | `FindExact(pat map[string]string) (*string, bool)`    | Exact match — the pattern must have every key of the query.              |
-| `Collect(pat map[string]string) []string`             | All data values matched along the trie path, widest first.               |
+| `Collect(pat map[string]string) []string`             | The data of every pattern that matches, a pattern before those that add pairs to it. |
+| `CollectExact(pat map[string]string) []string`        | The data of every pattern that matches and has every key of the query, in the order of `Find`. |
 | `List(pat map[string]string) []ListEntry`             | All registered patterns, optionally filtered by a partial pattern. `nil` lists them all. |
-| `Remove(pat map[string]string)`                       | Clear the data stored at the given pattern. Panics as `Add` does.        |
+| `Remove(pat map[string]string)`                       | Clear the data stored at exactly the given pattern. Panics as `Add` does. |
 | `String() string`                                     | Human-readable rendering of all registered patterns.                     |
 | `ToJSON() string`                                     | JSON of the internal trie (debugging).                                   |
 | `Top() *keymap`                                       | Internal trie root (debugging).                                          |
@@ -416,8 +451,9 @@ behavior are:
 
 Together the rules put the patterns that match a query in one order,
 with no ties, so `Find` has one answer and it never depends on the
-order of adding. [`spec/`](../spec/) proves this for exact values and
-the `*`.
+order of adding. The order always puts the narrower pattern first: one
+that has every pair of another, or, where the other has a `*`, the key.
+[`spec/`](../spec/) proves both for exact values and the `*`.
 
 **Why `map[string]string` instead of `map[string]any`?** The original
 JS API coerces all keys and values to strings before storing them, so
@@ -427,11 +463,10 @@ boolean keys are the caller's responsibility to format consistently
 parses values back to `float64` at match time when enabled.
 
 **Why `*string` for data?** Go has no `undefined`, so the port uses a
-nil pointer to mean "no data here." This keeps the trie-walk logic
-identical to the JS implementation, which distinguishes "registered
-but no value" from "not registered." If you only ever store
-non-empty payloads, a tiny helper (`func s(v string) *string { return
-&v }`) is enough to hide it at call sites.
+nil pointer to mean "no data here," as `null` and `undefined` do in the
+JS implementation. This keeps the trie-walk logic identical. A tiny
+helper (`func s(v string) *string { return &v }`) is enough to hide it
+at call sites.
 
 **Differences from the JS version.**
 

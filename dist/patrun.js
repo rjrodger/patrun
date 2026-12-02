@@ -8,9 +8,6 @@ exports.Patrun = Patrun;
 const gex_1 = require("gex");
 Object.defineProperty(exports, "Gex", { enumerable: true, get: function () { return gex_1.Gex; } });
 const matchers_1 = require("./lib/matchers");
-// True of the keys that Object.keys lists: a map's own enumerable ones.
-// These are the keys of a pattern.
-const enumerable = Object.prototype.propertyIsEnumerable;
 const hasOwn = Object.prototype.hasOwnProperty;
 const protoOf = Object.getPrototypeOf;
 const objproto = Object.prototype;
@@ -53,8 +50,10 @@ function ismap(val) {
     var proto = protoOf(val);
     return null === proto || objproto === proto || null === protoOf(proto);
 }
-// What a value that is not a map is, for the message of an error.
-function kind(val) {
+// What a value is, for the message of an error. An object is named as
+// the caller says, as it is refused for a different reason as a pattern
+// than as a value of one.
+function kind(val, object) {
     return null === val
         ? 'null'
         : void 0 === val
@@ -62,29 +61,52 @@ function kind(val) {
             : Array.isArray(val)
                 ? 'an array'
                 : 'object' === typeof val
-                    ? 'an object with a prototype of its own'
+                    ? object
                     : 'a ' + typeof val;
 }
-// The keys of a map that is to be a pattern: its own enumerable ones. A
-// value that is not a map is refused, and so is a map that has the empty
-// string as a key, which is not a key.
-function patkeys(pat, what) {
+// The pairs of a map that is to be a pattern, as add stores them and
+// remove looks for them: its keys that have a value, in order, and each
+// value as a string. The keys are its own enumerable ones.
+//
+// A value is a string, a number or a boolean, a number or boolean as the
+// string it converts to, which is all that a subject's value can match.
+// null and undefined are no value, and their keys are left out. What
+// cannot be a pattern is refused: a value that is not a map, a map with the
+// empty string as a key, which is not a key, and any other kind of value.
+function pairsof(pat, what) {
     if (!ismap(pat)) {
         throw new TypeError('patrun: ' +
             what +
             ': the pattern must be a map (an object literal, or an object with' +
             ' no prototype), not ' +
-            kind(pat));
+            kind(pat, 'an object with a prototype of its own'));
     }
-    return nonempty(Object.keys(pat), what);
-}
-function nonempty(keys, what) {
-    if (-1 < keys.indexOf('')) {
+    var names = Object.keys(pat);
+    if (-1 < names.indexOf('')) {
         throw new TypeError('patrun: ' +
             what +
             ': the pattern must not have the empty string as a key');
     }
-    return keys;
+    var keys = [];
+    var vals = strmap();
+    for (var i = 0; i < names.length; i++) {
+        var val = pat[names[i]];
+        if (null == val)
+            continue;
+        var txt = text(val);
+        if (void 0 === txt) {
+            throw new TypeError('patrun: ' +
+                what +
+                ': the value of the key ' +
+                JSON.stringify(names[i]) +
+                ' must be a string, a number or a boolean, not ' +
+                kind(val, 'an object'));
+        }
+        keys.push(names[i]);
+        vals[names[i]] = txt;
+    }
+    keys.sort(keycmp);
+    return { keys: keys, fixes: keys.map((key) => vals[key]) };
 }
 // The order of keys: by code point, as Go orders strings, and as the
 // definition does. JavaScript's own order is by UTF-16 code unit, which
@@ -137,37 +159,20 @@ function paircount(subject) {
     }
     return count;
 }
-// The string that add stores for a pattern's value, so that remove finds
-// what add stored. null and undefined are no value, and a value that cannot
-// convert matches nothing.
-function fixtext(val) {
-    if (null == val)
-        return void 0;
-    try {
-        return String(val);
-    }
-    catch (e) {
-        return void 0;
-    }
-}
-// The values of a key, with the star after the exact values, as it ranks.
-function starlast(vals) {
-    var si = vals.indexOf(STAR);
-    if (-1 < si) {
-        vals.splice(si, 1);
-        vals.push(STAR);
-    }
-    return vals;
-}
-// A glob for the values that a partial pattern accepts for a key: a string
-// or an array of them. A value that cannot be read as text accepts none.
-function glob(spec) {
-    try {
-        return (0, gex_1.Gex)(spec);
-    }
-    catch (e) {
-        return (0, gex_1.Gex)([]);
-    }
+// The order in which list gives the values of a key: whole numbers first,
+// in numeric order, then the other values as text, by code point, and the
+// star last, as it ranks. A whole number is written in digits with no
+// leading zero, so of two the shorter is the smaller, and two of one
+// length compare as text.
+const WHOLE = /^(0|[1-9][0-9]*)$/;
+function valcmp(a, b) {
+    var ca = STAR === a ? 2 : WHOLE.test(a) ? 0 : 1;
+    var cb = STAR === b ? 2 : WHOLE.test(b) ? 0 : 1;
+    return ca !== cb
+        ? ca - cb
+        : 0 === ca && a.length !== b.length
+            ? a.length - b.length
+            : keycmp(a, b);
 }
 // Define a member. defineProperty reads its descriptor's members through
 // the descriptor's prototype as well, so the descriptor has none.
@@ -228,17 +233,59 @@ function Patrun(custom) {
         }
         return node;
     }
+    // The matcher's value for a pattern's value, if a matcher takes it: a
+    // glob with gex on, or an interval. The star is not a matcher's value.
+    function matchvalue(key, fix) {
+        return STAR === fix
+            ? undefined
+            : matchers.reduce((m, t) => m || t.make(key, fix), undefined);
+    }
+    // The node of a pattern, from its pairs, if the tree has one: where add
+    // puts its data. Nothing is made. At each of the pattern's keys, the keys
+    // of the tree that come before it, which the pattern does not have, are
+    // passed over along the skip path.
+    function locate(keys, fixes) {
+        var keymap = top;
+        for (var i = 0; i < keys.length; i++) {
+            var key = keys[i];
+            while (keymap && keymap.v && keycmp(keymap.k, key) < 0) {
+                keymap = keymap.s;
+            }
+            if (!keymap || !keymap.v || key !== keymap.k)
+                return void 0;
+            var mv = matchvalue(key, fixes[i]);
+            if (mv) {
+                var ga = keymap.g && keymap.g[key];
+                var same = ga && ga.find((gmv) => gmv.same(mv));
+                keymap = same && same.keymap;
+            }
+            else {
+                keymap = keymap.v[fixes[i]];
+            }
+            if (!keymap)
+                return void 0;
+        }
+        return keymap;
+    }
     self.add = function (pat, data) {
-        patkeys(pat, 'add');
+        // What cannot be a pattern is refused before a customizer sees it.
+        pairsof(pat, 'add');
         // An ordinary object, as a customizer may read it and change it.
         pat = { ...pat };
         var customizer = 'function' === typeof custom ? custom.call(self, pat, data) : null;
-        // The pairs to store: the keys that have a value, in order, and each
-        // value as a string.
-        var keys = nonempty(Object.keys(pat), 'add')
-            .filter((key) => null != pat[key])
-            .sort(keycmp);
-        var fixes = keys.map((key) => String(pat[key]));
+        // The pairs to store, as the customizer left them.
+        var pairs = pairsof(pat, 'add');
+        var keys = pairs.keys;
+        var fixes = pairs.fixes;
+        // No data, which is null or undefined: the pattern is left holding
+        // nothing, as by remove, and nothing is made in the tree for it.
+        if (null == data) {
+            var held = locate(keys, fixes);
+            if (held) {
+                delete held.d;
+            }
+            return self;
+        }
         var keymap = top;
         var valmap;
         // Partial matches return next wider match - see partial-match test.
@@ -247,11 +294,7 @@ function Patrun(custom) {
             // console.log('L', i, keys.length)
             var key = keys[i];
             var fix = fixes[i];
-            // The star is not a matcher's value.
-            let mv = STAR === fix
-                ? undefined
-                : matchers.reduce((m, t) => m || t.make(key, fix), undefined);
-            // if (mv) mv.val$ = fix
+            let mv = matchvalue(key, fix);
             // This pattern has this many pairs still to match from here.
             var reached = keymap.m;
             reach(keymap, keys.length - i);
@@ -332,16 +375,14 @@ function Patrun(custom) {
                 i--;
             }
         }
-        if (void 0 !== data && keymap) {
-            keymap.d = data;
-            if (customizer) {
-                var remover = member(customizer, 'remove');
-                keymap.f =
-                    'function' === typeof customizer
-                        ? customizer
-                        : member(customizer, 'find');
-                keymap.r = 'function' === typeof remover ? remover : void 0;
-            }
+        keymap.d = data;
+        if (customizer) {
+            var remover = member(customizer, 'remove');
+            keymap.f =
+                'function' === typeof customizer
+                    ? customizer
+                    : member(customizer, 'find');
+            keymap.r = 'function' === typeof remover ? remover : void 0;
         }
         return self;
     };
@@ -362,17 +403,21 @@ function Patrun(custom) {
     // the number of pairs in its pattern. The search is depth first, in ranking
     // order, and keeps the first of the deepest nodes that hold data. Every
     // branch that the subject matches is a candidate, not only the first.
+    //
+    // With exact, a pattern must also have every pair of the subject. With
+    // collect, the answer is the data of every pattern that matches, in the
+    // order of the search, and with both, of every pattern that matches
+    // exactly: they have the same keys, and differ in where they have a
+    // matcher's value or the star.
     self.find = function (pat, exact, collect) {
         if (!ismap(pat))
             return collect ? [] : null;
-        if (exact && collect)
-            return trail(pat);
         var patlen = exact ? paircount(pat) : 0;
         var collection = [];
         // The most specific match so far. A branch is followed only while it
         // could match more than `beat` pairs, going by the reach that add noted
         // on its nodes: more than the best match so far has or, for an exact
-        // find, all of the subject's. Collect follows every branch.
+        // find, all of the subject's. Collect follows every such branch.
         var best = null;
         var beat = exact ? patlen - 1 : -1;
         var keymap = null;
@@ -384,9 +429,11 @@ function Patrun(custom) {
             if (node) {
                 if (void 0 !== node.d) {
                     if (collect) {
-                        collection.push(node.d);
+                        if (!exact || depth === patlen) {
+                            collection.push(node.d);
+                        }
                     }
-                    else if (null != node.d && (exact ? depth === patlen : beat < depth)) {
+                    else if (exact ? depth === patlen : beat < depth) {
                         best = node;
                         beat = depth;
                         if (exact)
@@ -466,168 +513,84 @@ function Patrun(custom) {
         }
         return data;
     };
-    // The data along the first trail through the tree that the subject
-    // matches, widest first. At each key only the first that matches is
-    // taken, of the exact value, the matchers and the star, and patterns
-    // without that key are tried only if the trail ends without data. This is
-    // find with both exact and collect.
-    function trail(pat) {
-        var keymap = top;
-        var data = void 0 === top.d ? null : top.d;
-        var skips = [];
-        var collection = [];
-        if (void 0 !== top.d) {
-            collection.push(top.d);
-        }
-        do {
-            var key = keymap.k;
-            if (keymap.v) {
-                var txt = hasOwn.call(pat, key) ? text(pat[key]) : void 0;
-                var nextkeymap = void 0 === txt || STAR === txt ? void 0 : keymap.v[txt];
-                if (!nextkeymap && void 0 !== txt && keymap.g && keymap.g[key]) {
-                    var ga = keymap.g[key];
-                    for (var gi = 0; gi < ga.length; gi++) {
-                        if (ga[gi].match(txt)) {
-                            nextkeymap = ga[gi].keymap;
-                            break;
-                        }
-                    }
-                }
-                if (!nextkeymap && void 0 !== txt) {
-                    nextkeymap = keymap.a;
-                }
-                if (nextkeymap) {
-                    if (keymap.s) {
-                        skips.push(keymap.s);
-                    }
-                    data = void 0 === nextkeymap.d ? null : nextkeymap.d;
-                    if (void 0 !== nextkeymap.d) {
-                        collection.push(nextkeymap.d);
-                    }
-                    keymap = nextkeymap;
-                }
-                // no match found for this value, follow skip trail
-                else {
-                    keymap = keymap.s;
-                }
-            }
-            else {
-                keymap = null;
-            }
-            if (null == keymap && 0 < skips.length && null == data) {
-                keymap = skips.pop();
-            }
-        } while (keymap);
-        return collection;
-    }
+    // Leave a pattern holding nothing. The pattern's own node is looked for,
+    // as add would reach it, so a pattern that was never added changes
+    // nothing. A customizer's remove function may keep the data.
     self.remove = function (pat) {
-        patkeys(pat, 'remove');
-        var keymap = top;
-        var data = null;
-        var key;
-        var path = [];
-        do {
-            key = keymap.k;
-            // console.log('keymap v g', keymap.v, keymap.g)
-            if (keymap.v || keymap.g) {
-                var txt = enumerable.call(pat, key) ? fixtext(pat[key]) : void 0;
-                if (keymap.v) {
-                    var nextkeymap = void 0 === txt ? void 0 : keymap.v[txt];
-                    if (nextkeymap) {
-                        path.push({ km: keymap, v: txt });
-                    }
-                }
-                if (null == nextkeymap && keymap.g) {
-                    let mvs = keymap.g[key] || [];
-                    for (let mvi = 0; mvi < mvs.length; mvi++) {
-                        // TODO: should parse!
-                        if (mvs[mvi].fix === txt) {
-                            path.push({ km: keymap, v: txt, mv: mvs[mvi] });
-                            nextkeymap = mvs[mvi].keymap;
-                            break;
-                        }
-                    }
-                }
-                if (nextkeymap) {
-                    data = nextkeymap.d;
-                    keymap = nextkeymap;
-                }
-                else {
-                    keymap = keymap.s;
-                }
-            }
-            else {
-                keymap = null;
-            }
-        } while (keymap);
-        if (void 0 !== data) {
-            var part = path[path.length - 1];
-            if (part && part.km && part.km.v) {
-                var point = part.km.v[part.v] || (part.mv && part.mv.keymap);
-                if (point && (!point.r || point.r(pat, point.d))) {
-                    delete point.d;
-                }
-            }
+        var pairs = pairsof(pat, 'remove');
+        var node = locate(pairs.keys, pairs.fixes);
+        if (node && void 0 !== node.d && (!node.r || node.r(pat, node.d))) {
+            delete node.d;
         }
     };
-    // The patterns that hold data and have every pair of a partial pattern.
-    // A value of the partial pattern can be verbatim, a glob, or an array of
-    // globs. With no partial pattern, every pattern is listed. One that is
-    // not a map, or that has the empty string for a key, lists nothing: no
-    // pattern has such pairs.
+    // The patterns that hold data and have every pair of a partial pattern,
+    // each key's values in the order of valcmp. A value of the partial
+    // pattern is had exactly, or is the star, which asks only that a pattern
+    // has the key. Its keys are read as a pattern's are: one with no value,
+    // null or undefined, is left out.
+    //
+    // With no partial pattern, every pattern is listed. One that is not a
+    // map, or that has a pair no pattern can have, with the empty string for
+    // its key or a value that is not a string, a number or a boolean, lists
+    // nothing. With exact, only the patterns that have no other keys than
+    // the partial pattern's are listed.
     self.list = function (pat, exact) {
-        // The pairs that are asked for, by key, and how many there are.
+        // The values asked for, by key, and how many there are.
         var asked = strmap();
         var count = 0;
         if (null != pat) {
             if (!ismap(pat))
                 return [];
-            var askedkeys = Object.keys(pat);
-            if (-1 < askedkeys.indexOf(''))
+            var names = Object.keys(pat);
+            if (-1 < names.indexOf(''))
                 return [];
-            for (var ki = 0; ki < askedkeys.length; ki++) {
-                asked[askedkeys[ki]] = pat[askedkeys[ki]];
+            for (var ni = 0; ni < names.length; ni++) {
+                var askedval = pat[names[ni]];
+                if (null == askedval)
+                    continue;
+                var askedtxt = text(askedval);
+                if (void 0 === askedtxt)
+                    return [];
+                asked[names[ni]] = askedtxt;
+                count++;
             }
-            count = askedkeys.length;
         }
         // `match` holds the pairs on the way to this node, laid end to end,
         // and `missing` is how many of the pairs asked for are still to come.
         function descend(keymap, match, missing, acc) {
             if (keymap.v) {
                 var key = keymap.k;
-                var isasked = key in asked;
-                var want = isasked ? asked[key] : void 0;
-                var gexval = glob(null == want ? (exact ? null : STAR) : want);
-                var nextkeymap;
-                var vals = starlast(Object.keys(keymap.v));
-                for (var vi = 0; vi < vals.length; vi++) {
-                    var val = vals[vi];
-                    // A star in the partial pattern is a glob for any value, so it
-                    // asks only that a pattern has the key.
-                    if (val === want || (!exact && null == want) || gexval.on(val)) {
-                        var valmatch = match.concat(key, val);
-                        var valmissing = isasked ? missing - 1 : missing;
-                        nextkeymap = keymap.v[val];
-                        if (0 === valmissing && nextkeymap && nextkeymap.d) {
-                            acc.push({
-                                match: plain(valmatch),
-                                data: nextkeymap.d,
-                                find: nextkeymap.f,
-                            });
-                        }
-                        if (nextkeymap && null != nextkeymap.v) {
-                            descend(nextkeymap, valmatch, valmissing, acc);
+                var want = asked[key];
+                // A key that is not asked for may have any value, unless the
+                // patterns are to have no other keys.
+                if (void 0 !== want || !exact) {
+                    var vals = Object.keys(keymap.v).sort(valcmp);
+                    for (var vi = 0; vi < vals.length; vi++) {
+                        var val = vals[vi];
+                        if (void 0 === want || STAR === want || val === want) {
+                            var valmatch = match.concat(key, val);
+                            var valmissing = void 0 === want ? missing : missing - 1;
+                            var next = keymap.v[val];
+                            if (0 === valmissing && void 0 !== next.d) {
+                                acc.push({
+                                    match: plain(valmatch),
+                                    data: next.d,
+                                    find: next.f,
+                                });
+                            }
+                            descend(next, valmatch, valmissing, acc);
                         }
                     }
                 }
-                nextkeymap = keymap.s;
-                if (nextkeymap) {
-                    descend(nextkeymap, match, missing, acc);
+                if (keymap.s) {
+                    descend(keymap.s, match, missing, acc);
                 }
             }
         }
         var acc = [];
-        if (top.d) {
+        // The empty pattern has no pairs, so it has every pair of a partial
+        // pattern only when that has none.
+        if (0 === count && void 0 !== top.d) {
             acc.push({
                 match: {},
                 data: top.d,

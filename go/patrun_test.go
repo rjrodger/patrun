@@ -113,7 +113,7 @@ func groupSections(ops []tsvOp) []tsvSection {
 func hasAssertions(ops []tsvOp) bool {
 	for _, op := range ops {
 		switch op.op {
-		case "find", "findexact", "collect", "list":
+		case "find", "findexact", "collect", "collectexact", "list":
 			return true
 		}
 	}
@@ -192,8 +192,11 @@ func runTSVFile(t *testing.T, fpath string) {
 				case "remove":
 					pr.Remove(op.pat)
 
-				case "collect":
+				case "collect", "collectexact":
 					result := pr.Collect(op.pat)
+					if op.op == "collectexact" {
+						result = pr.CollectExact(op.pat)
+					}
 					var expected []string
 					if err := json.Unmarshal([]byte(op.data), &expected); err != nil {
 						expected = []string{}
@@ -202,13 +205,13 @@ func runTSVFile(t *testing.T, fpath string) {
 					if len(result) == 0 && len(expected) == 0 {
 						// Both empty, ok
 					} else if len(result) != len(expected) {
-						t.Errorf("L%d: collect(%v) expected %v, got %v",
-							op.line, op.pat, expected, result)
+						t.Errorf("L%d: %s(%v) expected %v, got %v",
+							op.line, op.op, op.pat, expected, result)
 					} else {
 						for i := range expected {
 							if result[i] != expected[i] {
-								t.Errorf("L%d: collect(%v) expected %v, got %v",
-									op.line, op.pat, expected, result)
+								t.Errorf("L%d: %s(%v) expected %v, got %v",
+									op.line, op.op, op.pat, expected, result)
 								break
 							}
 						}
@@ -683,5 +686,227 @@ func TestPatternsAreMaps(t *testing.T) {
 	pm.Add(map[string]string{"a": ""}, sp("A-EMPTY"))
 	if res, ok := pm.Find(map[string]string{"a": ""}); !ok || *res != "A-EMPTY" {
 		t.Errorf("Find(a=\"\") expected A-EMPTY")
+	}
+}
+
+// shape writes out every node of the tree, the ones that hold no data too,
+// so that two trees can be compared for what was made in them.
+func shape(km *keymap) string {
+	if km == nil {
+		return "-"
+	}
+	var b strings.Builder
+	b.WriteString("{")
+	if km.d != nil {
+		b.WriteString("d=" + *km.d + ";")
+	}
+	if km.v != nil {
+		b.WriteString("k=" + km.k + ";")
+		vals := make([]string, 0, len(km.v))
+		for val := range km.v {
+			vals = append(vals, val)
+		}
+		sort.Strings(vals)
+		for _, val := range vals {
+			b.WriteString("v[" + val + "]=" + shape(km.v[val]) + ";")
+		}
+		gkeys := make([]string, 0, len(km.g))
+		for gk := range km.g {
+			gkeys = append(gkeys, gk)
+		}
+		sort.Strings(gkeys)
+		for _, gk := range gkeys {
+			for _, mv := range km.g[gk] {
+				b.WriteString("g[" + mv.Fix() + "]=" + shape(mv.Keymap()) + ";")
+			}
+		}
+	}
+	if km.s != nil {
+		b.WriteString("s=" + shape(km.s) + ";")
+	}
+	b.WriteString(fmt.Sprintf("m=%d}", km.m))
+	return b.String()
+}
+
+// Nil data is no data: an Add with it leaves the pattern holding nothing,
+// as Remove does. Both look for the pattern's own node, so a pattern that
+// was never added changes nothing and makes nothing in the tree.
+func TestNoDataAndRemove(t *testing.T) {
+	sp := func(v string) *string { return &v }
+	find := func(pm *Patrun, q map[string]string) string {
+		if res, ok := pm.Find(q); ok {
+			return *res
+		}
+		return "null"
+	}
+
+	for _, opts := range []Options{{}, {Gex: true}, {Interval: true}} {
+		pm := New(opts)
+		pm.Add(map[string]string{"b": "2"}, sp("B"))
+		pm.Add(map[string]string{"b": "2", "d": "4"}, sp("BD"))
+		pm.Add(map[string]string{"b": "*", "c": "3"}, sp("BSC"))
+		before := shape(pm.top)
+
+		never := []map[string]string{
+			{"a": "1"},
+			{"b": "3"},
+			{"c": "3"},
+			{"e": "5"},
+			{"b": "2", "c": "3"},
+			{"b": "2", "d": "5"},
+			{"b": "2", "d": "4", "e": "5"},
+			{"a": "1", "b": "2"},
+			{"b": "*"},
+			{"b": "*", "c": "4"},
+			{"b": "x*"},
+			{"b": ">10"},
+			{"b": ""},
+			{"d": "4"},
+		}
+		for _, pat := range never {
+			pm.Add(pat, nil)
+			if after := shape(pm.top); after != before {
+				t.Errorf("%+v: Add(%v, nil) changed the tree from %s to %s", opts, pat, before, after)
+			}
+			pm.Remove(pat)
+			if after := shape(pm.top); after != before {
+				t.Errorf("%+v: Remove(%v) changed the tree from %s to %s", opts, pat, before, after)
+			}
+		}
+
+		// Add with nil data clears the pattern it is given, and no other.
+		pm.Add(map[string]string{"b": "2"}, nil)
+		if got := find(pm, map[string]string{"b": "2"}); got != "null" {
+			t.Errorf("%+v: Find(b=2) after Add(b=2, nil) expected null, got %s", opts, got)
+		}
+		if got := find(pm, map[string]string{"b": "2", "d": "4"}); got != "BD" {
+			t.Errorf("%+v: Find(b=2,d=4) expected BD, got %s", opts, got)
+		}
+		if got := find(pm, map[string]string{"b": "9", "c": "3"}); got != "BSC" {
+			t.Errorf("%+v: Find(b=9,c=3) expected BSC, got %s", opts, got)
+		}
+
+		// The empty string is data, and the empty pattern can be removed.
+		pm.Add(map[string]string{}, sp(""))
+		if res, ok := pm.Find(map[string]string{"z": "1"}); !ok || *res != "" {
+			t.Errorf("%+v: Find(z=1) expected the empty pattern's empty data", opts)
+		}
+		if l := pm.List(nil); len(l) != 3 || l[0].Data != "" || len(l[0].Match) != 0 {
+			t.Errorf("%+v: List(nil) expected the empty pattern first, got %v", opts, l)
+		}
+		pm.Remove(map[string]string{})
+		if _, ok := pm.Find(map[string]string{"z": "1"}); ok {
+			t.Errorf("%+v: Find(z=1) expected no match once the empty pattern is removed", opts)
+		}
+	}
+
+	// A matcher's value is removed as the value it is.
+	pm := New(Options{Gex: true, Interval: true})
+	pm.Add(map[string]string{"a": "x*"}, sp("GLOB"))
+	pm.Add(map[string]string{"a": "x1"}, sp("EXACT"))
+	pm.Add(map[string]string{"a": "*"}, sp("STAR"))
+	pm.Add(map[string]string{"n": ">10"}, sp("OVER"))
+
+	pm.Remove(map[string]string{"a": "x?"})
+	if got := find(pm, map[string]string{"a": "x2"}); got != "GLOB" {
+		t.Errorf("Find(a=x2) expected GLOB, got %s", got)
+	}
+	pm.Remove(map[string]string{"a": "x*"})
+	if got := find(pm, map[string]string{"a": "x2"}); got != "STAR" {
+		t.Errorf("Find(a=x2) expected STAR once the glob is removed, got %s", got)
+	}
+	pm.Remove(map[string]string{"a": "*"})
+	if got := find(pm, map[string]string{"a": "x2"}); got != "null" {
+		t.Errorf("Find(a=x2) expected null once the star is removed, got %s", got)
+	}
+	if got := find(pm, map[string]string{"a": "x1"}); got != "EXACT" {
+		t.Errorf("Find(a=x1) expected EXACT, got %s", got)
+	}
+	pm.Remove(map[string]string{"n": ">11"})
+	if got := find(pm, map[string]string{"n": "20"}); got != "OVER" {
+		t.Errorf("Find(n=20) expected OVER, got %s", got)
+	}
+	pm.Remove(map[string]string{"n": ">10"})
+	if got := find(pm, map[string]string{"n": "20"}); got != "null" {
+		t.Errorf("Find(n=20) expected null once the interval is removed, got %s", got)
+	}
+}
+
+// CollectExact gives the data of every pattern that matches the query and
+// has every key of it, in the order of Find: the exact value, then the
+// matchers' values in the order they were added, then the star.
+func TestCollectExact(t *testing.T) {
+	sp := func(v string) *string { return &v }
+
+	pm := New(Options{Gex: true})
+	pm.Add(map[string]string{}, sp("ROOT"))
+	pm.Add(map[string]string{"a": "*"}, sp("STAR"))
+	pm.Add(map[string]string{"a": "1*"}, sp("GLOB-1"))
+	pm.Add(map[string]string{"a": "12"}, sp("EXACT"))
+	pm.Add(map[string]string{"a": "*2"}, sp("GLOB-2"))
+	pm.Add(map[string]string{"a": "12", "b": "1"}, sp("LONGER"))
+
+	cases := []struct {
+		query map[string]string
+		want  string
+	}{
+		{map[string]string{"a": "12"}, "EXACT,GLOB-1,GLOB-2,STAR"},
+		{map[string]string{"a": "13"}, "GLOB-1,STAR"},
+		{map[string]string{"a": "x"}, "STAR"},
+		{map[string]string{"a": "12", "b": "1"}, "LONGER"},
+		{map[string]string{"a": "12", "b": "2"}, ""},
+		{map[string]string{"b": "1"}, ""},
+		{map[string]string{}, "ROOT"},
+		{nil, ""},
+	}
+	for _, c := range cases {
+		all := pm.CollectExact(c.query)
+		if got := strings.Join(all, ","); got != c.want {
+			t.Errorf("CollectExact(%v) expected %q, got %q", c.query, c.want, got)
+		}
+
+		// Its first is what FindExact gives.
+		res, ok := pm.FindExact(c.query)
+		if ok != (len(all) > 0) || (ok && *res != all[0]) {
+			t.Errorf("FindExact(%v) disagrees with CollectExact %v", c.query, all)
+		}
+	}
+}
+
+// An interval is the same as itself, so adding one twice replaces its data,
+// and Remove finds it. Before, an interval with one number, such as =12,
+// was never the same as itself: its second number is NaN, which is not
+// equal to NaN. Adding it twice kept both, and Find gave the first.
+func TestIntervalAddedTwice(t *testing.T) {
+	sp := func(v string) *string { return &v }
+
+	for _, interval := range []string{"=12", "==12", "<12", ">=12", "[1,3]", "10..20"} {
+		a, _ := (&IntervalMatcher{}).Make("k", interval)
+		b, _ := (&IntervalMatcher{}).Make("k", interval)
+		if a == nil || b == nil || !a.Same(b) {
+			t.Errorf("%s: an interval should be the same as itself", interval)
+		}
+
+		pm := New(Options{Interval: true})
+		pm.Add(map[string]string{"a": interval}, sp("FIRST"))
+		pm.Add(map[string]string{"a": interval, "b": "1"}, sp("LONGER"))
+		pm.Add(map[string]string{"a": interval}, sp("SECOND"))
+
+		want := "a~" + interval + " -> <SECOND>\na~" + interval + ", b=1 -> <LONGER>"
+		if got := pm.String(); got != want {
+			t.Errorf("%s: String() expected %q, got %q", interval, want, got)
+		}
+
+		pm.Remove(map[string]string{"a": interval})
+		want = "a~" + interval + ", b=1 -> <LONGER>"
+		if got := pm.String(); got != want {
+			t.Errorf("%s: String() after Remove expected %q, got %q", interval, want, got)
+		}
+	}
+
+	twelve, _ := (&IntervalMatcher{}).Make("k", "=12")
+	thirteen, _ := (&IntervalMatcher{}).Make("k", "=13")
+	if twelve.Same(thirteen) {
+		t.Errorf("=12 and =13 should not be the same")
 	}
 }

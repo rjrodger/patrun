@@ -371,7 +371,7 @@ describe('maps', function () {
     assert.equal(pm.find(hidden), 'AB')
     assert.equal(pm.findexact(hidden), 'AB')
     assert.deepStrictEqual(pm.find(hidden, false, true), ['A', 'AB'])
-    assert.deepStrictEqual(pm.find(hidden, true, true), ['A', 'AB'])
+    assert.deepStrictEqual(pm.find(hidden, true, true), ['AB'])
 
     var hiddenmore = Object.defineProperty({ a: 1 }, 'c', { value: 3 })
     assert.equal(pm.find(hiddenmore), 'A')
@@ -697,11 +697,11 @@ describe('maps', function () {
       'AB',
       'AB',
       ['ROOT', 'A', 'AB', 'AS', 'B'],
-      ['ROOT', 'A', 'AB'],
+      ['AB'],
     ])
     assert.deepStrictEqual(clean[2][6][0], 'AXC')
     assert.deepStrictEqual(clean[0][6][0], 'AS')
-    assert.deepStrictEqual(clean[0][11], ['ROOT', null, ['ROOT'], ['ROOT']])
+    assert.deepStrictEqual(clean[0][11], ['ROOT', null, ['ROOT'], []])
     assert.deepStrictEqual(clean[5][1][0], '<A>')
     assert.deepStrictEqual(clean[6][1][0], '[A]')
   })

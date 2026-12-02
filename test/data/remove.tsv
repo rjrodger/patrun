@@ -1,5 +1,6 @@
 # Remove tests
 # Columns: operation	pattern (JSON)	data	expected
+# An add with the data null leaves a pattern holding nothing, as remove does
 
 # Basic remove
 add	{"a":"1"}	A1
@@ -45,4 +46,67 @@ add	{"a":"1","b":"1"}	AB11
 remove	{"a":"1"}
 find	{"a":"1"}	null
 find	{"a":"1","b":"1"}	AB11
+clear
+
+# The empty pattern can be removed
+add	{}	ROOT
+add	{"a":"1"}	A1
+find	{}	ROOT
+find	{"b":"9"}	ROOT
+remove	{}
+find	{}	null
+find	{"b":"9"}	null
+find	{"a":"1"}	A1
+list	{}	[{"match":{"a":"1"},"data":"A1"}]
+clear
+
+# Removing a pattern that was never added changes nothing, though it shares
+# pairs with patterns that were
+add	{"a":"1"}	A
+add	{"a":"1","b":"2"}	AB
+remove	{"a":"1","c":"3"}
+remove	{"a":"1","b":"2","c":"3"}
+remove	{"b":"2"}
+remove	{"a":"2"}
+remove	{"a":"1","b":"3"}
+find	{"a":"1"}	A
+find	{"a":"1","b":"2"}	AB
+list	{}	[{"match":{"a":"1"},"data":"A"},{"match":{"a":"1","b":"2"},"data":"AB"}]
+clear
+
+# A key that the pattern lacks is not a key with the empty value
+add	{"a":"","b":"1"}	A-EMPTY-B1
+add	{"b":"1"}	B1
+remove	{"b":"1"}
+find	{"a":"","b":"1"}	A-EMPTY-B1
+find	{"b":"1"}	null
+remove	{"a":"","b":"1"}
+find	{"a":"","b":"1"}	null
+clear
+
+# An add with no data leaves the pattern holding nothing, as remove does
+add	{}	ROOT
+add	{"a":"1"}	A
+add	{"a":"1","b":"2"}	AB
+add	{"a":"1"}	null
+find	{"a":"1"}	ROOT
+find	{"a":"1","b":"2"}	AB
+collect	{"a":"1","b":"2"}	["ROOT","AB"]
+add	{}	null
+find	{"a":"1"}	null
+add	{"c":"3"}	null
+add	{"a":"1","c":"3"}	null
+find	{"a":"1","b":"2"}	AB
+list	{}	[{"match":{"a":"1","b":"2"},"data":"AB"}]
+clear
+
+# The star is removed as the value it is, and no other pattern with it
+add	{"a":"*"}	AS
+add	{"a":"1"}	A1
+remove	{"a":"*"}
+find	{"a":"1"}	A1
+find	{"a":"2"}	null
+remove	{"a":"1"}
+add	{"a":"*"}	AS2
+find	{"a":"1"}	AS2
 clear

@@ -1,0 +1,57 @@
+# find with both exact and collect: the data of every pattern that matches
+# the subject and has every key of it, in the order of find
+# Columns: operation	pattern (JSON)	data	expected	options (JSON, optional)
+# For collectexact operations, expected is a JSON array
+
+# Only the patterns with every key of the subject
+add	{}	ROOT
+add	{"a":"1"}	A
+add	{"a":"1","b":"2"}	AB
+add	{"b":"2"}	B
+add	{"a":"*"}	AS
+collectexact	{"a":"1","b":"2"}	["AB"]
+collectexact	{"a":"1"}	["A","AS"]
+collectexact	{"a":"7"}	["AS"]
+collectexact	{"b":"2"}	["B"]
+collectexact	{}	["ROOT"]
+collectexact	{"a":"1","b":"2","c":"3"}	[]
+collectexact	{"c":"3"}	[]
+collect	{"a":"1","b":"2"}	["ROOT","A","AB","AS","B"]
+findexact	{"a":"1"}	A
+findexact	{"a":"1","b":"2","c":"3"}	null
+clear
+
+# Patterns with the same keys differ only in where they have the star, and
+# come in the order of find: an exact value first, at the first key that differs
+add	{"a":"*","b":"*"}	SS
+add	{"a":"*","b":"2"}	S2
+add	{"a":"1","b":"*"}	1S
+add	{"a":"1","b":"2"}	12
+collectexact	{"a":"1","b":"2"}	["12","1S","S2","SS"]
+collectexact	{"a":"1","b":"3"}	["1S","SS"]
+collectexact	{"a":"0","b":"2"}	["S2","SS"]
+collectexact	{"a":"0","b":"0"}	["SS"]
+collectexact	{"a":"1"}	[]
+findexact	{"a":"1","b":"2"}	12
+findexact	{"a":"1","b":"3"}	1S
+findexact	{"a":"0","b":"0"}	SS
+clear	{}		{"gex":true}
+
+# The same with gex on
+add	{"a":"*","b":"*"}	SS
+add	{"a":"*","b":"2"}	S2
+add	{"a":"1","b":"*"}	1S
+add	{"a":"1","b":"2"}	12
+collectexact	{"a":"1","b":"2"}	["12","1S","S2","SS"]
+collectexact	{"a":"0","b":"2"}	["S2","SS"]
+collectexact	{"a":"1"}	[]
+findexact	{"a":"1","b":"2"}	12
+clear
+
+# A subject's key that is the empty string is one that no pattern has
+add	{}	ROOT
+add	{"a":"1"}	A
+collectexact	{"":"x","a":"1"}	[]
+collectexact	{"":"x"}	[]
+collectexact	{"a":"1"}	["A"]
+clear

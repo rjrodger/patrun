@@ -119,6 +119,14 @@ const IntervalRE = new RegExp([
 ].join('').replace(/\//g, '\\'))
 
 
+// Whether two of an interval's numbers are the same. A side that has no
+// number, as the second of =10, has NaN for one, and NaN is the same as
+// NaN here, though not equal to it. Otherwise an interval such as =10
+// would never be the same as itself, and adding it twice would keep both.
+function samenumber(a: number, b: number): boolean {
+  return a === b || (a !== a && b !== b)
+}
+
 export class IntervalMatcher implements Matcher {
   kind = 'interval'
 
@@ -292,14 +300,15 @@ export class IntervalMatcher implements Matcher {
           fix,
           meta,
           match,
+          // The same interval: the same tests on the same numbers.
           same(this: MatchValue, mv: MatchValue) {
             return null != mv &&
               mv.kind === this.kind &&
               mv.meta.jo === this.meta.jo &&
               mv.meta.o0 === this.meta.o0 &&
-              mv.meta.n0 === this.meta.n0 &&
+              samenumber(mv.meta.n0, this.meta.n0) &&
               mv.meta.o1 === this.meta.o1 &&
-              mv.meta.n1 === this.meta.n1
+              samenumber(mv.meta.n1, this.meta.n1)
           }
         })
       }
