@@ -571,13 +571,44 @@ console.log(salestax.toString(f => f.name + ':' + f.val))
 debugging. The text is the same for the same patterns and data, in
 whatever order they were added, so two matchers can be compared by it.
 
+### Use it from TypeScript
+
+The package has its own types. A matcher can be told what its patterns
+hold, and `find` then answers that, or `null`:
+
+```ts
+import patrun from 'patrun'
+import type { PatrunRouter } from 'patrun'
+
+const tax: PatrunRouter<number> = patrun<number>({ order: ['country'] })
+
+tax.add({ country: 'IE' }, 0.25).add({ country: 'IE', type: 'food' }, 0.048)
+
+const rate: number | null = tax.find({ country: 'IE', type: 'food' })
+const rates: number[] = tax.find({ country: 'IE' }, false, true)
+
+tax.add({ country: 'IE' }, 'high')    // does not compile: the data is a number
+tax.add({ country: ['IE'] }, 0.25)    // does not compile: a value is not an array
+```
+
+A pattern may be an object of any type whose members are all strings,
+numbers or booleans, so one typed by an interface will do as well as a
+literal. With no type given, a matcher holds anything, as before.
+
+A customizer whose function changes what `find` answers gives that as a
+second type: `patrun<string, string[]>(...)` holds strings and finds
+lists of them. See [Types](#types).
+
 ---
 
 ## Reference
 
 ### `patrun(custom?)`
 
-Create a new pattern matcher. `custom` may be:
+Create a new pattern matcher. The module is this function:
+`require('patrun')`, or `import patrun from 'patrun'`. It is also
+exported by name as `Patrun`, and both can be called with `new`. `Gex`
+is the glob library that the `gex` option uses. `custom` may be:
 
 - omitted — plain matcher. A pattern value of `'*'` takes any value,
   here and with every option.
@@ -682,6 +713,33 @@ and the matchers' values in ranking order. So the text depends only on
 the patterns and their data, and not on the order of adding. An
 interval that was written in more than one way shows as it was last
 written. A function is written as `"[Function]"`.
+
+### Types
+
+For TypeScript. Each is exported by name:
+`import type { PatrunRouter } from 'patrun'`.
+
+| Type | What it is |
+| --- | --- |
+| `PatrunRouter<Data, Found>` | A matcher. `Data` is what a pattern holds, and `Found` what `find` answers, which is `Data` unless a customizer's function answers otherwise. Both are `any` if not given. |
+| `PatrunOptions` | The options: `gex`, `interval` and `order`. |
+| `PatrunPattern` | A pattern: a map of keys to values. |
+| `PatrunValue` | A value of a pattern: a string, a number or a boolean. `null` and `undefined` are in the type too, as a key with either is left out. |
+| `PatrunPatternOf<P>` | What an object of type `P` must be for `add`, `remove` and `list` to take it: each of its members a `PatrunValue`. |
+| `PatrunSubject` | What `find` is asked about: any map. |
+| `PatrunEntry<Data, Found>` | One of the patterns that `list` gives: `match`, the pattern with its values as strings, `data`, and `find`, the customizer's function if there is one. |
+| `PatrunCustomizer<Data, Found>` | A customizer: the function that `add` calls with each pattern and its data. The data is `null` or `undefined` when `add` is given none. |
+| `PatrunFind<Data, Found>`, `PatrunRemove<Data>` | The two functions that a customizer may give for a pattern. |
+| `PatrunMaker` | The type of `patrun` and of `Patrun`: called, or made with `new`, with the options or a customizer. |
+
+`find` with `collect` given as `true` answers `Data[]`, and otherwise
+`Found | null`.
+
+The types are narrower than what the functions take when they run.
+`find` answers `null` for a subject that is not a map, and `list`
+answers `[]` for a partial pattern that is not one, but neither
+compiles. An instance of a class with no methods compiles as a pattern,
+and `add` throws a `TypeError` for it: see [Maps only](#maps-only).
 
 ---
 

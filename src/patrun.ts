@@ -15,6 +15,146 @@ import {
   mvcmp,
 } from './lib/matchers'
 
+// A value of a pattern: a string, a number or a boolean. A number or a
+// boolean is stored as the string it converts to. A key whose value is
+// null or undefined is left out of the pattern.
+type PatrunValue = string | number | boolean | null | undefined
+
+// A pattern, and the partial pattern that list takes: a map of keys to
+// values.
+type PatrunPattern = { [key: string]: PatrunValue }
+
+// What an object of type P must be to be given as a pattern: each of its
+// members a value. So an object typed by an interface is a pattern, as
+// one written as a literal is, and an array, or an object with an array or
+// another object for a value, is not.
+type PatrunPatternOf<P> = {
+  [K in keyof P as Exclude<K, symbol>]?: PatrunValue
+}
+
+// What find is asked about: a map. Its pairs are its own keys that have a
+// string, a number or a boolean for a value, and any other value is no
+// value.
+type PatrunSubject = { [key: string]: any }
+
+// The options of a matcher.
+interface PatrunOptions {
+  // Match values that have a * or a ? in them as globs.
+  gex?: boolean
+
+  // Match values such as >10 or [10,20] as intervals of numbers.
+  interval?: boolean
+
+  // The keys that come first in the matcher's order of keys, in the order
+  // given. Every other key comes after them, in alphabetical order.
+  order?: readonly string[]
+}
+
+// What a customizer may give for a pattern: a function that find calls
+// with the subject and the pattern's data, and whose result find answers,
+// and a function that remove asks whether the data is to go.
+type PatrunFind<Data = any, Found = Data> = (
+  this: PatrunRouter<Data, Found>,
+  subject: PatrunSubject,
+  data: Data,
+) => Found
+
+type PatrunRemove<Data = any> = (
+  pattern: PatrunPattern,
+  data: Data,
+) => boolean | void
+
+// A customizer: a function that add calls with each pattern, which it may
+// change, and its data, which is null or undefined when add is given none.
+// It may have the options as its own members.
+type PatrunCustomizer<Data = any, Found = Data> = ((
+  this: PatrunRouter<Data, Found>,
+  pattern: { [key: string]: any },
+  data: Data | null | undefined,
+) =>
+  | void
+  | PatrunFind<Data, Found>
+  | { find?: PatrunFind<Data, Found>; remove?: PatrunRemove<Data> }) &
+  PatrunOptions
+
+// One of the patterns that list gives: the pattern as it is stored, its
+// values as strings, with its data and, if a customizer gave one, the
+// function that find calls.
+interface PatrunEntry<Data = any, Found = Data> {
+  match: { [key: string]: string }
+  data: Data
+  find?: PatrunFind<Data, Found>
+}
+
+// A matcher. Data is what a pattern holds. Found is what find answers,
+// which is the data unless a customizer's function answers otherwise.
+interface PatrunRouter<Data = any, Found = Data> {
+  // Store data at a pattern. With no data, null or undefined, the pattern
+  // is left holding nothing.
+  add<P extends object & PatrunPatternOf<P>>(
+    pattern: P,
+    data?: Data | null,
+  ): this
+
+  // The data of the most specific pattern that matches the subject, or
+  // null. With exact, the pattern must have every pair of the subject.
+  find(
+    subject: PatrunSubject,
+    exact?: boolean | null,
+    collect?: false | null,
+  ): Found | null
+
+  // With collect, the data of every pattern that matches.
+  find(
+    subject: PatrunSubject,
+    exact: boolean | null | undefined,
+    collect: true,
+  ): Data[]
+
+  find(
+    subject: PatrunSubject,
+    exact: boolean | null | undefined,
+    collect: boolean,
+  ): Found | null | Data[]
+
+  findexact(subject: PatrunSubject): Found | null
+
+  // Leave a pattern holding nothing.
+  remove<P extends object & PatrunPatternOf<P>>(pattern: P): void
+
+  // The patterns that hold data and have every pair of a partial pattern,
+  // or with none, all of them. With exact, only those that have no other
+  // keys than the partial pattern's.
+  list<P extends object & PatrunPatternOf<P>>(
+    partial?: P | null,
+    exact?: boolean,
+  ): PatrunEntry<Data, Found>[]
+
+  // The patterns and their data as text, one to a line, or with tree as a
+  // tree. A formatter gives the text of each pattern's data.
+  toString(formatter?: (data: Data) => string, tree?: boolean): string
+  toString(tree: boolean): string
+  inspect(formatter?: (data: Data) => string, tree?: boolean): string
+  inspect(tree: boolean): string
+
+  // The tree as JSON text, which is the same for the same patterns in
+  // whatever order they were added.
+  toJSON(indent?: number | string): string
+
+  // The root of the tree.
+  top(): any
+}
+
+// Makes a matcher, called with or without new.
+interface PatrunMaker {
+  <Data = any, Found = Data>(
+    custom?: PatrunOptions | PatrunCustomizer<Data, Found> | null,
+  ): PatrunRouter<Data, Found>
+  new <Data = any, Found = Data>(
+    custom?: PatrunOptions | PatrunCustomizer<Data, Found> | null,
+  ): PatrunRouter<Data, Found>
+}
+
 const hasOwn = Object.prototype.hasOwnProperty
 const protoOf = Object.getPrototypeOf
 const objproto: any = Object.prototype
@@ -892,6 +1032,10 @@ function Patrun(custom?: any) {
 
   self.inspect = self.toString
 
+  // The tree as JSON text. The text depends on the patterns alone, and not
+  // on the order in which they were added: the members of a node are
+  // written in one order, k, v, g, s, d, f and r, and the values of a key
+  // in the order in which list gives them.
   self.toJSON = function (indent: any) {
     // A node as it is written. Its data is written as it is. Like the
     // tree, what is written is held in maps with no prototype, so that a
@@ -951,20 +1095,38 @@ function Patrun(custom?: any) {
   return self
 }
 
-type PatrunRouter = ReturnType<typeof Patrun>
-
 function make(custom?: any) {
   return new (Patrun as any)(custom)
 }
 
+// The module is the function that makes a matcher. It is also its own
+// default member, so that a default import finds it however the importing
+// code was compiled.
 if ('undefined' !== typeof module) {
   module.exports = make
+  module.exports.default = make
   module.exports.Patrun = Patrun
   module.exports.Gex = Gex
 }
 
-export default make
+// The two functions as callers see them.
+const TypedMake: PatrunMaker = make as any
+const TypedPatrun: PatrunMaker = Patrun as any
 
-export { Patrun, Gex }
+export default TypedMake
 
-export type { PatrunRouter }
+export { TypedPatrun as Patrun, Gex }
+
+export type {
+  PatrunRouter,
+  PatrunMaker,
+  PatrunOptions,
+  PatrunCustomizer,
+  PatrunPattern,
+  PatrunPatternOf,
+  PatrunSubject,
+  PatrunValue,
+  PatrunEntry,
+  PatrunFind,
+  PatrunRemove,
+}

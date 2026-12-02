@@ -1,8 +1,7 @@
 "use strict";
 /* Copyright (c) 2013-2022 Richard Rodger, MIT License */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.Gex = void 0;
-exports.Patrun = Patrun;
+exports.Gex = exports.Patrun = void 0;
 // TODO: matchers should accept string[] of key names - only operate on these keys
 // TODO: expose walk as method for general purpose
 const gex_1 = require("gex");
@@ -731,6 +730,10 @@ function Patrun(custom) {
         return tree ? o.join('') : str.join('\n');
     };
     self.inspect = self.toString;
+    // The tree as JSON text. The text depends on the patterns alone, and not
+    // on the order in which they were added: the members of a node are
+    // written in one order, k, v, g, s, d, f and r, and the values of a key
+    // in the order in which list gives them.
     self.toJSON = function (indent) {
         // A node as it is written. Its data is written as it is. Like the
         // tree, what is written is held in maps with no prototype, so that a
@@ -785,10 +788,18 @@ function Patrun(custom) {
 function make(custom) {
     return new Patrun(custom);
 }
+// The module is the function that makes a matcher. It is also its own
+// default member, so that a default import finds it however the importing
+// code was compiled.
 if ('undefined' !== typeof module) {
     module.exports = make;
+    module.exports.default = make;
     module.exports.Patrun = Patrun;
     module.exports.Gex = gex_1.Gex;
 }
-exports.default = make;
+// The two functions as callers see them.
+const TypedMake = make;
+const TypedPatrun = Patrun;
+exports.Patrun = TypedPatrun;
+exports.default = TypedMake;
 //# sourceMappingURL=patrun.js.map
