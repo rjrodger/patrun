@@ -91,7 +91,28 @@ function patkeys(pat: any, what: string): string[] {
         kind(pat),
     )
   }
-  return nonempty(Object.keys(pat), what)
+  return nonempty(safekeys(Object.keys(pat), what), what)
+}
+
+// Keys that could, further down the pipeline, be used to reach or alter
+// an object's prototype. A pattern is not allowed to have any of these
+// as a key, since own enumerable properties with these names can still
+// arise from, for instance, JSON.parse of attacker-controlled input.
+var unsafekeys = ['__proto__', 'constructor', 'prototype', '__defineGetter__', '__defineSetter__']
+
+function safekeys(keys: string[], what: string): string[] {
+  for (var i = 0; i < keys.length; i++) {
+    if (-1 < unsafekeys.indexOf(keys[i])) {
+      throw new TypeError(
+        'patrun: ' +
+          what +
+          ': the pattern must not have ' +
+          keys[i] +
+          ' as a key',
+      )
+    }
+  }
+  return keys
 }
 
 function nonempty(keys: string[], what: string): string[] {
