@@ -18,7 +18,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Fetch Lean 4.24.1
         env:
           LEAN_URL: https://github.com/leanprover/lean4/releases/download/v4.24.1/lean-4.24.1-linux.zip
