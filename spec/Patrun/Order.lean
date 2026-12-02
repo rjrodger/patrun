@@ -5,7 +5,8 @@ import Patrun.Basic
 
 `Before` is a strict order, and it is total on the patterns that match
 any one subject, so the answer of find is unique. The answers of
-findexact are unique too.
+findexact are unique too. All of it holds for every key order that a
+matcher can have.
 -/
 
 namespace Patrun
@@ -23,7 +24,7 @@ instance : Trans (α := String) (β := String) (γ := String) (· < ·) (· < ·
 instance : Std.Antisymm (α := String) (¬ · < ·) :=
   ⟨fun _ _ h₁ h₂ => String.le_antisymm (String.not_lt.mp h₂) (String.not_lt.mp h₁)⟩
 
-instance : DecidableRel Before := fun p q => by
+instance (o : KeyOrder) : DecidableRel (Before o) := fun p q => by
   unfold Before
   infer_instance
 
@@ -37,26 +38,193 @@ theorem lt_or_gt_of_ne {l₁ l₂ : List String} (h : l₁ ≠ l₂) : l₁ < l�
     · exact Or.inr h'
     · exact absurd h'.symm h
 
-theorem Before.irrefl (p : Pattern) : ¬ Before p p := by
+/-! ## The key order
+
+The keys that a key order names come first, in the order it names them,
+and the others after them in the order of their text. This is a strict
+order of all keys, in which any two distinct keys come one way or the
+other, and the labels of the keys come in the same order. So the lists of
+strings that place a pattern compare its keys in the key order. -/
+
+/-- A key order gives each key that it names its own place. -/
+theorem KeyOrder.place_inj : ∀ {o : KeyOrder} {a b : Key} {i : Nat},
+    o.place a = some i → o.place b = some i → a = b
+  | [], _, _, _, h, _ => by simp [KeyOrder.place] at h
+  | c :: rest, a, b, i, ha, hb => by
+    simp only [KeyOrder.place] at ha hb
+    by_cases hac : a = c
+    · by_cases hbc : b = c
+      · rw [hac, hbc]
+      · rw [if_pos hac] at ha
+        rw [if_neg hbc] at hb
+        cases hpb : KeyOrder.place rest b with
+        | none => simp [hpb] at hb
+        | some j =>
+          simp only [hpb, Option.map_some, Option.some.injEq] at hb ha
+          omega
+    · rw [if_neg hac] at ha
+      cases hpa : KeyOrder.place rest a with
+      | none => simp [hpa] at ha
+      | some j =>
+        simp only [hpa, Option.map_some, Option.some.injEq] at ha
+        by_cases hbc : b = c
+        · rw [if_pos hbc] at hb
+          simp only [Option.some.injEq] at hb
+          omega
+        · rw [if_neg hbc] at hb
+          cases hpb : KeyOrder.place rest b with
+          | none => simp [hpb] at hb
+          | some j' =>
+            simp only [hpb, Option.map_some, Option.some.injEq] at hb
+            exact KeyOrder.place_inj hpa (by rw [hpb]; congr 1; omega)
+
+/-- A key order names exactly the keys that have a place in it. -/
+theorem KeyOrder.place_isSome_iff : ∀ {o : KeyOrder} {k : Key},
+    (∃ i, o.place k = some i) ↔ k ∈ o
+  | [], k => by simp [KeyOrder.place]
+  | c :: rest, k => by
+    have ih := KeyOrder.place_isSome_iff (o := rest) (k := k)
+    by_cases hkc : k = c
+    · simp [KeyOrder.place, hkc]
+    · simp only [KeyOrder.place, List.mem_cons, hkc, false_or, ← ih]
+      constructor
+      · rintro ⟨i, hi⟩
+        cases hp : KeyOrder.place rest k with
+        | none => simp [hp] at hi
+        | some j => exact ⟨j, rfl⟩
+      · rintro ⟨j, hj⟩
+        exact ⟨j + 1, by simp [hj]⟩
+
+/-- Lists of one character repeated come in the order of their lengths. -/
+theorem replicate_lt_replicate (c : Char) : ∀ {i j : Nat},
+    List.replicate i c < List.replicate j c ↔ i < j
+  | 0, 0 => by simp
+  | 0, j + 1 => by simp [List.replicate_succ]
+  | i + 1, 0 => by simp [List.replicate_succ]
+  | i + 1, j + 1 => by
+    rw [List.replicate_succ, List.replicate_succ, List.cons_lt_cons_iff]
+    have ih := replicate_lt_replicate c (i := i) (j := j)
+    have hc : ¬ c < c := Char.lt_irrefl c
+    simp [ih, hc]
+
+/-- Keys come in the order of their labels. -/
+theorem KeyOrder.label_lt_iff (o : KeyOrder) (a b : Key) :
+    o.label a < o.label b ↔ o.lt a b := by
+  unfold KeyOrder.label KeyOrder.lt
+  cases o.place a <;> cases o.place b <;>
+    simp only [String.lt_iff, List.cons_lt_cons_iff]
+  · have h : ¬ ('1' : Char) < '1' := by decide
+    simp [h]
+  · have h : ¬ ('1' : Char) < '0' := by decide
+    simp [h]
+  · have h : ('0' : Char) < '1' := by decide
+    simp [h]
+  · have h : ¬ ('0' : Char) < '0' := by decide
+    simp [h, replicate_lt_replicate]
+
+/-- No two keys share a label. -/
+theorem KeyOrder.label_inj (o : KeyOrder) {a b : Key} (h : o.label a = o.label b) :
+    a = b := by
+  unfold KeyOrder.label at h
+  cases ha : o.place a with
+  | none =>
+    cases hb : o.place b with
+    | none =>
+      simp only [ha, hb, String.mk.injEq, List.cons.injEq, true_and] at h
+      exact String.ext h
+    | some j => simp [ha, hb] at h
+  | some i =>
+    cases hb : o.place b with
+    | none => simp [ha, hb] at h
+    | some j =>
+      simp only [ha, hb, String.mk.injEq, List.cons.injEq, true_and] at h
+      have hij : i = j := by simpa using congrArg List.length h
+      exact KeyOrder.place_inj ha (hij ▸ hb)
+
+theorem KeyOrder.lt_irrefl (o : KeyOrder) (a : Key) : ¬ o.lt a a :=
+  fun h => String.lt_irrefl _ ((o.label_lt_iff a a).mpr h)
+
+theorem KeyOrder.lt_trans (o : KeyOrder) {a b c : Key} (h₁ : o.lt a b) (h₂ : o.lt b c) :
+    o.lt a c :=
+  (o.label_lt_iff a c).mp
+    (String.lt_trans ((o.label_lt_iff a b).mpr h₁) ((o.label_lt_iff b c).mpr h₂))
+
+/-- Two distinct keys come one way or the other in a key order. -/
+theorem KeyOrder.lt_or_gt_of_ne (o : KeyOrder) {a b : Key} (h : a ≠ b) :
+    o.lt a b ∨ o.lt b a := by
+  have hl : o.label a ≠ o.label b := fun e => h (o.label_inj e)
+  by_cases hab : o.label a < o.label b
+  · exact Or.inl ((o.label_lt_iff a b).mp hab)
+  · refine Or.inr ((o.label_lt_iff b a).mp ?_)
+    by_cases hba : o.label b < o.label a
+    · exact hba
+    · exact absurd
+        (Std.Antisymm.antisymm (r := (¬ · < · : String → String → Prop)) _ _ hab hba) hl
+
+/-- A key order that names no keys is the order of the keys' text. -/
+theorem KeyOrder.lt_nil (a b : Key) : KeyOrder.lt [] a b ↔ a < b :=
+  Iff.rfl
+
+/-- Two keys that a key order does not name come in the order of their
+text. -/
+theorem KeyOrder.lt_of_not_mem (o : KeyOrder) {a b : Key} (ha : a ∉ o) (hb : b ∉ o) :
+    o.lt a b ↔ a < b := by
+  have hpa : o.place a = none := by
+    cases h : o.place a with
+    | none => rfl
+    | some i => exact absurd (KeyOrder.place_isSome_iff.mp ⟨i, h⟩) ha
+  have hpb : o.place b = none := by
+    cases h : o.place b with
+    | none => rfl
+    | some i => exact absurd (KeyOrder.place_isSome_iff.mp ⟨i, h⟩) hb
+  simp [KeyOrder.lt, hpa, hpb]
+
+/-- A key that a key order names comes before every key that it does not
+name. -/
+theorem KeyOrder.lt_of_mem_of_not_mem (o : KeyOrder) {a b : Key} (ha : a ∈ o)
+    (hb : b ∉ o) : o.lt a b := by
+  obtain ⟨i, hi⟩ := KeyOrder.place_isSome_iff.mpr ha
+  have hpb : o.place b = none := by
+    cases h : o.place b with
+    | none => rfl
+    | some j => exact absurd (KeyOrder.place_isSome_iff.mp ⟨j, h⟩) hb
+  simp [KeyOrder.lt, hi, hpb]
+
+/-- The key that a key order names first comes before every other key. -/
+theorem KeyOrder.first_lt (k : Key) (rest : KeyOrder) {b : Key} (h : b ≠ k) :
+    KeyOrder.lt (k :: rest) k b := by
+  simp only [KeyOrder.lt, KeyOrder.place, if_neg h, ↓reduceIte]
+  cases KeyOrder.place rest b <;> simp
+
+/-- No key comes before the key that a key order names first. -/
+theorem KeyOrder.not_lt_first (k : Key) (rest : KeyOrder) (b : Key) :
+    ¬ KeyOrder.lt (k :: rest) b k := by
+  simp only [KeyOrder.lt, KeyOrder.place, ↓reduceIte]
+  cases (if b = k then some 0 else (KeyOrder.place rest b).map (· + 1)) <;> simp
+
+/-! ## The order of find -/
+
+theorem Before.irrefl (o : KeyOrder) (p : Pattern) : ¬ Before o p p := by
   rintro (h | ⟨_, h⟩)
   · exact Nat.lt_irrefl _ h
   · exact List.lt_irrefl _ h
 
-theorem Before.trans {p q r : Pattern} (h₁ : Before p q) (h₂ : Before q r) :
-    Before p r := by
+theorem Before.trans {o : KeyOrder} {p q r : Pattern} (h₁ : Before o p q)
+    (h₂ : Before o q r) : Before o p r := by
   rcases h₁ with h₁ | ⟨e₁, h₁⟩ <;> rcases h₂ with h₂ | ⟨e₂, h₂⟩
   · exact Or.inl (Nat.lt_trans h₂ h₁)
   · exact Or.inl (by omega)
   · exact Or.inl (by omega)
   · exact Or.inr ⟨e₁.trans e₂, List.lt_trans h₁ h₂⟩
 
-theorem Before.asymm {p q : Pattern} (h : Before p q) : ¬ Before q p :=
-  fun h' => Before.irrefl p (h.trans h')
+theorem Before.asymm {o : KeyOrder} {p q : Pattern} (h : Before o p q) :
+    ¬ Before o q p :=
+  fun h' => Before.irrefl o p (h.trans h')
 
 /-- Among patterns with as many pairs, the order of find is the order of
 `rank`. -/
-theorem Before.iff_rank_lt {p q : Pattern} (h : p.length = q.length) :
-    Before p q ↔ p.rank < q.rank := by
+theorem Before.iff_rank_lt {o : KeyOrder} {p q : Pattern} (h : p.length = q.length) :
+    Before o p q ↔ p.rank o < q.rank o := by
   constructor
   · rintro (hlt | ⟨_, hr⟩)
     · omega
@@ -72,8 +240,8 @@ theorem star_iff_of_mark_eq {a b : Val}
 /-- Two patterns that match the same subject, with the same rank, are the
 same pattern: they have the same keys, and the star at the same keys, and
 the subject fixes the other values. -/
-theorem eq_of_rank_eq {p q : Pattern} {s : Subject} (hp : Matches p s)
-    (hq : Matches q s) (h : p.rank = q.rank) : p = q := by
+theorem eq_of_rank_eq {o : KeyOrder} {p q : Pattern} {s : Subject} (hp : Matches p s)
+    (hq : Matches q s) (h : p.rank o = q.rank o) : p = q := by
   induction p generalizing q with
   | nil =>
     cases q with
@@ -85,7 +253,8 @@ theorem eq_of_rank_eq {p q : Pattern} {s : Subject} (hp : Matches p s)
     | cons b q =>
       simp only [Pattern.rank, List.flatMap_cons, List.cons_append, List.nil_append,
         List.cons.injEq] at h
-      obtain ⟨hk, hmark, hrest⟩ := h
+      obtain ⟨hlabel, hmark, hrest⟩ := h
+      have hk : a.1 = b.1 := o.label_inj hlabel
       obtain ⟨va, hva, ha⟩ := hp a (by simp)
       obtain ⟨vb, hvb, hb⟩ := hq b (by simp)
       have hstar := star_iff_of_mark_eq hmark
@@ -106,11 +275,11 @@ theorem eq_of_rank_eq {p q : Pattern} {s : Subject} (hp : Matches p s)
 
 /-- Of two distinct patterns that match the same subject, one comes
 before the other. -/
-theorem Before.total {p q : Pattern} {s : Subject} (hp : Matches p s)
-    (hq : Matches q s) (hne : p ≠ q) : Before p q ∨ Before q p := by
+theorem Before.total {o : KeyOrder} {p q : Pattern} {s : Subject} (hp : Matches p s)
+    (hq : Matches q s) (hne : p ≠ q) : Before o p q ∨ Before o q p := by
   rcases Nat.lt_trichotomy p.length q.length with h | h | h
   · exact Or.inr (Or.inl h)
-  · have hk : p.rank ≠ q.rank := fun hk => hne (eq_of_rank_eq hp hq hk)
+  · have hk : p.rank o ≠ q.rank o := fun hk => hne (eq_of_rank_eq hp hq hk)
     rcases lt_or_gt_of_ne hk with h' | h'
     · exact Or.inl (Or.inr ⟨h, h'⟩)
     · exact Or.inr (Or.inr ⟨h.symm, h'⟩)
@@ -120,9 +289,9 @@ theorem Before.total {p q : Pattern} {s : Subject} (hp : Matches p s)
 
 A pattern that contains another has every pair of it, or for a pair with
 the star, its key. Then it is the narrower of the two: every subject that
-matches it matches the other. The order of find puts it first. So the
-order only ever chooses between patterns of which neither is the
-narrower. -/
+matches it matches the other. The order of find puts it first, whatever
+the key order. So the order, and with it the key order, only ever chooses
+between patterns of which neither is the narrower. -/
 
 /-- A subject that matches a pattern matches every pattern that it
 contains. -/
@@ -150,18 +319,18 @@ theorem eq_nil_of_nil_contains {q : Pattern} (h : Pattern.Contains [] q) : q = [
 
 /-- In a pattern whose keys ascend, the first key comes before the key of
 every later pair. -/
-theorem lt_of_mem_tail {a : Key × Val} {p : Pattern} (hp : Pattern.Ascending (a :: p)) :
-    ∀ kv ∈ p, a.1 < kv.1 :=
+theorem lt_of_mem_tail {o : KeyOrder} {a : Key × Val} {p : Pattern}
+    (hp : Pattern.Ascending o (a :: p)) : ∀ kv ∈ p, o.label a.1 < o.label kv.1 :=
   (List.pairwise_cons.mp hp).1
 
-theorem Pattern.Ascending.tail {a : Key × Val} {p : Pattern}
-    (hp : Pattern.Ascending (a :: p)) : p.Ascending :=
+theorem Pattern.Ascending.tail {o : KeyOrder} {a : Key × Val} {p : Pattern}
+    (hp : Pattern.Ascending o (a :: p)) : p.Ascending o :=
   (List.pairwise_cons.mp hp).2
 
 /-- If the first key of a pattern comes before every key of another, the
 pattern contains the other by its later pairs alone. -/
-theorem contains_tail {a : Key × Val} {p q : Pattern}
-    (h : Pattern.Contains (a :: p) q) (hlt : ∀ kv ∈ q, a.1 < kv.1) :
+theorem contains_tail {o : KeyOrder} {a : Key × Val} {p q : Pattern}
+    (h : Pattern.Contains (a :: p) q) (hlt : ∀ kv ∈ q, o.label a.1 < o.label kv.1) :
     Pattern.Contains p q := by
   intro kv hkv
   have hne : kv.1 ≠ a.1 := by
@@ -186,9 +355,9 @@ theorem contains_tail {a : Key × Val} {p q : Pattern}
 
 /-- If a pattern contains another whose first key is not its own first
 key, its first key comes before the other's. -/
-theorem first_key_lt {a b : Key × Val} {p q : Pattern}
-    (hp : Pattern.Ascending (a :: p)) (h : Pattern.Contains (a :: p) (b :: q))
-    (hk : b.1 ≠ a.1) : a.1 < b.1 := by
+theorem first_key_lt {o : KeyOrder} {a b : Key × Val} {p q : Pattern}
+    (hp : Pattern.Ascending o (a :: p)) (h : Pattern.Contains (a :: p) (b :: q))
+    (hk : b.1 ≠ a.1) : o.label a.1 < o.label b.1 := by
   have hb := h b (by simp)
   split at hb
   · simp only [Pattern.keys, List.map_cons, List.mem_cons, List.mem_map] at hb
@@ -203,16 +372,17 @@ theorem first_key_lt {a b : Key × Val} {p q : Pattern}
 /-- What a pattern contains of another, pair by pair from the front: with
 the same first key, the rest contains the rest, and otherwise the rest
 contains all of the other. -/
-theorem contains_cons {a b : Key × Val} {p q : Pattern}
-    (hp : Pattern.Ascending (a :: p)) (hq : Pattern.Ascending (b :: q))
+theorem contains_cons {o : KeyOrder} {a b : Key × Val} {p q : Pattern}
+    (hp : Pattern.Ascending o (a :: p)) (hq : Pattern.Ascending o (b :: q))
     (h : Pattern.Contains (a :: p) (b :: q)) :
     (b.1 = a.1 ∧ Pattern.Contains p q) ∨ (b.1 ≠ a.1 ∧ Pattern.Contains p (b :: q)) := by
   by_cases hk : b.1 = a.1
-  · refine Or.inl ⟨hk, contains_tail (fun kv hkv => h kv (List.mem_cons_of_mem _ hkv)) ?_⟩
+  · refine Or.inl ⟨hk, contains_tail (o := o)
+      (fun kv hkv => h kv (List.mem_cons_of_mem _ hkv)) ?_⟩
     intro kv hkv
     rw [← hk]
     exact lt_of_mem_tail hq kv hkv
-  · refine Or.inr ⟨hk, contains_tail h ?_⟩
+  · refine Or.inr ⟨hk, contains_tail (o := o) h ?_⟩
     have hab := first_key_lt hp h hk
     intro kv hkv
     rcases List.mem_cons.mp hkv with rfl | hkv
@@ -220,8 +390,8 @@ theorem contains_cons {a b : Key × Val} {p q : Pattern}
     · exact String.lt_trans hab (lt_of_mem_tail hq kv hkv)
 
 /-- A pattern has at least as many pairs as any pattern it contains. -/
-theorem length_le_of_contains {p : Pattern} : ∀ {q : Pattern}, p.Ascending → q.Ascending →
-    p.Contains q → q.length ≤ p.length := by
+theorem length_le_of_contains {o : KeyOrder} {p : Pattern} : ∀ {q : Pattern},
+    p.Ascending o → q.Ascending o → p.Contains q → q.length ≤ p.length := by
   induction p with
   | nil =>
     intro q _ _ h
@@ -242,8 +412,8 @@ theorem length_le_of_contains {p : Pattern} : ∀ {q : Pattern}, p.Ascending →
 
 /-- A pattern comes before every other pattern that it contains: of two
 patterns that both match, the narrower is the one that find picks. -/
-theorem Before.of_contains {p : Pattern} : ∀ {q : Pattern}, p.Ascending → q.Ascending →
-    p.Contains q → p ≠ q → Before p q := by
+theorem Before.of_contains {o : KeyOrder} {p : Pattern} : ∀ {q : Pattern},
+    p.Ascending o → q.Ascending o → p.Contains q → p ≠ q → Before o p q := by
   induction p with
   | nil =>
     intro q _ _ h hne
@@ -285,13 +455,87 @@ theorem Before.of_contains {p : Pattern} : ∀ {q : Pattern}, p.Ascending → q.
       · have hle := length_le_of_contains hp.tail hq hc
         exact Or.inl (by simp only [List.length_cons] at hle ⊢; omega)
 
+/-! ## What the key order decides
+
+Patterns with more pairs come first whatever the key order, and so does
+the narrower of two patterns. Between two patterns with as many pairs,
+the first pair at which they differ decides. If its keys differ, the
+pattern whose key comes first in the key order is first, and this is all
+that a key order changes. If its key is the same, the pattern with an
+exact value there comes before the one with the star. So a matcher that
+is told which key comes first prefers, of two patterns with as many
+pairs, the one that has that key. -/
+
+theorem append_lt_append_left (x : List String) {y z : List String} (h : y < z) :
+    x ++ y < x ++ z := by
+  induction x with
+  | nil => exact h
+  | cons c x ih => exact List.Lex.cons ih
+
+theorem rank_append (o : KeyOrder) (l p : Pattern) :
+    Pattern.rank o (l ++ p) = Pattern.rank o l ++ Pattern.rank o p := by
+  simp [Pattern.rank]
+
+/-- Of two patterns with as many pairs that begin with the same pairs,
+the one whose next key comes first in the key order comes first. -/
+theorem Before.of_key_lt {o : KeyOrder} (l : Pattern) {a b : Key × Val} {p q : Pattern}
+    (hlen : p.length = q.length) (h : o.lt a.1 b.1) :
+    Before o (l ++ a :: p) (l ++ b :: q) := by
+  refine Or.inr ⟨by simp [hlen], ?_⟩
+  rw [rank_append, rank_append]
+  refine append_lt_append_left _ ?_
+  simp only [Pattern.rank, List.flatMap_cons, List.cons_append, List.nil_append]
+  exact List.Lex.rel ((o.label_lt_iff a.1 b.1).mpr h)
+
+/-- Of two patterns with as many pairs that begin with the same pairs and
+have the same next key, the one with an exact value for it comes before
+the one with the star, in every key order. -/
+theorem Before.of_exact_star {o : KeyOrder} (l : Pattern) {k : Key} {v : Val}
+    {p q : Pattern} (hlen : p.length = q.length) (hv : v ≠ star) :
+    Before o (l ++ (k, v) :: p) (l ++ (k, star) :: q) := by
+  refine Or.inr ⟨by simp [hlen], ?_⟩
+  rw [rank_append, rank_append]
+  refine append_lt_append_left _ ?_
+  simp only [Pattern.rank, List.flatMap_cons, List.cons_append, List.nil_append,
+    if_neg hv, ↓reduceIte]
+  exact List.Lex.cons (List.Lex.rel (by decide))
+
+/-- A pattern that has the key that the key order names first has it as
+its first key. -/
+theorem first_key_of_first_named {k : Key} {rest : KeyOrder} {a : Key × Val} {p : Pattern}
+    (hp : Pattern.Ascending (k :: rest) (a :: p)) (hk : k ∈ Pattern.keys (a :: p)) :
+    a.1 = k := by
+  simp only [Pattern.keys, List.map_cons, List.mem_cons, List.mem_map] at hk
+  rcases hk with hk | ⟨x, hx, hxk⟩
+  · exact hk.symm
+  · have hl := lt_of_mem_tail hp x hx
+    rw [hxk] at hl
+    exact absurd ((KeyOrder.label_lt_iff _ _ _).mp hl) (KeyOrder.not_lt_first k rest a.1)
+
+/-- Of two patterns with as many pairs, one that has the key that the key
+order names first comes before one that lacks it. -/
+theorem Before.of_first_named {k : Key} {rest : KeyOrder} {p q : Pattern}
+    (hp : p.Ascending (k :: rest)) (hlen : p.length = q.length)
+    (hk : k ∈ p.keys) (hnk : k ∉ q.keys) : Before (k :: rest) p q := by
+  cases p with
+  | nil => simp [Pattern.keys] at hk
+  | cons a p =>
+    cases q with
+    | nil => simp at hlen
+    | cons b q =>
+      have ha : a.1 = k := first_key_of_first_named hp hk
+      have hb : b.1 ≠ k := fun e => hnk (by simp [Pattern.keys, e])
+      refine Before.of_key_lt [] (by simpa using hlen) ?_
+      rw [ha]
+      exact KeyOrder.first_lt k rest hb
+
 section
 
 variable {α : Type}
 
 /-- find has one answer. -/
-theorem Find.unique {t : Table α} {s : Subject} {a b : Option α}
-    (ha : Find t s a) (hb : Find t s b) : a = b := by
+theorem Find.unique {o : KeyOrder} {t : Table α} {s : Subject} {a b : Option α}
+    (ha : Find o t s a) (hb : Find o t s b) : a = b := by
   cases a with
   | none =>
     cases b with
@@ -313,8 +557,8 @@ theorem Find.unique {t : Table α} {s : Subject} {a b : Option α}
       · exact absurd (hqb p d hp (Ne.symm hqp)) (hpb q e hq hqp).asymm
 
 /-- findexact has one answer. -/
-theorem FindExact.unique {t : Table α} {s : Subject} {a b : Option α}
-    (ha : FindExact t s a) (hb : FindExact t s b) : a = b := by
+theorem FindExact.unique {o : KeyOrder} {t : Table α} {s : Subject} {a b : Option α}
+    (ha : FindExact o t s a) (hb : FindExact o t s b) : a = b := by
   cases a with
   | none =>
     cases b with
@@ -340,9 +584,9 @@ for it makes no difference to find, and leaves findexact with nothing. -/
 
 /-- A pattern that is a candidate for one subject is a candidate for any
 other that has the same values at every key but the empty string. -/
-theorem Candidate.congr {t : Table α} {s s' : Subject}
+theorem Candidate.congr {o : KeyOrder} {t : Table α} {s s' : Subject}
     (h : ∀ k, k ≠ "" → s k = s' k) {p : Pattern} {d : α}
-    (hp : Candidate t s p d) : Candidate t s' p d := by
+    (hp : Candidate o t s p d) : Candidate o t s' p d := by
   obtain ⟨hc, ht, hm⟩ := hp
   refine ⟨hc, ht, ?_⟩
   intro kv hkv
@@ -351,9 +595,9 @@ theorem Candidate.congr {t : Table α} {s s' : Subject}
 
 /-- find answers alike for two subjects that differ only in the value
 they have for the empty string. -/
-theorem Find.congr {t : Table α} {s s' : Subject}
-    (h : ∀ k, k ≠ "" → s k = s' k) {a : Option α} (ha : Find t s a) :
-    Find t s' a := by
+theorem Find.congr {o : KeyOrder} {t : Table α} {s s' : Subject}
+    (h : ∀ k, k ≠ "" → s k = s' k) {a : Option α} (ha : Find o t s a) :
+    Find o t s' a := by
   have h' : ∀ k, k ≠ "" → s' k = s k := fun k hk => (h k hk).symm
   cases a with
   | none => exact fun q e hq => ha q e (hq.congr h')
@@ -363,8 +607,8 @@ theorem Find.congr {t : Table α} {s s' : Subject}
 
 /-- No canonical pattern covers a subject that has a value for the empty
 string. -/
-theorem not_covers_of_empty_key {p : Pattern} {s : Subject} {v : Val}
-    (hp : p.Canonical) (hs : s "" = some v) : ¬ Covers p s := by
+theorem not_covers_of_empty_key {o : KeyOrder} {p : Pattern} {s : Subject} {v : Val}
+    (hp : p.Canonical o) (hs : s "" = some v) : ¬ Covers p s := by
   intro hc
   have hk := hc "" v hs
   simp only [Pattern.keys, List.mem_map] at hk
@@ -373,8 +617,8 @@ theorem not_covers_of_empty_key {p : Pattern} {s : Subject} {v : Val}
 
 /-- findexact finds nothing for a subject that has a value for the empty
 string. -/
-theorem FindExact.none_of_empty_key {t : Table α} {s : Subject} {v : Val}
-    (hs : s "" = some v) : FindExact t s none :=
+theorem FindExact.none_of_empty_key {o : KeyOrder} {t : Table α} {s : Subject} {v : Val}
+    (hs : s "" = some v) : FindExact o t s none :=
   fun _ _ hq => not_covers_of_empty_key hq.1 hs
 
 /-- A pattern that matches and covers a subject has exactly the keys the

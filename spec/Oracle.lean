@@ -9,17 +9,20 @@ definition says, against the rows that both ports share.
 
 * `oracle check DIR` reads every `.tsv` file in `DIR`, as the ports'
   runners do, and checks each `find`, `findexact`, `collect`,
-  `collectexact` and `list` row against the definition. A `refuse` row is an add that both ports
-  must refuse: it checks that the definition cannot take the pattern
-  either, and that every `add` and `remove` row has a pattern it can
-  take. Sections that turn on intervals, or that turn on gex and add a
-  glob, are outside the definition and are skipped. A lone star is not a
-  glob, so a gex section whose only special value is the star is
+  `collectexact` and `list` row against the definition, for the key order
+  that the section's options give. A `refuse` row is an add that both
+  ports must refuse: it checks that the definition cannot take the
+  pattern either, and that every `add` and `remove` row has a pattern it
+  can take. Sections that turn on intervals, or that turn on gex and add
+  a glob, are outside the definition and are skipped. A lone star is not
+  a glob, so a gex section whose only special value is the star is
   checked. It fails if any row disagrees.
 * `oracle rows` prints rows that the definition generates, for
   `test/data/spec.tsv`, which both ports then run as they run every file
   there. Every other section runs with gex on, where the star must mean
-  the same.
+  the same. The later sections take their patterns from the pairs of one
+  subject, so that many patterns match it and the order of find must
+  choose between them, and most of them run with a key order.
 -/
 
 open Lean Patrun
@@ -66,11 +69,12 @@ def rowPairs (row : Row) : List (Key × Val) :=
   | .ok pairs => pairs
   | .error _ => []
 
-/-- The matchers that a `clear` row's options turn on for the section
-after it. -/
+/-- What a `clear` row's options give the section after it: the matchers
+they turn on, and the key order. -/
 structure Opts where
   gex : Bool := false
   interval : Bool := false
+  order : KeyOrder := []
 
 def optsOf (row : Row) : Opts :=
   match row.extra.map Json.parse with
@@ -78,8 +82,19 @@ def optsOf (row : Row) : Opts :=
     let on (name : String) := match opts.getObjVal? name with
       | .ok (.bool b) => b
       | _ => false
-    { gex := on "gex", interval := on "interval" }
+    let order := match opts.getObjVal? "order" with
+      | .ok (.arr ks) => ks.toList.map fun k => match k with
+        | .str s => s
+        | _ => ""
+      | _ => []
+    { gex := on "gex", interval := on "interval", order }
   | _ => {}
+
+/-- Whether a matcher can be made with a key order, as `KeyOrder.Valid`
+defines it. A key that is not a string is read as the empty string,
+which no key order can name. -/
+def validOrder (o : KeyOrder) : Bool :=
+  decide o.Valid
 
 /-- The rows of a file in sections, each starting after a `clear`, with
 the options of the section. -/
@@ -127,25 +142,32 @@ def addData (row : Row) : Option String :=
   | some d => some d
   | none => none
 
-/-- The expected answer of a `list` row, read back into patterns. -/
-def expectedList (text : String) : Except String (List (Pattern × String)) := do
+/-- The expected answer of a `list` row, read back into patterns that
+are canonical for the section's key order. -/
+def expectedList (o : KeyOrder) (text : String) :
+    Except String (List (Pattern × String)) := do
   let arr ← (← Json.parse text).getArr?
   arr.toList.mapM fun e => do
     let m ← pairsOf (← e.getObjVal? "match")
     let d ← (← e.getObjVal? "data").getStr?
-    pure (canon m, d)
+    pure (canon o m, d)
 
 /-- The expected answer of a `collect` row. -/
 def expectedCollect (text : String) : Except String (List String) := do
   let arr ← (← Json.parse text).getArr?
   arr.toList.mapM Json.getStr?
 
-/-- Run a section through the model, and return a message for each row
-that disagrees with it, and how many rows were checked. -/
-def checkSection (file : String) (rows : List Row) : List String × Nat := Id.run do
-  let mut r : Router String := Router.empty
+/-- Run a section through the model, with the section's key order, and
+return a message for each row that disagrees with it, and how many rows
+were checked. -/
+def checkSection (file : String) (order : KeyOrder) (rows : List Row) :
+    List String × Nat := Id.run do
+  let mut r : Router String := Router.empty order
   let mut bad : List String := []
   let mut checked := 0
+  if !validOrder order then
+    let line := (rows.head?.map (·.line)).getD 0
+    bad := bad ++ [s!"{file}:{line}: no matcher can be made with the key order {order}"]
   for row in rows do
     let pairs := rowPairs row
     let at_ := s!"{file}:{row.line}: {row.op} {row.pat}"
@@ -193,7 +215,7 @@ def checkSection (file : String) (rows : List Row) : List String × Nat := Id.ru
     | "list" =>
       checked := checked + 1
       let got := r.list pairs
-      match expectedList (row.data.getD "[]") with
+      match expectedList order (row.data.getD "[]") with
       | .ok want =>
         if got != want then
           bad := bad ++ [s!"{at_}: expected {listJson want}, definition {listJson got}"]
@@ -215,7 +237,7 @@ def check (dir : System.FilePath) : IO UInt32 := do
       if outside opts rows then
         skipped := skipped + 1
       else
-        let (bad, n) := checkSection name rows
+        let (bad, n) := checkSection name opts.order rows
         checked := checked + n
         for b in bad do
           IO.eprintln b
@@ -256,8 +278,13 @@ other there. A subject, and a partial pattern, may have the empty string
 as a key, which no pattern has. -/
 def keys : List Key := ["a", "b", "c", "constructor", "d"]
 def subKeys : List Key := keys ++ ["z", ""]
+/-- The keys that a section's key order may name: those of the patterns,
+and one that only subjects have. The later a key comes in the order of
+text, the more often it is drawn, as naming it first changes more. -/
+def orderKeys : List Key := ["a", "b", "c", "constructor", "d", "z", "b", "c", "constructor", "d"]
 def partKeys : List Key := keys ++ keys ++ [""]
-def patVals : List Val := ["1", "2", "10", "toString", star, star]
+def exactVals : List Val := ["1", "2", "10", "toString"]
+def patVals : List Val := exactVals ++ [star, star]
 def subVals : List Val :=
   ["1", "2", "10", "toString", "1", "2", "10", "toString", "1", "2", "10", star]
 
@@ -280,24 +307,109 @@ def row (op : String) (p : Pattern) (data : String) : String :=
 
 /-- A subject: often one that a pattern holding data matches, with or
 without one more pair, so that findexact finds something, and otherwise
-drawn at random, with keys no pattern has. -/
+drawn at random, with keys no pattern has. A subject's pairs come in no
+order, and are written in the order of their keys' text. -/
 def someSubject (pats : List Pattern) : Gen (List (Key × Val)) := do
   match ← below 3 with
   | 0 => return ← instance_ (← pick pats)
-  | 1 => return canon ((← instance_ (← pick pats)) ++ (← somePairs subKeys subVals 1))
+  | 1 => return canon [] ((← instance_ (← pick pats)) ++ (← somePairs subKeys subVals 1))
   | _ => return ← somePairs subKeys subVals (← below 5)
 
-/-- The rows of one section. `gexNext` says whether the section after it
-runs with gex on. -/
-def genSection (id : Nat) (gexNext : Bool) : Gen (List String) := do
+/-- A key order for a section: up to three keys, in the order drawn. One
+time in four it names no key. -/
+def someOrder : Gen KeyOrder := do
+  let mut out : KeyOrder := []
+  for _ in List.range (← below 4) do
+    let k ← pick orderKeys
+    if !(out.contains k) then out := out ++ [k]
+  return out
+
+/-! Patterns that compete. A section whose patterns are drawn at random
+seldom has two patterns with as many pairs that match one subject, which
+is where the order of keys counts. So the later sections take every
+pattern from the pairs of one subject, the base, which then matches them
+all. -/
+
+/-- A base: an exact value for each key. -/
+def someBase : Gen (List (Key × Val)) :=
+  keys.mapM fun k => do return (k, ← pick exactVals)
+
+/-- Some distinct keys, `n` of them where there are as many. -/
+def someKeys (n : Nat) : Gen (List Key) := do
+  let mut out : List Key := []
+  for _ in List.range (4 * keys.length) do
+    let k ← pick keys
+    if out.length < n && !(out.contains k) then out := out ++ [k]
+  return out
+
+/-- The pairs of a pattern that the base matches: some of the base's
+pairs, with the star in place of one value in three. Two times in three
+it has `width` pairs, as most patterns of its section do, so that they
+come in the order of their keys. One time in three it has the keys of a
+pattern drawn before, so that the two differ only in where they have the
+star, and findexact must choose between them: half of those times it has
+the star exactly where the other has a value. -/
+def competingPairs (base : List (Key × Val)) (width : Nat) (pats : List Pattern) :
+    Gen (List (Key × Val)) := do
+  let again := (← below 3) == 0
+  let wide := (← below 3) != 0
+  let flip := (← below 2) == 0
+  if again && !pats.isEmpty then
+    let p ← pick pats
+    p.mapM fun (k, v) => do
+      let exact := (base.lookup k).getD v
+      let starred := (← below 3) == 0
+      return (k, if flip then (if v == star then exact else star)
+        else if starred then star else exact)
+  else
+    let ks ← if wide then someKeys width else someKeys (← below 5)
+    (base.filter fun (k, _) => ks.contains k).mapM fun (k, v) => do
+      return (k, if (← below 3) == 0 then star else v)
+
+/-- The `clear` row that ends a section, with the options of the section
+after it. -/
+def clearRow (gex : Bool) (order : KeyOrder) : String :=
+  let opts := (if gex then [("gex", Json.bool true)] else []) ++
+    (if order.isEmpty then [] else [("order", Json.arr (order.map Json.str).toArray)])
+  if opts.isEmpty then "clear" else s!"clear\t\{}\t\t{(Json.mkObj opts).compress}"
+
+/-- A subject for a section whose patterns compete: the base, or the base
+without one pair, or with another value for one key, or only its pairs
+for the keys of one pattern, which findexact can then find, or a subject
+as any other section has. -/
+def competingSubject (base : List (Key × Val)) (pats : List Pattern) :
+    Gen (List (Key × Val)) := do
+  match ← below 6 with
+  | 0 => return base
+  | 1 => return base.eraseIdx (← below base.length)
+  | 2 =>
+    let i ← below base.length
+    let v ← pick exactVals
+    return base.zipIdx.map fun ((k, w), j) => if j == i then (k, v) else (k, w)
+  | 3 | 4 =>
+    let p ← pick pats
+    return base.filter fun (k, _) => p.keys.contains k
+  | _ => someSubject pats
+
+/-- The rows of one section, which runs with the key order `order`. With
+`compete`, its patterns are taken from one base. -/
+def genSection (id : Nat) (order : KeyOrder) (compete : Bool) : Gen (List String) := do
+  let canon := Patrun.canon order
+  let base ← if compete then someBase else pure []
+  let width ← if compete then pure (1 + (← below 3)) else pure 0
+  let subject := fun (pats : List Pattern) =>
+    if compete then competingSubject base pats else someSubject pats
   -- Patterns are added in the order they are drawn: no answer depends on
   -- the order of adding.
   let mut pats : List Pattern := []
-  for _ in List.range (1 + (← below 6)) do
-    let p := canon (← somePairs keys patVals (← below 4))
+  let count ← if compete then pure (4 + (← below 5)) else pure (1 + (← below 6))
+  for _ in List.range count do
+    let pairs ← if compete then competingPairs base width pats
+      else somePairs keys patVals (← below 4)
+    let p := canon pairs
     if !(pats.contains p) then pats := pats ++ [p]
   let named := pats.zipIdx.map fun (p, i) => (p, s!"S{id}P{i + 1}")
-  let mut r : Router String := Router.empty
+  let mut r : Router String := Router.empty order
   let mut out : List String := [s!"# section {id}"]
   for (p, d) in named do
     r := r.add p (some d)
@@ -311,11 +423,19 @@ def genSection (id : Nat) (gexNext : Bool) : Gen (List String) := do
     if r.entries == before then
       out := out ++ [row "refuse" p s!"S{id}X"]
   for _ in List.range 8 do
-    let s ← someSubject pats
+    let s ← subject pats
     out := out ++ [row "find" (canon s) (showData (r.find (subjectOf s))),
       row "findexact" (canon s) (showData (r.findExact s)),
       row "collect" (canon s) (collectJson (r.collect (subjectOf s))),
       row "collectexact" (canon s) (collectJson (r.collectExact s))]
+  -- Where several patterns have the same keys, findexact must choose
+  -- among them for the base's pairs at those keys.
+  if compete then
+    for ks in (pats.map (·.keys)).eraseDups do
+      if (pats.filter (·.keys == ks)).length > 1 then
+        let s := base.filter fun (k, _) => ks.contains k
+        out := out ++ [row "findexact" (canon s) (showData (r.findExact s)),
+          row "collectexact" (canon s) (collectJson (r.collectExact s))]
   for _ in List.range 3 do
     let part ← match ← below 2 with
       | 0 => somePairs partKeys patVals (← below 3)
@@ -336,12 +456,16 @@ def genSection (id : Nat) (gexNext : Bool) : Gen (List String) := do
     else
       out := out ++ [row "add" p "null"]
   for _ in List.range 4 do
-    let s ← someSubject pats
+    let s ← subject pats
     out := out ++ [row "find" (canon s) (showData (r.find (subjectOf s))),
       row "collect" (canon s) (collectJson (r.collect (subjectOf s)))]
-  let clear := if gexNext then "clear\t{}\t\t{\"gex\":true}" else "clear"
-  out := out ++ [row "list" [] (listJson (r.list [])), clear, ""]
+  out := out ++ [row "list" [] (listJson (r.list []))]
   return out
+
+/-- How many sections draw their patterns at random and have no key
+order, and how many sections there are. -/
+def plainSections : Nat := 60
+def allSections : Nat := 100
 
 def rows : IO UInt32 := do
   IO.println "# Rows that the definition in spec/ writes, with `make spec`."
@@ -349,14 +473,25 @@ def rows : IO UInt32 := do
   IO.println "# every file here. The definition covers exact values and the"
   IO.println "# star. Every other section runs with gex on, where the star"
   IO.println "# must mean the same. A refuse row is an add that must be refused."
+  IO.println s!"# Sections {plainSections + 1} to {allSections} take their patterns from the pairs of one"
+  IO.println "# subject, so that many patterns match it and the order of find must"
+  IO.println "# choose. Most of them run with a key order, which is among the"
+  IO.println "# options on the clear row before the section."
   IO.println "# Columns: operation\tpattern (JSON)\tdata\texpected\toptions (JSON, optional)"
   IO.println ""
   let gen : Gen (List String) := do
     let mut out : List String := []
-    for i in List.range 60 do
+    let mut order : KeyOrder := []
+    for i in List.range allSections do
+      out := out ++ (← genSection (i + 1) order (i ≥ plainSections))
       -- Section i + 1 is followed by section i + 2, which has gex on if
-      -- its number is even.
-      out := out ++ (← genSection (i + 1) (i % 2 == 0))
+      -- its number is even, and may have a key order if it comes after
+      -- the plain sections. The key order is drawn after the rows of the
+      -- section before it, so that the plain sections are the same rows
+      -- whether or not any section has a key order.
+      order ← if i + 1 < plainSections || i + 1 == allSections then pure []
+        else someOrder
+      out := out ++ [clearRow (i % 2 == 0) order, ""]
     return out
   let (lines, _) := gen.run 20261201
   for l in lines do

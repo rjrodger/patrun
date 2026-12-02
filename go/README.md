@@ -121,7 +121,9 @@ patterns were added. It is decided by these three tests, in turn:
 
 Two different patterns that match the same query always differ in one
 of the three, so there is never a tie. That holds for patterns that
-have no key in common too. Test 2 decides between them:
+have no key in common too. Test 2 decides between them, with the keys
+in alphabetical order unless you say which come first: see
+[Choose which keys come first](#choose-which-keys-come-first).
 
 ```go
 pm := patrun.New()
@@ -146,6 +148,64 @@ pm.Find(map[string]string{"a": "1", "b": "2"}) // -> "A-AND-B"
 
 Keys are compared as Go compares strings, which for UTF-8 is by code
 point, so upper case comes before lower case: `Z` before `a`.
+
+### Choose which keys come first
+
+Test 2 above compares keys in alphabetical order. If some keys should
+decide before the others, name them in `Options.Order`. They come
+first, in the order you give, and every other key comes after them, in
+alphabetical order as before:
+
+```go
+plain := patrun.New()
+plain.Add(map[string]string{"cmd": "list"}, s("CMD"))
+plain.Add(map[string]string{"srv": "user"}, s("SRV"))
+
+plain.Find(map[string]string{"cmd": "list", "srv": "user"}) // -> "CMD"  cmd comes before srv
+
+pm := patrun.New(patrun.Options{Order: []string{"srv"}})
+pm.Add(map[string]string{"cmd": "list"}, s("CMD"))
+pm.Add(map[string]string{"srv": "user"}, s("SRV"))
+
+pm.Find(map[string]string{"cmd": "list", "srv": "user"}) // -> "SRV"  srv comes first
+```
+
+With `Order: []string{"srv", "role"}` the order of keys is `srv`, then
+`role`, then the rest alphabetically. So of two patterns with as many
+pairs, one that has `srv` comes before one that lacks it.
+
+The order of keys is all that the option changes. A pattern with more
+pairs still comes first, whatever its keys, and so does the narrower of
+two patterns:
+
+```go
+pm.Add(map[string]string{"cmd": "list", "role": "admin"}, s("CMD-ROLE"))
+
+pm.Find(map[string]string{"cmd": "list", "role": "admin", "srv": "user"})
+// -> "CMD-ROLE"  two pairs beat one
+```
+
+Test 3 looks at the keys in the same order. Of two patterns with the
+same keys, the one with an exact value at the first key in the order
+comes first:
+
+```go
+stars := patrun.New(patrun.Options{Order: []string{"srv"}})
+stars.Add(map[string]string{"cmd": "list", "srv": "*"}, s("ANY-SRV"))
+stars.Add(map[string]string{"cmd": "*", "srv": "user"}, s("ANY-CMD"))
+
+stars.Find(map[string]string{"cmd": "list", "srv": "user"}) // -> "ANY-CMD"  exact at srv
+```
+
+With no order the first key is `cmd`, and the answer is `"ANY-SRV"`.
+
+A matcher keeps the order it was made with: `New` copies the slice. It
+is the order in which `Collect` and `List` give patterns, and the order
+of the keys that `String` prints.
+
+`Order` names each key once, and a key is not the empty string. `New`
+panics for any other order, as `Add` does for a pattern it cannot take.
+It may name keys that no pattern has, which changes nothing.
 
 ### Require all keys to match
 
@@ -310,10 +370,11 @@ each key you want to filter on. A partial pattern with the empty string
 as a key lists nothing, as no pattern has that key. The empty pattern
 has no pairs, so it is listed only when the partial pattern has none.
 
-Patterns are listed key by key, and the values of a key in this order:
-whole numbers first, in numeric order, then the other values as text,
-then `"*"`. A pattern comes before those that add pairs to it. The order
-never depends on the order of adding:
+Patterns are listed key by key, in the matcher's order of keys, and
+the values of a key in this order: whole numbers first, in numeric
+order, then the other values as text, then `"*"`. A pattern comes
+before those that add pairs to it. The order never depends on the
+order of adding:
 
 ```go
 pm := patrun.New()
@@ -405,16 +466,22 @@ path, and `d` the data.
 ### `func New(opts ...Options) *Patrun`
 
 Construct a new matcher. Pass at most one `Options` (the variadic form
-keeps the no-arg call ergonomic).
+keeps the no-arg call ergonomic). `New` panics if `Options.Order` names
+a key twice, or names the empty string.
 
 ### `Options`
 
 ```go
 type Options struct {
-    Gex      bool // enable glob matching on values that have a * or ? in them
-    Interval bool // enable numeric interval matching on values
+    Gex      bool     // enable glob matching on values that have a * or ? in them
+    Interval bool     // enable numeric interval matching on values
+    Order    []string // the keys that come first in the order of keys
 }
 ```
+
+`Order` names the keys that come first in the matcher's order of keys,
+in the order given. Every other key comes after them, in alphabetical
+order. See [Choose which keys come first](#choose-which-keys-come-first).
 
 ### Methods on `*Patrun`
 
@@ -482,7 +549,8 @@ behavior are:
    layout is independent of how callers build the pattern map. This
    order decides between matches with the same number of pairs. When
    the names are the same, a match on an exact value comes before a
-   match on a `*`.
+   match on a `*`. `Options.Order` puts the names you choose before
+   the others in that order.
 
 Together the rules put the patterns that match a query in one order,
 with no ties, so `Find` has one answer and it never depends on the

@@ -65,15 +65,15 @@ function kind(val, object) {
                     : 'a ' + typeof val;
 }
 // The pairs of a map that is to be a pattern, as add stores them and
-// remove looks for them: its keys that have a value, in order, and each
-// value as a string. The keys are its own enumerable ones.
+// remove looks for them: its keys that have a value, in the matcher's key
+// order, and each value as a string. The keys are its own enumerable ones.
 //
 // A value is a string, a number or a boolean, a number or boolean as the
 // string it converts to, which is all that a subject's value can match.
 // null and undefined are no value, and their keys are left out. What
 // cannot be a pattern is refused: a value that is not a map, a map with the
 // empty string as a key, which is not a key, and any other kind of value.
-function pairsof(pat, what) {
+function pairsof(pat, what, keycmp) {
     if (!ismap(pat)) {
         throw new TypeError('patrun: ' +
             what +
@@ -108,12 +108,12 @@ function pairsof(pat, what) {
     keys.sort(keycmp);
     return { keys: keys, fixes: keys.map((key) => vals[key]) };
 }
-// The order of keys: by code point, as Go orders strings, and as the
+// The order of strings: by code point, as Go orders strings, and as the
 // definition does. JavaScript's own order is by UTF-16 code unit, which
 // puts a character above U+FFFF, written as two surrogates, before the
 // characters from U+E000 to U+FFFF. So a surrogate comes after every code
 // unit that is not one.
-function keycmp(a, b) {
+function codecmp(a, b) {
     var len = a.length < b.length ? a.length : b.length;
     for (var i = 0; i < len; i++) {
         var ca = a.charCodeAt(i);
@@ -125,6 +125,58 @@ function keycmp(a, b) {
         }
     }
     return a.length - b.length;
+}
+// A matcher's order of keys, from its order option: the keys that the
+// option names come first, in the order it gives them, and every other key
+// after them, in the order of strings. With no option that is the order of
+// strings alone.
+//
+// This is the order in which a pattern's keys are laid out in the tree, so
+// it is the order that decides between patterns with as many pairs: for
+// find, for collect and for list. A pattern with more pairs still comes
+// first, whatever its keys.
+//
+// The option is an array that names each key once, and a key is a string
+// that is not empty. Any other is refused, as it can only be a mistake. It
+// is read here once, so a change to the array afterwards changes nothing.
+function keyorder(first) {
+    if (null == first)
+        return codecmp;
+    if (!Array.isArray(first)) {
+        throw new TypeError('patrun: the order option must be an array of keys, not ' +
+            kind(first, 'an object'));
+    }
+    // The place of each key that is named. It has no prototype, so a key
+    // such as constructor has a place only if it is named.
+    var place = strmap();
+    var count = first.length;
+    for (var i = 0; i < count; i++) {
+        var key = first[i];
+        if ('string' !== typeof key || '' === key) {
+            throw new TypeError('patrun: the order option must name keys, which are strings that' +
+                ' are not empty, not ' +
+                ('' === key ? 'the empty string' : kind(key, 'an object')));
+        }
+        if (void 0 !== place[key]) {
+            throw new TypeError('patrun: the order option names the key ' +
+                JSON.stringify(key) +
+                ' twice');
+        }
+        place[key] = i;
+    }
+    if (0 === count)
+        return codecmp;
+    return function keycmp(a, b) {
+        var pa = place[a];
+        var pb = place[b];
+        return void 0 !== pa
+            ? void 0 !== pb
+                ? pa - pb
+                : -1
+            : void 0 !== pb
+                ? 1
+                : codecmp(a, b);
+    };
 }
 // A member of a value that comes from outside the matcher, such as an
 // option or the find of a customizer: its own, or one that it inherits, but
@@ -172,7 +224,7 @@ function valcmp(a, b) {
         ? ca - cb
         : 0 === ca && a.length !== b.length
             ? a.length - b.length
-            : keycmp(a, b);
+            : codecmp(a, b);
 }
 // Define a member. defineProperty reads its descriptor's members through
 // the descriptor's prototype as well, so the descriptor has none.
@@ -206,6 +258,8 @@ function Patrun(custom) {
     if (member(custom, 'interval')) {
         matchers.push(new matchers_1.IntervalMatcher());
     }
+    // The order of keys, which is fixed for the life of the matcher.
+    var keycmp = keyorder(member(custom, 'order'));
     // Provide internal search order structure
     self.top = function () {
         return top;
@@ -269,12 +323,12 @@ function Patrun(custom) {
     }
     self.add = function (pat, data) {
         // What cannot be a pattern is refused before a customizer sees it.
-        pairsof(pat, 'add');
+        pairsof(pat, 'add', keycmp);
         // An ordinary object, as a customizer may read it and change it.
         pat = { ...pat };
         var customizer = 'function' === typeof custom ? custom.call(self, pat, data) : null;
         // The pairs to store, as the customizer left them.
-        var pairs = pairsof(pat, 'add');
+        var pairs = pairsof(pat, 'add', keycmp);
         var keys = pairs.keys;
         var fixes = pairs.fixes;
         // No data, which is null or undefined: the pattern is left holding
@@ -391,9 +445,10 @@ function Patrun(custom) {
     };
     // Find the data of the most specific pattern that matches the subject:
     // the one with the most key/value pairs. Patterns with equally many pairs
-    // are ranked by their keys in alphabetical order, then by an exact value
-    // over a matcher, then by the order in which the matchers were added,
-    // then by a matcher over the star.
+    // are ranked by their keys in the matcher's order of keys, which is
+    // alphabetical unless the order option names keys to come first, then by
+    // an exact value over a matcher, then by the order in which the matchers
+    // were added, then by a matcher over the star.
     //
     // The subject is a map, and its pairs are its own keys that have a
     // string, a number or a boolean for a value. Nothing matches a subject
@@ -517,7 +572,7 @@ function Patrun(custom) {
     // as add would reach it, so a pattern that was never added changes
     // nothing. A customizer's remove function may keep the data.
     self.remove = function (pat) {
-        var pairs = pairsof(pat, 'remove');
+        var pairs = pairsof(pat, 'remove', keycmp);
         var node = locate(pairs.keys, pairs.fixes);
         if (node && void 0 !== node.d && (!node.r || node.r(pat, node.d))) {
             delete node.d;
