@@ -508,7 +508,7 @@ describe('rank', function () {
     ]
 
     function answers(pm) {
-      var out = [pm.toString(), pm.toString(true), JSON.parse(pm.toJSON())]
+      var out = [pm.toString(), pm.toString(true), pm.toJSON()]
       out.push(pm.list().map((found) => [found.match, found.data]))
       subjects.forEach(function (val) {
         out.push(pm.find({ a: val }), pm.findexact({ a: val }))

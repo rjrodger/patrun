@@ -19,6 +19,11 @@ name: Publish
 # With `dry-run`, the run builds, tests and reports what it would release,
 # and publishes, tags and pushes nothing.
 #
+# Each GitHub release says what CHANGELOG.md (npm) or go/CHANGELOG.md (Go)
+# says under the heading of its version, `## x.y.z`. Write that section
+# before the release. A version with no section is released all the same,
+# with a warning, and its GitHub release names the version and no more.
+#
 # Only master is released. A run that failed part way can be re-run from the
 # Actions tab (Re-run jobs). The versions are worked out from the commit the
 # run was started on, so a re-run works out the same ones, and each thing is
@@ -133,6 +138,24 @@ jobs:
             echo "go_v=$GO_V"
           } >> "$GITHUB_OUTPUT"
 
+          # The text of each GitHub release: what the changelog says under
+          # the heading of the version, up to the next version's heading.
+          notes() { # the changelog, the version, the text without one, the file to write
+            : > "$4"
+            if [ -z "$2" ]; then return 0; fi
+            if [ -f "$1" ]; then
+              awk -v v="$2" '/^## / { on = ($2 == v); next } on' "$1" > "$4"
+            fi
+            if grep -q '[^[:space:]]' "$4"; then
+              echo "v$2: the release says the $(wc -l < "$4" | tr -d ' ') lines that $1 has for it"
+            else
+              echo "::warning::$1 has no section for $2, so its release says only: $3"
+              echo "$3" > "$4"
+            fi
+          }
+          notes CHANGELOG.md "$NPM_V" "npm package release v$NPM_V" "$RUNNER_TEMP/notes-npm.md"
+          notes go/CHANGELOG.md "$GO_V" "Go module release v$GO_V" "$RUNNER_TEMP/notes-go.md"
+
       # Trusted publishing needs npm 11.5.1 or later.
       - run: npm install -g npm@latest && npm --version
 
@@ -207,7 +230,7 @@ jobs:
           git fetch -q origin master
           git merge -q --ff-only FETCH_HEAD
           gh release view "v$V" >/dev/null 2>&1 ||
-            gh release create "v$V" --title "v$V" --notes "npm package release v$V"
+            gh release create "v$V" --title "v$V" --notes-file "$RUNNER_TEMP/notes-npm.md"
 
       - name: Publish Go
         if: inputs.go != 'skip'
@@ -249,6 +272,6 @@ jobs:
           git fetch -q origin master
           git merge -q --ff-only FETCH_HEAD
           gh release view "go/v$V" >/dev/null 2>&1 ||
-            gh release create "go/v$V" --title "go/v$V" --notes "Go module release v$V"
+            gh release create "go/v$V" --title "go/v$V" --notes-file "$RUNNER_TEMP/notes-go.md"
           # Ask the proxy for the new version so it is cached at once.
           GOPROXY=https://proxy.golang.org GOFLAGS=-mod=mod go list -m "github.com/rjrodger/patrun/go@v$V" || true

@@ -1,8 +1,7 @@
 "use strict";
 /* Copyright (c) 2013-2022 Richard Rodger, MIT License */
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.Gex = void 0;
-exports.Patrun = Patrun;
+exports.Gex = exports.Patrun = void 0;
 // TODO: matchers should accept string[] of key names - only operate on these keys
 // TODO: expose walk as method for general purpose
 const gex_1 = require("gex");
@@ -731,8 +730,54 @@ function Patrun(custom) {
         return tree ? o.join('') : str.join('\n');
     };
     self.inspect = self.toString;
+    // The tree as JSON text. The text depends on the patterns alone, and not
+    // on the order in which they were added: the members of a node are
+    // written in one order, k, v, g, s, d, f and r, and the values of a key
+    // in the order in which list gives them.
     self.toJSON = function (indent) {
-        return JSON.stringify(top, function (_key, val) {
+        // A node as it is written. Its data is written as it is. Like the
+        // tree, what is written is held in maps with no prototype, so that a
+        // value such as __proto__ is a member like any other.
+        function shown(node) {
+            var out = strmap();
+            if (void 0 !== node.k)
+                out.k = node.k;
+            if (node.v) {
+                out.v = strmap();
+                var vals = Object.keys(node.v).sort(valcmp);
+                for (var vi = 0; vi < vals.length; vi++) {
+                    out.v[vals[vi]] = shown(node.v[vals[vi]]);
+                }
+            }
+            // A node can be left with a map for matchers' values that has none
+            // in it, when a key was added before its own. That depends on the
+            // order of adding, and is not written.
+            var keys = node.g ? Object.keys(node.g).sort(matchers_1.codecmp) : [];
+            if (0 < keys.length) {
+                out.g = strmap();
+                for (var ki = 0; ki < keys.length; ki++) {
+                    out.g[keys[ki]] = node.g[keys[ki]].map(function (mv) {
+                        var members = Object.keys(mv);
+                        var value = strmap();
+                        for (var mi = 0; mi < members.length; mi++) {
+                            value[members[mi]] =
+                                'keymap' === members[mi] ? shown(mv.keymap) : mv[members[mi]];
+                        }
+                        return value;
+                    });
+                }
+            }
+            if (node.s)
+                out.s = shown(node.s);
+            if (void 0 !== node.d)
+                out.d = node.d;
+            if (void 0 !== node.f)
+                out.f = node.f;
+            if (void 0 !== node.r)
+                out.r = node.r;
+            return out;
+        }
+        return JSON.stringify(shown(top), function (_key, val) {
             if ('function' === typeof val)
                 return '[Function]';
             return val;
@@ -743,10 +788,18 @@ function Patrun(custom) {
 function make(custom) {
     return new Patrun(custom);
 }
+// The module is the function that makes a matcher. It is also its own
+// default member, so that a default import finds it however the importing
+// code was compiled.
 if ('undefined' !== typeof module) {
     module.exports = make;
+    module.exports.default = make;
     module.exports.Patrun = Patrun;
     module.exports.Gex = gex_1.Gex;
 }
-exports.default = make;
+// The two functions as callers see them.
+const TypedMake = make;
+const TypedPatrun = Patrun;
+exports.Patrun = TypedPatrun;
+exports.default = TypedMake;
 //# sourceMappingURL=patrun.js.map

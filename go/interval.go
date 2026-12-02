@@ -325,8 +325,8 @@ func sameNumber(a, b float64) bool {
 	return a == b || (math.IsNaN(a) && math.IsNaN(b))
 }
 
-func (v *intervalMatchValue) Kind() string        { return "interval" }
-func (v *intervalMatchValue) Fix() string         { return v.fix }
+func (v *intervalMatchValue) Kind() string         { return "interval" }
+func (v *intervalMatchValue) Fix() string          { return v.fix }
 func (v *intervalMatchValue) Keymap() *keymap      { return v.keymap }
 func (v *intervalMatchValue) SetKeymap(km *keymap) { v.keymap = km }
 
