@@ -706,8 +706,6 @@ export class IntervalMatcher implements Matcher {
           let ueq = 'eq' === c.upper.o
           let ult = 'lt' === c.upper.o
           let ulte = 'lte' === c.upper.o
-          let ugt = 'gt' === c.upper.o
-          let ugte = 'hgte' === c.upper.o
           let un = c.upper.n
           let u = c.upper
 
