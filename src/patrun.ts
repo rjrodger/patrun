@@ -514,13 +514,25 @@ function Patrun(custom?: any) {
   // remove, get and list. It is told from the values that the tree holds
   // by their `same`, and nothing is matched with it, so a matcher may give
   // it without the work that a value that can match takes.
+  //
+  // A matcher has an `ask` only if its class gives it one. A matcher is an
+  // ordinary object, so one without would inherit a member of that name
+  // that other code has added to Object.prototype, and it is looked for
+  // as an option is.
   function askvalue(key: string, fix: string): MatchValue | undefined {
-    return STAR === fix
-      ? undefined
-      : matchers.reduce<MatchValue | undefined>(
-          (m, t) => m || (t.ask ? t.ask(key, fix) : t.make(key, fix)),
-          undefined,
-        )
+    if (STAR === fix) return undefined
+
+    for (var mi = 0; mi < matchers.length; mi++) {
+      var ask = member(matchers[mi], 'ask')
+      var mv =
+        'function' === typeof ask
+          ? ask.call(matchers[mi], key, fix)
+          : matchers[mi].make(key, fix)
+
+      if (mv) return mv
+    }
+
+    return undefined
   }
 
   // The node for a matcher's value of a keymap's key, made if need be. The

@@ -620,6 +620,20 @@ describe('maps', function () {
         pm.remove({ d: 4, e: 5 })
         out.push(pm.find({ a: 1, b: 2 }), pm.find({ d: 4, e: 5 }))
         out.push(pm.toJSON())
+
+        // A pattern that is asked for, by list, by get and by remove, its
+        // glob or its interval among its values.
+        var asked = [
+          {}, { a: 1 }, { a: '*' }, { a: 'x*', c: 3 }, { a: 'x*' },
+          { c: '>10' }, { c: '(10,' }, { c: 11 }, { b: 2 }, { z: 1 },
+        ]
+        out.push(asked.map(function (p) {
+          return [pm.get(p), pm.list(p).map(function (x) { return x.data }),
+            pm.list(p, true).map(function (x) { return x.data })]
+        }))
+        pm.remove({ c: '>10' })
+        pm.add({ a: 'x*', c: 3 }, null)
+        out.push(pm.get({ c: '>10' }), pm.get({ a: 'x*', c: 3 }), pm.toJSON())
         return out
       }
 
@@ -655,6 +669,7 @@ describe('maps', function () {
         gex: true, interval: true,
         find: function () { return 'POLLUTED' },
         remove: function () { return false },
+        ask: function () { return mv }, make: function () { return mv },
         enumerable: true, configurable: true, writable: false,
         jo: 'or', o0: 'gte', n0: 0, o1: 'lte', n1: 100,
         z: 1, e: 5,
@@ -704,6 +719,32 @@ describe('maps', function () {
     assert.deepStrictEqual(clean[0][11], ['ROOT', null, ['ROOT'], []])
     assert.deepStrictEqual(clean[5][1][0], '<A>')
     assert.deepStrictEqual(clean[6][1][0], '[A]')
+
+    // The patterns asked for, with gex and interval on: the glob and the
+    // interval are found as themselves, and are gone once removed.
+    var asked = clean[4][clean[4].length - 4]
+    assert.deepStrictEqual(asked[3], ['AXC', ['AXC'], ['AXC']])
+    assert.deepStrictEqual(asked[4], [null, ['AXC'], []])
+    assert.deepStrictEqual(asked[5], ['C10', ['C10'], ['C10']])
+    assert.deepStrictEqual(asked[7], [null, [], []])
+    assert.deepStrictEqual(clean[4].slice(-3, -1), [null, null])
+
+    // A member that is no function is not called as one.
+    var plain = isolated(
+      work +
+        `
+      return answers(build({ gex: true, interval: true }))
+    `,
+    )
+    var truthy = isolated(
+      work +
+        `
+      Object.prototype.ask = true
+      Object.prototype.m = 0
+      return answers(build({ gex: true, interval: true }))
+    `,
+    )
+    assert.deepStrictEqual(truthy, plain)
   })
 
   it('options-are-members-of-the-options', async () => {
