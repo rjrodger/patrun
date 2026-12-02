@@ -250,7 +250,10 @@ describe('builtin-names', function () {
         assert.equal(pm.findexact({ a: bad }), null, what)
         assert.deepStrictEqual(pm.find({ a: bad }, false, true), [], what)
         assert.deepStrictEqual(pm.find({ a: bad }, true, true), [], what)
-        pm.remove({ a: bad })
+        // As a pattern's value it is refused, and as a partial pattern's
+        // it is a value that no pattern has.
+        assert.throws(() => pm.remove({ a: bad }), TypeError, what)
+        assert.throws(() => pm.add({ a: bad }, 'X'), TypeError, what)
         assert.deepStrictEqual(pm.list({ a: bad }), [], what)
         assert.deepStrictEqual(pm.list({ a: [bad] }), [], what)
       })

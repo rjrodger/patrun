@@ -513,6 +513,54 @@ theorem collect_spec {r : Router α} (hr : r.Valid) (s : Subject) :
     · exact h
     · exact absurd h hk
 
+/-- find with both exact and collect, for a finite subject: the data of
+every matching pattern that has every key of the subject, in the order
+of `rank`. -/
+def collectExact (r : Router α) (pairs : List (Key × Val)) : List α :=
+  ((r.entries.filter
+    (fun e => isMatch e.1 (subjectOf pairs) && covers e.1 pairs)).mergeSort rankLe).map (·.2)
+
+theorem collectExact_spec {r : Router α} (hr : r.Valid) (pairs : List (Key × Val)) :
+    CollectExact r.table (subjectOf pairs) (r.collectExact pairs) := by
+  have hperm := List.mergeSort_perm (r.entries.filter
+    (fun e => isMatch e.1 (subjectOf pairs) && covers e.1 pairs)) rankLe
+  refine ⟨(r.entries.filter
+    (fun e => isMatch e.1 (subjectOf pairs) && covers e.1 pairs)).mergeSort rankLe, rfl, ?_, ?_⟩
+  · intro p d
+    rw [hperm.mem_iff, List.mem_filter]
+    constructor
+    · rintro ⟨hmem, hmc⟩
+      have hmc' := Bool.and_eq_true_iff.mp hmc
+      exact ⟨⟨hr.1 _ hmem, lookup_of_mem hr.2 hmem, isMatch_iff.mp hmc'.1⟩,
+        covers_iff.mp hmc'.2⟩
+    · rintro ⟨⟨_, hl, hm⟩, hc⟩
+      exact ⟨lookup_mem hl,
+        Bool.and_eq_true_iff.mpr ⟨isMatch_iff.mpr hm, covers_iff.mpr hc⟩⟩
+  · have hsorted := List.sorted_mergeSort (le := rankLe)
+      (fun a b c hab hbc => by
+        simp only [rankLe, decide_eq_true_eq] at hab hbc ⊢
+        exact List.le_trans hab hbc)
+      (fun a b => by
+        simp only [rankLe, Bool.or_eq_true, decide_eq_true_eq]
+        exact List.le_total _ _)
+      (r.entries.filter (fun e => isMatch e.1 (subjectOf pairs) && covers e.1 pairs))
+    have hnd : (((r.entries.filter
+        (fun e => isMatch e.1 (subjectOf pairs) && covers e.1 pairs)).mergeSort rankLe).map
+        (·.1)).Nodup :=
+      (hperm.map _).nodup_iff.mpr (hr.2.sublist (List.filter_sublist.map _))
+    rw [List.Nodup, List.pairwise_map] at hnd
+    refine (hsorted.and hnd).imp_of_mem ?_
+    intro a b ha hb ⟨hle, hne⟩
+    have ha' := isMatch_iff.mp (Bool.and_eq_true_iff.mp
+      (List.mem_filter.mp (hperm.mem_iff.mp ha)).2).1
+    have hb' := isMatch_iff.mp (Bool.and_eq_true_iff.mp
+      (List.mem_filter.mp (hperm.mem_iff.mp hb)).2).1
+    have hk : a.1.rank ≠ b.1.rank := fun hk => hne (eq_of_rank_eq ha' hb' hk)
+    simp only [rankLe, decide_eq_true_eq] at hle
+    rcases List.le_iff_lt_or_eq.mp hle with h | h
+    · exact h
+    · exact absurd h hk
+
 /-! ## list -/
 
 /-- Whether a pattern contains a partial pattern, computed: it has every
@@ -548,14 +596,29 @@ pattern, with its data, in the order of `listKey`. -/
 def list (r : Router α) (part : Pattern) : List (Pattern × α) :=
   (r.entries.filter (fun e => containsAll e.1 part)).mergeSort listLe
 
+/-- The place of a value in `list` is two marks and then the value. -/
+theorem valueKey_eq (v : Val) : ∃ c l, valueKey v = [c, l, v] := by
+  unfold valueKey
+  split
+  · exact ⟨_, _, rfl⟩
+  · split
+    · exact ⟨_, _, rfl⟩
+    · exact ⟨_, _, rfl⟩
+
 theorem listKey_inj : ∀ {p q : Pattern}, p.listKey = q.listKey → p = q
   | [], [], _ => rfl
-  | [], _ :: _, h => by simp [Pattern.listKey] at h
-  | _ :: _, [], h => by simp [Pattern.listKey] at h
+  | [], b :: _, h => by
+    obtain ⟨c, l, hb⟩ := valueKey_eq b.2
+    simp [Pattern.listKey, hb] at h
+  | a :: _, [], h => by
+    obtain ⟨c, l, ha⟩ := valueKey_eq a.2
+    simp [Pattern.listKey, ha] at h
   | a :: p, b :: q, h => by
-    simp only [Pattern.listKey, List.flatMap_cons, List.cons_append, List.nil_append,
-      List.cons.injEq] at h
-    obtain ⟨h₁, _, h₂, h₃⟩ := h
+    obtain ⟨ca, la, ha⟩ := valueKey_eq a.2
+    obtain ⟨cb, lb, hb⟩ := valueKey_eq b.2
+    simp only [Pattern.listKey, List.flatMap_cons, ha, hb, List.cons_append,
+      List.nil_append, List.cons.injEq] at h
+    obtain ⟨h₁, _, _, h₂, h₃⟩ := h
     have hab : a = b := Prod.ext h₁ h₂
     subst hab
     congr 1

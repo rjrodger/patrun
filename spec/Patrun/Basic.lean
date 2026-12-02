@@ -126,20 +126,46 @@ def Collect (t : Table α) (s : Subject) (ds : List α) : Prop :=
     (∀ p d, (p, d) ∈ ps ↔ Candidate t s p d) ∧
     ps.Pairwise (fun a b => a.1.rank < b.1.rank)
 
+/-- What find answers with both `exact` and `collect`: the data of every
+candidate that covers the subject, in the order of `rank`. These are the
+patterns among which findexact picks the first. They have the same keys,
+the subject's, and so as many pairs, so that for them the order of `rank`
+is the order of find, as `Before.iff_rank_lt` shows. -/
+def CollectExact (t : Table α) (s : Subject) (ds : List α) : Prop :=
+  ∃ ps : List (Pattern × α),
+    ps.map (·.2) = ds ∧
+    (∀ p d, (p, d) ∈ ps ↔ Candidate t s p d ∧ Covers p s) ∧
+    ps.Pairwise (fun a b => a.1.rank < b.1.rank)
+
 /-- A pattern contains a partial pattern when it has every pair of it. A
 pair of the partial pattern with the star asks only that the pattern has
 the key, with any value, the star included. No canonical pattern contains
 a partial pattern that has the empty string as a key, so `list` gives
-nothing for one. -/
+nothing for one. The empty pattern contains only the partial pattern
+with no pairs. -/
 def Pattern.Contains (p part : Pattern) : Prop :=
   ∀ kv ∈ part, if kv.2 = star then kv.1 ∈ p.keys else kv ∈ p
 
-/-- The order of `list`: pair by pair, by key, then an exact value before
-the star, then by value, where a pattern whose pairs begin another's
-comes first. As each pattern is canonical, comparing its pairs laid end
-to end gives that order. -/
+/-- A whole number: a value written in digits, with no leading zero. -/
+def isWhole (v : Val) : Bool :=
+  !v.isEmpty && v.all Char.isDigit && (v == "0" || v.front != '0')
+
+/-- Where a value comes among the values of one key in `list`: whole
+numbers first, in numeric order, then the other values as text, and the
+star last, as it ranks. Of two whole numbers the shorter is the smaller,
+and two of one length compare as text, so a whole number is placed by
+its length, written as that many marks, and then by its text. -/
+def valueKey (v : Val) : List String :=
+  if v = star then ["2", "", v]
+  else if isWhole v then ["0", "".pushn '0' v.length, v]
+  else ["1", "", v]
+
+/-- The order of `list`: pair by pair, by key and then by value as
+`valueKey` places it, where a pattern whose pairs begin another's comes
+first. As each pattern is canonical, comparing its pairs laid end to end
+gives that order. -/
 def Pattern.listKey (p : Pattern) : List String :=
-  p.flatMap (fun kv => [kv.1, if kv.2 = star then "1" else "0", kv.2])
+  p.flatMap (fun kv => kv.1 :: valueKey kv.2)
 
 /-- What list answers for a partial pattern: every canonical pattern
 that holds data and contains it, with its data, in the order of

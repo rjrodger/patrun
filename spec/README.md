@@ -18,8 +18,8 @@ seconds.
 
 | File | What it holds |
 | --- | --- |
-| `Patrun/Basic.lean` | The definition: patterns, subjects, matching, the order of `find`, and what `find`, `findexact`, collect and `list` answer |
-| `Patrun/Order.lean` | That the order of `find` is strict and total on the patterns that match a subject, so `find` and `findexact` each have one answer |
+| `Patrun/Basic.lean` | The definition: patterns, subjects, matching, the order of `find`, and what `find`, `findexact`, collect, exact collect and `list` answer |
+| `Patrun/Order.lean` | That the order of `find` is strict and total on the patterns that match a subject, so `find` and `findexact` each have one answer, and that it puts the narrower of two patterns first |
 | `Patrun/Model.lean` | The model, a list of the patterns that hold data, with a proof for each operation |
 | `Oracle.lean` | `oracle check DIR` and `oracle rows` |
 
@@ -64,11 +64,21 @@ matching pattern, ordered by their keys compared key by key, then an
 exact value before the star, where a pattern whose pairs begin another's
 comes first.
 
+**exact collect**, `find(subject, true, true)` or Go's `CollectExact`,
+answers the data of every matching pattern that has every key of the
+subject, in the same order. Those patterns have the same keys, so for
+them it is the order of `find`, and the first is what `findexact`
+answers.
+
 **`list(partial)`** answers every pattern that holds data and has every
 pair of the partial pattern, with its data. A pair of the partial
-pattern with the star asks only that a pattern has the key. The order is
-pair by pair: by key, then an exact value before the star, then by
-value. A partial pattern with the empty string as a key lists nothing.
+pattern with the star asks only that a pattern has the key. The empty
+pattern has only the pairs of the partial pattern with none. A partial
+pattern with the empty string as a key lists nothing. The order is pair
+by pair: by key, and then by value, where the values of a key come
+whole numbers first, in numeric order, then the other values as text,
+then the star. A whole number is written in digits with no leading
+zero.
 
 Keys are compared as strings of code points.
 
@@ -78,13 +88,20 @@ Keys are compared as strings of code points.
   strict.
 - `Before.total`: two distinct patterns that match one subject come in
   one order or the other.
+- `Before.of_contains`: a pattern comes before every other pattern that
+  it contains, which is one that has each of its pairs or, for a pair
+  with the star, its key. `Matches.of_contains`: every subject that
+  matches the first matches the second. So the narrower of two patterns
+  always comes first, and the order only chooses between patterns of
+  which neither is the narrower.
 - `Find.unique`, `FindExact.unique`: each has one answer.
 - `Find.congr`: the value a subject has for the empty string makes no
   difference to `find`.
 - `FindExact.none_of_empty_key`: `findexact` finds nothing for a subject
   that has a value for the empty string.
-- `Router.find_spec`, `findExact_spec`, `collect_spec`, `list_spec`: the
-  model answers as defined, for any valid router.
+- `Router.find_spec`, `findExact_spec`, `collect_spec`,
+  `collectExact_spec`, `list_spec`: the model answers as defined, for any
+  valid router.
 - `Router.add_valid`, `Router.table_add`: `add` and `remove` keep a router
   valid and change its table as defined.
 - `Router.add_refused`: pairs with the empty string as a key leave a
@@ -96,10 +113,12 @@ The proofs use only Lean's standard axioms.
 
 ## How the ports map onto it
 
-Both ports store a pattern's values as strings. TypeScript converts a
-value to a string when it is added and leaves out a key whose value is
-`null` or `undefined`. Go takes `map[string]string`. Data `null` in
-TypeScript or `nil` in Go is no data.
+Both ports store a pattern's values as strings. TypeScript takes a
+string, a number or a boolean for a value, a number or boolean as the
+string it converts to, leaves out a key whose value is `null` or
+`undefined`, and refuses any other value. Go takes `map[string]string`.
+Data `null` or `undefined` in TypeScript, or `nil` in Go, is no data: an
+`add` with it leaves the pattern holding nothing, as `remove` does.
 
 A pattern or a subject is a map. In Go that is a `map[string]string`.
 In TypeScript it is an object written as a literal, or one with no
@@ -139,45 +158,35 @@ fails if that file differs from the committed one.
 sections that turn on intervals, and those that turn on gex and add a
 glob. A star alone is not a glob, so a section with gex on whose only
 special value is the star is checked. It checks each `find`,
-`findexact`, `collect` and `list` row against the definition. A `refuse`
-row is an add that both ports must refuse: it checks that the definition
-cannot take that pattern either, and that it can take the pattern of
-every `add` and `remove` row. All 321 of the hand-written rows it covers
-agree.
+`findexact`, `collect`, `collectexact` and `list` row against the
+definition. A `refuse` row is an add that both ports must refuse: it
+checks that the definition cannot take that pattern either, and that it
+can take the pattern of every `add` and `remove` row. All 378 of the
+hand-written rows it covers agree.
 
 `oracle rows` writes `test/data/spec.tsv`: 60 sections of random patterns
 and subjects, with the answers the definition gives. A pattern's value
 is the star one time in three, and keys and values such as `constructor`
 and `toString` are among the rest. Subjects and partial patterns now and
-then have the empty string as a key, and 12 of the sections try to add
-a pattern that has it, which must be refused. Every other section runs
-with gex on, where the star must mean the same. They are generated from a fixed seed, so
+then have the empty string as a key, and some sections try to add a
+pattern that has it, which must be refused. The values 2 and 10 are
+among the rest, which come in one order as numbers and in the other as
+text. Patterns are added in the order they are drawn, and are left
+holding nothing both by `remove` and by an `add` with no data, some of
+them patterns that were never added. Every other section runs with gex
+on, where the star must mean the same. They are generated from a fixed seed, so
 every run writes the same rows. Both ports run them as they run every
-file in `test/data/`, and pass them. The rows keep clear of the
-differences below.
+file in `test/data/`, and pass them.
 
-## Where the ports differ from the definition
+## Where the ports stand
 
-Both ports, so the rows avoid these:
-
-1. `list` with a partial pattern that has pairs also lists the empty
-   pattern `{}`, if it holds data. Every other pattern must have the
-   partial's pairs. Issue #30.
-2. `remove({})` does nothing, so the data of the empty pattern cannot be
-   removed. Issue #31.
-3. `remove` of a pattern that was never added can remove another. After
-   `add({a:1})` and `add({a:1,b:2})`, `remove({a:1,c:3})` removes the
-   data of `{a:1}`. Issue #31.
-
-TypeScript only, where Go agrees with the definition, all in issue #32:
-
-4. `list` gives a key's exact values in the order they were added, with
-   integer-like values first in numeric order. The definition and Go sort
-   them as strings. All three give the star after the exact values.
-5. `list` leaves out a pattern whose data is falsy, such as `''` or `0`.
-6. Collect includes the `null` data of a pattern added with `null`.
+Both ports now answer as the definition says for everything it covers,
+and the rows no longer keep clear of anything: they list with pairs
+beside the empty pattern, remove the empty pattern and patterns that
+were never added, and give values in every order.
 
 Outside the definition: the gex matcher (#35) and the interval matcher
-(#36), customizers, `find` with both `exact` and `collect`, and
+(#36), customizers, the second argument of TypeScript's `list`, and
 `toString`, `toJSON` and `top`. With a matcher on, an exact value comes
-before a matcher's value, and a matcher's value before the star.
+before a matcher's value, and a matcher's value before the star. `list`
+leaves out a pattern that has a matcher's value.

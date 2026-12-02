@@ -32,3 +32,64 @@ clear
 add	{"a":"1","b":"1"}	AB11
 list	{}	[{"match":{"a":"1","b":"1"},"data":"AB11"}]
 clear
+
+# The empty pattern has no pairs, so only a partial pattern with none lists it
+add	{}	ROOT
+add	{"a":"1"}	A1
+add	{"a":"1","b":"2"}	A1B2
+list	{"a":"1"}	[{"match":{"a":"1"},"data":"A1"},{"match":{"a":"1","b":"2"},"data":"A1B2"}]
+list	{"a":"*"}	[{"match":{"a":"1"},"data":"A1"},{"match":{"a":"1","b":"2"},"data":"A1B2"}]
+list	{"b":"2"}	[{"match":{"a":"1","b":"2"},"data":"A1B2"}]
+list	{"c":"3"}	[]
+list	{}	[{"match":{},"data":"ROOT"},{"match":{"a":"1"},"data":"A1"},{"match":{"a":"1","b":"2"},"data":"A1B2"}]
+clear
+
+# The values of a key: whole numbers first, in numeric order, then the
+# other values as text, then the star
+add	{"a":"y"}	Y
+add	{"a":"10"}	TEN
+add	{"a":"*"}	STAR
+add	{"a":"x"}	X
+add	{"a":"9"}	NINE
+add	{"a":"100"}	HUNDRED
+add	{"a":"07"}	ZERO-SEVEN
+add	{"a":"-1"}	MINUS-ONE
+add	{"a":"0"}	ZERO
+add	{"a":"1.5"}	ONE-AND-A-HALF
+add	{"a":""}	EMPTY
+list	{}	[{"match":{"a":"0"},"data":"ZERO"},{"match":{"a":"9"},"data":"NINE"},{"match":{"a":"10"},"data":"TEN"},{"match":{"a":"100"},"data":"HUNDRED"},{"match":{"a":""},"data":"EMPTY"},{"match":{"a":"-1"},"data":"MINUS-ONE"},{"match":{"a":"07"},"data":"ZERO-SEVEN"},{"match":{"a":"1.5"},"data":"ONE-AND-A-HALF"},{"match":{"a":"x"},"data":"X"},{"match":{"a":"y"},"data":"Y"},{"match":{"a":"*"},"data":"STAR"}]
+clear
+
+# The same values added in another order are listed in the same order
+add	{"a":"0"}	ZERO
+add	{"a":""}	EMPTY
+add	{"a":"100"}	HUNDRED
+add	{"a":"x"}	X
+add	{"a":"1.5"}	ONE-AND-A-HALF
+add	{"a":"*"}	STAR
+add	{"a":"9"}	NINE
+add	{"a":"-1"}	MINUS-ONE
+add	{"a":"y"}	Y
+add	{"a":"07"}	ZERO-SEVEN
+add	{"a":"10"}	TEN
+list	{}	[{"match":{"a":"0"},"data":"ZERO"},{"match":{"a":"9"},"data":"NINE"},{"match":{"a":"10"},"data":"TEN"},{"match":{"a":"100"},"data":"HUNDRED"},{"match":{"a":""},"data":"EMPTY"},{"match":{"a":"-1"},"data":"MINUS-ONE"},{"match":{"a":"07"},"data":"ZERO-SEVEN"},{"match":{"a":"1.5"},"data":"ONE-AND-A-HALF"},{"match":{"a":"x"},"data":"X"},{"match":{"a":"y"},"data":"Y"},{"match":{"a":"*"},"data":"STAR"}]
+clear
+
+# Each key's values are in that order, and a pattern comes before those
+# that add pairs to it
+add	{"a":"2","b":"10"}	A2-B10
+add	{"a":"10"}	A10
+add	{"a":"2","b":"9"}	A2-B9
+add	{"b":"3"}	B3
+add	{"a":"2"}	A2
+list	{}	[{"match":{"a":"2"},"data":"A2"},{"match":{"a":"2","b":"9"},"data":"A2-B9"},{"match":{"a":"2","b":"10"},"data":"A2-B10"},{"match":{"a":"10"},"data":"A10"},{"match":{"b":"3"},"data":"B3"}]
+clear
+
+# A value of the partial pattern is had exactly, or is the star: it is no glob
+add	{"a":"x1"}	AX1
+add	{"a":"x*"}	AXSTAR
+add	{"a":"1"}	A1
+list	{"a":"x*"}	[{"match":{"a":"x*"},"data":"AXSTAR"}]
+list	{"a":"x?"}	[]
+list	{"a":"*"}	[{"match":{"a":"1"},"data":"A1"},{"match":{"a":"x*"},"data":"AXSTAR"},{"match":{"a":"x1"},"data":"AX1"}]
+clear

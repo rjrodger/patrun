@@ -8,8 +8,8 @@ Runs the model of `Patrun.Model`, which is proved to answer as the
 definition says, against the rows that both ports share.
 
 * `oracle check DIR` reads every `.tsv` file in `DIR`, as the ports'
-  runners do, and checks each `find`, `findexact`, `collect` and `list`
-  row against the definition. A `refuse` row is an add that both ports
+  runners do, and checks each `find`, `findexact`, `collect`,
+  `collectexact` and `list` row against the definition. A `refuse` row is an add that both ports
   must refuse: it checks that the definition cannot take the pattern
   either, and that every `add` and `remove` row has a pattern it can
   take. Sections that turn on intervals, or that turn on gex and add a
@@ -182,6 +182,14 @@ def checkSection (file : String) (rows : List Row) : List String × Nat := Id.ru
         if got != want then
           bad := bad ++ [s!"{at_}: expected {collectJson want}, definition {collectJson got}"]
       | .error e => bad := bad ++ [s!"{at_}: unreadable expectation: {e}"]
+    | "collectexact" =>
+      checked := checked + 1
+      let got := r.collectExact pairs
+      match expectedCollect (row.data.getD "[]") with
+      | .ok want =>
+        if got != want then
+          bad := bad ++ [s!"{at_}: expected {collectJson want}, definition {collectJson got}"]
+      | .error e => bad := bad ++ [s!"{at_}: unreadable expectation: {e}"]
     | "list" =>
       checked := checked + 1
       let got := r.list pairs
@@ -240,17 +248,18 @@ def pick {β} [Inhabited β] (xs : List β) : Gen β := do
   return xs[← below xs.length]!
 
 /-- Keys and values, among them names that `Object.prototype` has, which
-are strings like any other. The keys sort as they are listed. A pattern's
-value is the star one time in three. A subject's is now and then the
-star's own text, which is a value like any other there. A subject, and a
-partial pattern, may have the empty string as a key, which no pattern
-has. -/
+are strings like any other. The keys sort as they are listed. The values
+have two whole numbers that come in one order as numbers and in the other
+as text, 2 and 10. A pattern's value is the star one time in three. A
+subject's is now and then the star's own text, which is a value like any
+other there. A subject, and a partial pattern, may have the empty string
+as a key, which no pattern has. -/
 def keys : List Key := ["a", "b", "c", "constructor", "d"]
 def subKeys : List Key := keys ++ ["z", ""]
 def partKeys : List Key := keys ++ keys ++ [""]
-def patVals : List Val := ["1", "2", "3", "toString", star, star]
+def patVals : List Val := ["1", "2", "10", "toString", star, star]
 def subVals : List Val :=
-  ["1", "2", "3", "toString", "1", "2", "3", "toString", "1", "2", "3", star]
+  ["1", "2", "10", "toString", "1", "2", "10", "toString", "1", "2", "10", star]
 
 /-- Some pairs, with distinct keys drawn from `ks` and values from `vs`. -/
 def somePairs (ks : List Key) (vs : List Val) (n : Nat) : Gen (List (Key × Val)) := do
@@ -281,14 +290,12 @@ def someSubject (pats : List Pattern) : Gen (List (Key × Val)) := do
 /-- The rows of one section. `gexNext` says whether the section after it
 runs with gex on. -/
 def genSection (id : Nat) (gexNext : Bool) : Gen (List String) := do
-  let mut drawn : List Pattern := []
+  -- Patterns are added in the order they are drawn: no answer depends on
+  -- the order of adding.
+  let mut pats : List Pattern := []
   for _ in List.range (1 + (← below 6)) do
     let p := canon (← somePairs keys patVals (← below 4))
-    if !(drawn.contains p) then drawn := drawn ++ [p]
-  -- Added in the order of `list`, so that the TypeScript port, which
-  -- lists the values of a key in the order they were added, lists them as
-  -- the definition does.
-  let pats := drawn.mergeSort (fun a b => decide (a.listKey ≤ b.listKey))
+    if !(pats.contains p) then pats := pats ++ [p]
   let named := pats.zipIdx.map fun (p, i) => (p, s!"S{id}P{i + 1}")
   let mut r : Router String := Router.empty
   let mut out : List String := [s!"# section {id}"]
@@ -307,23 +314,27 @@ def genSection (id : Nat) (gexNext : Bool) : Gen (List String) := do
     let s ← someSubject pats
     out := out ++ [row "find" (canon s) (showData (r.find (subjectOf s))),
       row "findexact" (canon s) (showData (r.findExact s)),
-      row "collect" (canon s) (collectJson (r.collect (subjectOf s)))]
+      row "collect" (canon s) (collectJson (r.collect (subjectOf s))),
+      row "collectexact" (canon s) (collectJson (r.collectExact s))]
   for _ in List.range 3 do
     let part ← match ← below 2 with
       | 0 => somePairs partKeys patVals (← below 3)
       | _ => do
         let p ← pick pats
         pure (p.take (← below (p.length + 1)))
-    -- Both ports list the empty pattern for any partial pattern: see the
-    -- README. So no row lists with pairs while the empty pattern holds data.
-    if part.isEmpty || (r.table []).isNone then
-      out := out ++ [row "list" (canon part) (listJson (r.list part))]
+    out := out ++ [row "list" (canon part) (listJson (r.list part))]
+  -- Patterns are left holding nothing in both ways, by remove and by an add
+  -- with no data. One time in three the pattern is drawn afresh, so that
+  -- it may never have been added, and then nothing changes.
   for _ in List.range (1 + (← below 2)) do
-    let p ← pick pats
-    -- Neither port can remove the empty pattern: see the README.
-    if !p.isEmpty then
-      r := r.remove p
+    let p ← match ← below 3 with
+      | 0 => pure (canon (← somePairs keys patVals (← below 4)))
+      | _ => pick pats
+    r := r.remove p
+    if (← below 2) == 0 then
       out := out ++ [s!"remove\t{(patternJson p).compress}"]
+    else
+      out := out ++ [row "add" p "null"]
   for _ in List.range 4 do
     let s ← someSubject pats
     out := out ++ [row "find" (canon s) (showData (r.find (subjectOf s))),

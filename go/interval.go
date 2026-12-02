@@ -288,11 +288,20 @@ func (v *intervalMatchValue) Same(other MatchValue) bool {
 	if !ok {
 		return false
 	}
-	return v.meta.n0 == o.meta.n0 &&
-		v.meta.n1 == o.meta.n1 &&
+	return sameNumber(v.meta.n0, o.meta.n0) &&
+		sameNumber(v.meta.n1, o.meta.n1) &&
 		v.meta.o0 == o.meta.o0 &&
 		v.meta.o1 == o.meta.o1 &&
 		v.meta.jo == o.meta.jo
+}
+
+// sameNumber reports whether two of an interval's numbers are the same. A
+// side that has no number, as the second of =10, has NaN for one, and NaN
+// is the same as NaN here, though not equal to it. Otherwise an interval
+// such as =10 would never be the same as itself, and adding it twice would
+// keep both.
+func sameNumber(a, b float64) bool {
+	return a == b || (math.IsNaN(a) && math.IsNaN(b))
 }
 
 func (v *intervalMatchValue) Kind() string        { return "interval" }

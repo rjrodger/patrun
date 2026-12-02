@@ -326,9 +326,10 @@ a:
     assert.deepStrictEqual(rt1.find({ p1: 'v1', p2: 'v2' }, false, true), ['r1', 'r2'])
     assert.deepStrictEqual(rt1.find({ p1: 'v1', p3: 'v3' }, false, true), ['r1', 'r3'])
 
-    // just follows matching trail
-    assert.deepStrictEqual(rt1.find({ p1: 'v1', p2: 'v2' }, true, true), ['r1', 'r2'])
-    assert.deepStrictEqual(rt1.find({ p1: 'v1', p3: 'v3' }, true, true), ['r1', 'r3'])
+    // with exact as well, only the patterns that have every key of the subject
+    assert.deepStrictEqual(rt1.find({ p1: 'v1', p2: 'v2' }, true, true), ['r2'])
+    assert.deepStrictEqual(rt1.find({ p1: 'v1', p3: 'v3' }, true, true), ['r3'])
+    assert.deepStrictEqual(rt1.find({ p1: 'v1', p2: 'v2', p3: 'v3' }, true, true), [])
 
     assert.deepStrictEqual(rt1.find({ q1: 'x' }, false, true), [])
     assert.deepStrictEqual(rt1.find({ q1: 'w1' }, false, true), ['s1'])
@@ -347,9 +348,9 @@ a:
     )
     assert.deepStrictEqual(rt1.find({ q1: 'w1', q3: 'w3' }, false, true), ['s1', 's3'])
 
-    // but exact does not follow remainders
-    assert.deepStrictEqual(rt1.find({ q1: 'w1', q2: 'w2' }, true, true), ['s1', 's2'])
-    assert.deepStrictEqual(rt1.find({ q1: 'w1', q3: 'w3' }, true, true), ['s1', 's3'])
+    // but exact gives only the pattern with both keys
+    assert.deepStrictEqual(rt1.find({ q1: 'w1', q2: 'w2' }, true, true), ['s2'])
+    assert.deepStrictEqual(rt1.find({ q1: 'w1', q3: 'w3' }, true, true), ['s3'])
 
     // add another remainder trail
     rt1.add({ q3: 'w3' }, 's5')
@@ -364,9 +365,9 @@ a:
       ['s5', 's1', 's3'].sort(),
     )
 
-    // but exact does not follow remainders
-    assert.deepStrictEqual(rt1.find({ q1: 'w1', q2: 'w2' }, true, true), ['s1', 's2'])
-    assert.deepStrictEqual(rt1.find({ q1: 'w1', q3: 'w3' }, true, true), ['s1', 's3'])
+    // but exact gives only the pattern with both keys
+    assert.deepStrictEqual(rt1.find({ q1: 'w1', q2: 'w2' }, true, true), ['s2'])
+    assert.deepStrictEqual(rt1.find({ q1: 'w1', q3: 'w3' }, true, true), ['s3'])
 
     assert.deepStrictEqual(rt1.find({ q1: 'x' }, false, true), [])
     assert.deepStrictEqual(rt1.find({ q1: 'w1' }, false, true), ['s1'])
@@ -389,8 +390,10 @@ a:
 
     assert.deepStrictEqual(rt1.find({ q1: 'x' }, false, true), ['t'])
     assert.deepStrictEqual(rt1.find({ q1: 'w1' }, false, true), ['t', 's1'])
-    assert.deepStrictEqual(rt1.find({ q1: 'x' }, true, true), ['t'])
-    assert.deepStrictEqual(rt1.find({ q1: 'w1' }, true, true), ['t', 's1'])
+    // the empty pattern is exact only for a subject with no pairs
+    assert.deepStrictEqual(rt1.find({}, true, true), ['t'])
+    assert.deepStrictEqual(rt1.find({ q1: 'x' }, true, true), [])
+    assert.deepStrictEqual(rt1.find({ q1: 'w1' }, true, true), ['s1'])
 
     // followed a remainder path (q1 removed)
     assert.deepStrictEqual(rt1.find({ q1: 'w1', q2: 'w2' }, false, true), [
@@ -464,12 +467,12 @@ a:
         },
       ])
 
-      // gex can accept a list of globs
+      // a value of the partial pattern is exact, or the star: it is no
+      // glob, and an array is a value that no pattern has
       found = rt1.list({ p1: 'v1', p2: ['v2a', 'v2b', 'not-a-value'] })
-      assert.deepStrictEqual(found, [
-        { match: { p1: 'v1', p2: 'v2a' }, data: 'r1', find: undefined },
-        { match: { p1: 'v1', p2: 'v2b' }, data: 'r2', find: undefined },
-      ])
+      assert.deepStrictEqual(found, [])
+      found = rt1.list({ p1: 'v1', p2: 'v2*' })
+      assert.deepStrictEqual(found, [])
     }
   }
 
@@ -1309,9 +1312,11 @@ a:
     assert.equal(p1.findexact({ a: 1, b: 2 }), 'AB')
     assert.equal(p1.findexact({ c: 3 }), 'C')
 
-    // exact with collect keeps to the first trail
-    assert.deepStrictEqual(p1.find({ a: 1, c: 3 }, true, true), ['C'])
-    assert.deepStrictEqual(p1.find({ a: 1, b: 2, c: 3 }, true, true), ['AB'])
+    // exact with collect gives every pattern that matches every key
+    assert.deepStrictEqual(p1.find({ a: 1, c: 3 }, true, true), [])
+    assert.deepStrictEqual(p1.find({ a: 1, b: 2, c: 3 }, true, true), [])
+    assert.deepStrictEqual(p1.find({ a: 1, b: 2 }, true, true), ['AB'])
+    assert.deepStrictEqual(p1.find({ c: 3 }, true, true), ['C'])
   })
 
   it('most-specific-gex', async () => {
