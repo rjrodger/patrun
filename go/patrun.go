@@ -393,42 +393,39 @@ func (p *Patrun) addMV(km *keymap, key string, mv MatchValue) *keymap {
 	return newKM
 }
 
-// mvRank gives what places a matcher's value among those of one key, as
-// numbers to compare one by one, the smaller first. A glob's begins with 0
-// and an interval's with 1, so every glob comes before every interval.
-func mvRank(mv MatchValue) []float64 {
-	switch v := mv.(type) {
-	case *gexMatchValue:
-		return v.rank
-	case *intervalMatchValue:
-		return v.rank
-	}
-	return nil
-}
-
 // mvLess reports whether one matcher's value comes before another for the
 // same key. Of two that match a query's value the one that comes first
 // wins, and the order is fixed by the values alone, so no answer depends on
-// the order of adding.
+// the order of adding. Every glob comes before every interval.
 func mvLess(a, b MatchValue) bool {
-	ra, rb := mvRank(a), mvRank(b)
-	for i := 0; i < len(ra) && i < len(rb); i++ {
-		if ra[i] < rb[i] {
-			return true
+	ia, aiv := a.(*intervalMatchValue)
+	ib, biv := b.(*intervalMatchValue)
+
+	if aiv != biv {
+		return biv
+	}
+
+	// Two intervals that the numbers they take do not tell apart come in an
+	// order of their tests and numbers, and not of their text, as one
+	// interval can be written in more than one way.
+	if aiv {
+		if c := placeCompare(ia.place, ib.place); c != 0 {
+			return c < 0
 		}
-		if rb[i] < ra[i] {
-			return false
+		return metaCompare(ia.meta, ib.meta) < 0
+	}
+
+	ga, aok := a.(*gexMatchValue)
+	gb, bok := b.(*gexMatchValue)
+	if aok && bok {
+		for i := range ga.rank {
+			if ga.rank[i] != gb.rank[i] {
+				return ga.rank[i] < gb.rank[i]
+			}
 		}
 	}
 
-	// Two globs alike in every count come in the order of their text. Two
-	// intervals come in an order of their tests and numbers, and not of
-	// their text, as one interval can be written in more than one way.
-	ia, aok := a.(*intervalMatchValue)
-	ib, bok := b.(*intervalMatchValue)
-	if aok && bok {
-		return metaCompare(ia.meta, ib.meta) < 0
-	}
+	// Two globs alike in every count come in the order of their text.
 	return a.Fix() < b.Fix()
 }
 
@@ -999,7 +996,7 @@ func (m *GexMatcher) Make(key, fix string) (MatchValue, bool) {
 	// would panic.
 	if fix != star && strings.ContainsAny(fix, "*?") && utf8.ValidString(fix) {
 		g := gex.New(fix)
-		return &gexMatchValue{fix: fix, g: g, rank: append([]float64{0}, globRank(fix)...)}, true
+		return &gexMatchValue{fix: fix, g: g, rank: globRank(fix)}, true
 	}
 	return nil, false
 }

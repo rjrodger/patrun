@@ -14,7 +14,7 @@ exports.decimal = decimal;
 exports.mvcmp = mvcmp;
 exports.globrank = globrank;
 exports.intervalpieces = intervalpieces;
-exports.intervalrank = intervalrank;
+exports.intervalplace = intervalplace;
 const gex_1 = require("gex");
 // A map with no prototype, so that reading a member it lacks never finds
 // one that other code has added to Object.prototype.
@@ -71,32 +71,42 @@ function decimal(text) {
 // takes the other takes too, the one comes first. The order is fixed by
 // the values alone, so no answer depends on the order of adding.
 //
-// A value's place is a list of numbers, compared item by item, the
-// smaller first, and then a last test that tells any two values apart.
-const ranks = new WeakMap();
-function rankof(mv) {
-    let rank = ranks.get(mv);
+// What places a value is worked out once, when it is first compared.
+const globranks = new WeakMap();
+const places = new WeakMap();
+function globrankof(mv) {
+    let rank = globranks.get(mv);
     if (void 0 === rank) {
-        rank = 'interval' === mv.kind ? [1].concat(intervalrank(mv.meta)) :
-            [0].concat(globrank(mv.fix));
-        ranks.set(mv, rank);
+        globranks.set(mv, rank = globrank(mv.fix));
     }
     return rank;
 }
-function mvcmp(a, b) {
-    let ra = rankof(a);
-    let rb = rankof(b);
-    for (let i = 0; i < ra.length && i < rb.length; i++) {
-        if (ra[i] < rb[i])
-            return -1;
-        if (rb[i] < ra[i])
-            return 1;
+function placeof(mv) {
+    let place = places.get(mv);
+    if (void 0 === place) {
+        places.set(mv, place = intervalplace(mv.meta));
     }
-    // Two globs alike in every count come in the order of their text. Two
-    // intervals come in an order of their tests and numbers, and not of
-    // their text, as one interval can be written in more than one way.
-    return 'interval' === a.kind && 'interval' === b.kind ?
-        metacmp(a.meta, b.meta) : codecmp('' + a.fix, '' + b.fix);
+    return place;
+}
+function mvcmp(a, b) {
+    let aiv = 'interval' === a.kind;
+    let biv = 'interval' === b.kind;
+    if (aiv !== biv)
+        return aiv ? 1 : -1;
+    // Two intervals that the numbers they take do not tell apart come in an
+    // order of their tests and numbers, and not of their text, as one
+    // interval can be written in more than one way.
+    if (aiv) {
+        return placecmp(placeof(a), placeof(b)) || metacmp(a.meta, b.meta);
+    }
+    let ra = globrankof(a);
+    let rb = globrankof(b);
+    for (let i = 0; i < ra.length; i++) {
+        if (ra[i] !== rb[i])
+            return ra[i] < rb[i] ? -1 : 1;
+    }
+    // Two globs alike in every count come in the order of their text.
+    return codecmp('' + a.fix, '' + b.fix);
 }
 // What places a glob: how many of its characters are fixed, and how many
 // ?s and *s it has, as gex reads it. A * is any run of characters and a ?
@@ -174,32 +184,85 @@ function intervalpieces(meta) {
     }
     return join(out);
 }
-// What places an interval, from the numbers it takes. First by kind: a
-// set with two ends, one number alone among them; then a set that goes on
-// for ever one way, such as >10; then one that goes on for ever both ways
-// and leaves a gap, such as <10||>20; and last every number.
-//
-// With two ends, the shorter comes first. One way for ever, a set that
-// goes up comes before one that goes down, and then the one that starts
-// further along: >20 before >10, and <10 before <20. With a gap, the
-// longer gap comes first. Then, in each kind, the set with fewer of its
-// ends taken: (10,20), then [10,20), then [10,20].
-function intervalrank(meta) {
+function intervalplace(meta) {
     let pieces = intervalpieces(meta);
     let up = pieces.some(p => Infinity === p[1]);
     let down = pieces.some(p => -Infinity === p[0]);
-    // One number alone has one end.
-    let ends = pieces.reduce((n, p) => n + (p[0] === p[1] ? 1 : p[2] + p[3]), 0);
+    let place = {
+        kind: 3,
+        lo: 0,
+        hi: 0,
+        way: 0,
+        start: 0,
+        ends: pieces.reduce((n, p) => n + (p[0] === p[1] ? 1 : p[2] + p[3]), 0),
+    };
     if (!up && !down) {
-        return [0, pieces.reduce((n, p) => n + (p[1] - p[0]), 0), ends, 0];
+        // At most one piece is longer than a single number.
+        let span = pieces.find(p => p[0] !== p[1]);
+        place.kind = 0;
+        place.lo = span ? span[0] : 0;
+        place.hi = span ? span[1] : 0;
     }
-    if (up !== down) {
+    else if (up !== down) {
         let ray = pieces[up ? pieces.length - 1 : 0];
-        return [1, up ? 0 : 1, up ? -ray[0] : ray[1], ends];
+        place.kind = 1;
+        place.way = up ? 0 : 1;
+        place.start = up ? -ray[0] : ray[1];
     }
-    if (1 === pieces.length)
-        return [3, 0, 0, 0];
-    return [2, pieces[0][1] - pieces[1][0], ends, 0];
+    else if (1 < pieces.length) {
+        place.kind = 2;
+        place.lo = pieces[0][1];
+        place.hi = pieces[1][0];
+    }
+    else {
+        place.ends = 0;
+    }
+    return place;
+}
+function placecmp(a, b) {
+    return a.kind - b.kind ||
+        (0 === a.kind ? spancmp(a.lo, a.hi, b.lo, b.hi) :
+            1 === a.kind ? (a.way - b.way || numcmp(a.start, b.start)) :
+                2 === a.kind ? spancmp(b.lo, b.hi, a.lo, a.hi) :
+                    0) ||
+        a.ends - b.ends;
+}
+// Which of two stretches of numbers is the shorter, exactly. The length of
+// a stretch is hi less lo, and that sum may not be a number that can be
+// held: two lengths that differ can round to the same number, as those of
+// [0,1] and [1e-17,1] do, and a long one can round to infinity. A longer
+// length never rounds to less than a shorter one, so lengths that round
+// apart are apart that way. Lengths that round the same are compared
+// again as whole numbers, which are exact.
+function spancmp(alo, ahi, blo, bhi) {
+    let alen = ahi - alo;
+    let blen = bhi - blo;
+    if (alen < blen)
+        return -1;
+    if (blen < alen)
+        return 1;
+    if (alo === blo && ahi === bhi)
+        return 0;
+    let diff = whole(ahi) - whole(alo) - whole(bhi) + whole(blo);
+    return diff < 0 ? -1 : 0 < diff ? 1 : 0;
+}
+// A number as a whole number of the smallest steps that a number can be
+// told apart by, which are 2 to the power of -1074. Every number that can
+// be held is a whole number of them, so sums of these are exact. They are
+// too large to be numbers themselves, and are held as BigInts.
+const BigWhole = globalThis.BigInt;
+const bits = new DataView(new ArrayBuffer(8));
+function whole(n) {
+    bits.setFloat64(0, n);
+    let top = bits.getUint32(0);
+    let power = (top >>> 20) & 0x7ff;
+    let digits = BigWhole(top & 0xfffff) * BigWhole(4294967296) +
+        BigWhole(bits.getUint32(4));
+    // A number that is not among the very smallest has a leading 1 that is
+    // not written among its digits.
+    let size = 0 === power ? digits :
+        (digits + BigWhole(4503599627370496)) * BigWhole(2) ** BigWhole(power - 1);
+    return top >>> 31 ? -size : size;
 }
 // A fixed order of two intervals that the numbers they take do not tell
 // apart: their numbers, the lower first, and then their tests.

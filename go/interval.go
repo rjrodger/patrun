@@ -3,6 +3,7 @@ package patrun
 import (
 	"encoding/json"
 	"math"
+	"math/big"
 	"regexp"
 	"sort"
 	"strconv"
@@ -119,7 +120,7 @@ type intervalMatchValue struct {
 	fix    string
 	check  func(float64) bool
 	meta   intervalMeta
-	rank   []float64
+	place  intervalPlace
 	keymap *keymap
 }
 
@@ -286,7 +287,7 @@ func (m *IntervalMatcher) Make(key, fix string) (MatchValue, bool) {
 		fix:   fix,
 		check: check,
 		meta:  meta,
-		rank:  append([]float64{1}, intervalRank(meta)...),
+		place: placeOf(meta),
 	}, true
 }
 
@@ -418,59 +419,143 @@ func intervalPieces(meta intervalMeta) []piece {
 	return joinPieces(out)
 }
 
-// intervalRank gives what places an interval, from the numbers it takes, as
-// numbers to compare one by one, the smaller first. First by kind: a set
-// with two ends, one number alone among them; then a set that goes on for
-// ever one way, such as >10; then one that goes on for ever both ways and
-// leaves a gap, such as <10||>20; and last every number.
+// intervalPlace is what places an interval, from the numbers it takes. First
+// by kind: a set with two ends, one number alone among them; then a set that
+// goes on for ever one way, such as >10; then one that goes on for ever both
+// ways and leaves a gap, such as <10||>20; and last every number.
 //
 // With two ends, the shorter comes first. One way for ever, a set that goes
 // up comes before one that goes down, and then the one that starts further
 // along: >20 before >10, and <10 before <20. With a gap, the longer gap
 // comes first. Then, in each kind, the set with fewer of its ends taken:
 // (10,20), then [10,20), then [10,20].
-func intervalRank(meta intervalMeta) []float64 {
+type intervalPlace struct {
+	// 0 two ends, 1 one way for ever, 2 a gap, 3 every number.
+	kind int
+
+	// With two ends, the ends of the set, or 0 and 0 if it is no longer
+	// than a number or two. With a gap, the ends of the gap.
+	lo, hi float64
+
+	// One way for ever: 0 for up and 1 for down, and where the set starts,
+	// as a number that is smaller the further along it is.
+	way   int
+	start float64
+
+	// How many of its ends the set takes. One number alone has one end.
+	ends int
+}
+
+func placeOf(meta intervalMeta) intervalPlace {
 	pieces := intervalPieces(meta)
 
+	place := intervalPlace{kind: 3}
 	up, down := false, false
-	ends, length := 0.0, 0.0
-	for _, p := range pieces {
+	var span *piece
+
+	for i := range pieces {
+		p := &pieces[i]
 		if math.IsInf(p.hi, 1) {
 			up = true
 		}
 		if math.IsInf(p.lo, -1) {
 			down = true
 		}
-		// One number alone has one end.
 		if p.lo == p.hi {
-			ends++
-		} else {
-			if p.loin {
-				ends++
-			}
-			if p.hiin {
-				ends++
-			}
-			length += p.hi - p.lo
+			place.ends++
+			continue
+		}
+		if p.loin {
+			place.ends++
+		}
+		if p.hiin {
+			place.ends++
+		}
+		// At most one piece of a set with two ends is longer than a
+		// single number.
+		if span == nil {
+			span = p
 		}
 	}
 
-	if !up && !down {
-		return []float64{0, length, ends, 0}
-	}
-
-	if up != down {
+	switch {
+	case !up && !down:
+		place.kind = 0
+		if span != nil {
+			place.lo, place.hi = span.lo, span.hi
+		}
+	case up != down:
+		place.kind = 1
 		if up {
-			return []float64{1, 0, -pieces[len(pieces)-1].lo, ends}
+			place.start = -pieces[len(pieces)-1].lo
+		} else {
+			place.way = 1
+			place.start = pieces[0].hi
 		}
-		return []float64{1, 1, pieces[0].hi, ends}
+	case len(pieces) > 1:
+		place.kind = 2
+		place.lo, place.hi = pieces[0].hi, pieces[1].lo
+	default:
+		place.ends = 0
 	}
 
-	if len(pieces) == 1 {
-		return []float64{3, 0, 0, 0}
+	return place
+}
+
+func placeCompare(a, b intervalPlace) int {
+	if a.kind != b.kind {
+		return a.kind - b.kind
 	}
 
-	return []float64{2, pieces[0].hi - pieces[1].lo, ends, 0}
+	c := 0
+	switch a.kind {
+	case 0:
+		c = spanCompare(a.lo, a.hi, b.lo, b.hi)
+	case 1:
+		if c = a.way - b.way; c == 0 {
+			c = numCompare(a.start, b.start)
+		}
+	case 2:
+		c = spanCompare(b.lo, b.hi, a.lo, a.hi)
+	}
+	if c != 0 {
+		return c
+	}
+
+	return a.ends - b.ends
+}
+
+// spanCompare says which of two stretches of numbers is the shorter,
+// exactly. The length of a stretch is hi less lo, and that sum may not be a
+// number that a float64 can hold: two lengths that differ can round to the
+// same number, as those of [0,1] and [1e-17,1] do, and a long one can round
+// to infinity. A longer length never rounds to less than a shorter one, so
+// lengths that round apart are apart that way. Lengths that round the same
+// are compared again with enough digits to be exact.
+func spanCompare(alo, ahi, blo, bhi float64) int {
+	alen, blen := ahi-alo, bhi-blo
+
+	if alen < blen {
+		return -1
+	}
+	if blen < alen {
+		return 1
+	}
+	if alo == blo && ahi == bhi {
+		return 0
+	}
+
+	// Every float64 is a whole number of steps of 2 to the power of -1074,
+	// and none is as large as 2 to the power of 1024, so 2200 binary
+	// digits hold any sum of four of them exactly.
+	exact := func(n float64) *big.Float {
+		return new(big.Float).SetPrec(2200).SetFloat64(n)
+	}
+	diff := exact(ahi)
+	diff.Sub(diff, exact(alo))
+	diff.Sub(diff, exact(bhi))
+	diff.Add(diff, exact(blo))
+	return diff.Sign()
 }
 
 // A fixed order of two intervals that the numbers they take do not tell

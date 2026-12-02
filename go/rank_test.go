@@ -1,7 +1,6 @@
 package patrun
 
 import (
-	"fmt"
 	"math"
 	"math/rand"
 	"sort"
@@ -319,34 +318,143 @@ func TestMatcherKindsInOrder(t *testing.T) {
 		}
 	}
 
-	// The same places as the TypeScript port gives.
-	ranks := []struct {
+	// What places each: its kind, and what measures it within its kind, as
+	// the TypeScript port gives them.
+	places := []struct {
 		text string
-		want []float64
+		want intervalPlace
 	}{
-		{"[10,20]", []float64{0, 10, 2, 0}},
-		{"(10,20)", []float64{0, 10, 0, 0}},
-		{"=15", []float64{0, 0, 1, 0}},
-		{"=1||=2", []float64{0, 0, 2, 0}},
-		{">10", []float64{1, 0, -10, 0}},
-		{">=10", []float64{1, 0, -10, 1}},
-		{"<10", []float64{1, 1, 10, 0}},
-		{"<10||>20", []float64{2, -10, 0, 0}},
-		{"<=10||>20", []float64{2, -10, 1, 0}},
-		{"<10||>5", []float64{3, 0, 0, 0}},
-		{"<10||>=10", []float64{3, 0, 0, 0}},
+		{"[10,20]", intervalPlace{kind: 0, lo: 10, hi: 20, ends: 2}},
+		{"(10,20)", intervalPlace{kind: 0, lo: 10, hi: 20, ends: 0}},
+		{"=15", intervalPlace{kind: 0, ends: 1}},
+		{"=1||=2", intervalPlace{kind: 0, ends: 2}},
+		{">10", intervalPlace{kind: 1, way: 0, start: -10, ends: 0}},
+		{">=10", intervalPlace{kind: 1, way: 0, start: -10, ends: 1}},
+		{"<10", intervalPlace{kind: 1, way: 1, start: 10, ends: 0}},
+		{"<10||>20", intervalPlace{kind: 2, lo: 10, hi: 20, ends: 0}},
+		{"<=10||>20", intervalPlace{kind: 2, lo: 10, hi: 20, ends: 1}},
+		{"<10||>5", intervalPlace{kind: 3}},
+		{"<10||>=10", intervalPlace{kind: 3}},
 		// No number at all.
-		{">20&<10", []float64{0, 0, 0, 0}},
+		{">20&<10", intervalPlace{kind: 0}},
 	}
-	for _, c := range ranks {
+	for _, c := range places {
 		mv, ok := im.Make("k", c.text)
 		if !ok {
 			t.Fatalf("%s is not an interval", c.text)
 		}
-		got := intervalRank(mv.(*intervalMatchValue).meta)
-		if fmt.Sprint(got) != fmt.Sprint(c.want) {
-			t.Errorf("intervalRank(%s): expected %v, got %v", c.text, c.want, got)
+		if got := placeOf(mv.(*intervalMatchValue).meta); got != c.want {
+			t.Errorf("placeOf(%s): expected %+v, got %+v", c.text, c.want, got)
 		}
+	}
+}
+
+// The length of an interval is one end less the other, and that is not
+// always a number that a float64 can hold. The lengths of [0,1] and
+// [1e-17,1] round to the same number, and those of intervals with very large
+// ends round to infinity. The narrower still comes first: such lengths are
+// compared exactly.
+func TestIntervalLengthsThatRoundTheSame(t *testing.T) {
+	sp := func(v string) *string { return &v }
+
+	cases := []struct {
+		broad, narrow, probe string
+	}{
+		{"[0,1]", "[1e-17,1]", "0.5"},
+		// ... though it takes more of its ends.
+		{"(0,1]", "[1e-17,1]", "0.5"},
+		// Lengths too large to hold.
+		{"[-1.5e308,1.5e308]", "[-1e308,1e308]", "0"},
+		// With a gap, the longer gap is the narrower set.
+		{"<-1e17||>1", "<-1e17||>2", "5"},
+		// Lengths that are the same exactly still fall to the ends taken.
+		{"[1e17,2e17]", "(1e17,2e17)", "1.5e17"},
+	}
+	for _, c := range cases {
+		for _, order := range [][2]string{{c.broad, c.narrow}, {c.narrow, c.broad}} {
+			pm := New(Options{Interval: true})
+			pm.Add(map[string]string{"x": order[0]}, sp(order[0]))
+			pm.Add(map[string]string{"x": order[1]}, sp(order[1]))
+			got := strings.Join(pm.Collect(map[string]string{"x": c.probe}), " then ")
+			if got != c.narrow+" then "+c.broad {
+				t.Errorf("added %s and %s: expected %s then %s, got %s", order[0], order[1], c.narrow, c.broad, got)
+			}
+		}
+	}
+
+	// Every interval of these forms over numbers that are far apart, very
+	// close together, very large and very small. Where one takes only
+	// numbers that the other takes too, it comes first. Which is inside
+	// which is worked out from their ends, with no sums at all.
+	numbers := []string{
+		"-1.5e308", "-1e308", "-1e17", "-1", "-1e-17", "-5e-324", "0", "5e-324",
+		"1e-300", "1e-17", "0.1", "0.3", "1", "1.0000000000000002", "2", "1e17",
+		"100000000000000016", "1e308", "1.5e308",
+	}
+	var texts []string
+	for ai, a := range numbers {
+		texts = append(texts, ">"+a, ">="+a, "<"+a, "<="+a, "="+a)
+		for _, b := range numbers[ai+1:] {
+			texts = append(texts, "["+a+","+b+"]", "("+a+","+b+")", "["+a+","+b+")",
+				"("+a+","+b+"]", "<"+a+"||>"+b, "<="+a+"||>="+b)
+		}
+	}
+
+	// Whether every number of one set of pieces is in another.
+	inside := func(as, bs []piece) bool {
+		for _, a := range as {
+			found := false
+			for _, b := range bs {
+				if (b.lo < a.lo || (b.lo == a.lo && (b.loin || !a.loin))) &&
+					(a.hi < b.hi || (a.hi == b.hi && (b.hiin || !a.hiin))) {
+					found = true
+				}
+			}
+			if !found {
+				return false
+			}
+		}
+		return true
+	}
+
+	type item struct {
+		text   string
+		mv     *intervalMatchValue
+		pieces []piece
+	}
+	var items []item
+	m := &IntervalMatcher{}
+	for _, text := range texts {
+		made, ok := m.Make("k", text)
+		if !ok {
+			t.Fatalf("%s is not an interval", text)
+		}
+		mv := made.(*intervalMatchValue)
+		items = append(items, item{text, mv, intervalPieces(mv.meta)})
+	}
+
+	nested := 0
+	for i := range items {
+		for j := i + 1; j < len(items); j++ {
+			a, b := items[i], items[j]
+			ab, ba := mvLess(a.mv, b.mv), mvLess(b.mv, a.mv)
+			if ab == ba {
+				t.Fatalf("%s and %s do not come one way or the other", a.text, b.text)
+			}
+
+			ainb, bina := inside(a.pieces, b.pieces), inside(b.pieces, a.pieces)
+			if ainb != bina {
+				nested++
+				if (ainb && !ab) || (bina && !ba) {
+					t.Fatalf("of %s and %s the broader comes first", a.text, b.text)
+				}
+			}
+		}
+	}
+
+	// The TypeScript port's test finds the same two numbers.
+	if len(items) != 1121 || nested != 218500 {
+		t.Errorf("expected 1121 intervals and 218500 pairs with one inside the other, got %d and %d", len(items), nested)
 	}
 }
 

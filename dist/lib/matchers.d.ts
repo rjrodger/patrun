@@ -23,7 +23,15 @@ export declare function mvcmp(a: MatchValue, b: MatchValue): number;
 export declare function globrank(fix: string): number[];
 type Piece = [number, number, number, number];
 export declare function intervalpieces(meta: any): Piece[];
-export declare function intervalrank(meta: any): number[];
+export interface Place {
+    kind: number;
+    lo: number;
+    hi: number;
+    way: number;
+    start: number;
+    ends: number;
+}
+export declare function intervalplace(meta: any): Place;
 export declare class GexMatcher implements Matcher {
     constructor();
     make(key: string, fix: any): MatchValue | undefined;

@@ -268,21 +268,190 @@ describe('rank', function () {
       assert.ok(Matchers.mvcmp(ivs[i - 1], ivs[i]) < 0, ivs[i].fix)
     }
 
-    var rank = (text) => Matchers.intervalrank(im.make('k', text).meta)
-    assert.deepStrictEqual(rank('[10,20]'), [0, 10, 2, 0])
-    assert.deepStrictEqual(rank('(10,20)'), [0, 10, 0, 0])
-    assert.deepStrictEqual(rank('=15'), [0, 0, 1, 0])
-    assert.deepStrictEqual(rank('=1||=2'), [0, 0, 2, 0])
-    assert.deepStrictEqual(rank('>10'), [1, 0, -10, 0])
-    assert.deepStrictEqual(rank('>=10'), [1, 0, -10, 1])
-    assert.deepStrictEqual(rank('<10'), [1, 1, 10, 0])
-    assert.deepStrictEqual(rank('<10||>20'), [2, -10, 0, 0])
-    assert.deepStrictEqual(rank('<=10||>20'), [2, -10, 1, 0])
-    assert.deepStrictEqual(rank('<10||>5'), [3, 0, 0, 0])
-    assert.deepStrictEqual(rank('<10||>=10'), [3, 0, 0, 0])
+    // What places each: its kind, and what measures it within its kind.
+    var place = (text) => Matchers.intervalplace(im.make('k', text).meta)
+    var at = (kind, lo, hi, way, start, ends) => ({
+      kind,
+      lo,
+      hi,
+      way,
+      start,
+      ends,
+    })
+
+    assert.deepStrictEqual(place('[10,20]'), at(0, 10, 20, 0, 0, 2))
+    assert.deepStrictEqual(place('(10,20)'), at(0, 10, 20, 0, 0, 0))
+    assert.deepStrictEqual(place('=15'), at(0, 0, 0, 0, 0, 1))
+    assert.deepStrictEqual(place('=1||=2'), at(0, 0, 0, 0, 0, 2))
+    assert.deepStrictEqual(place('>10'), at(1, 0, 0, 0, -10, 0))
+    assert.deepStrictEqual(place('>=10'), at(1, 0, 0, 0, -10, 1))
+    assert.deepStrictEqual(place('<10'), at(1, 0, 0, 1, 10, 0))
+    assert.deepStrictEqual(place('<10||>20'), at(2, 10, 20, 0, 0, 0))
+    assert.deepStrictEqual(place('<=10||>20'), at(2, 10, 20, 0, 0, 1))
+    assert.deepStrictEqual(place('<10||>5'), at(3, 0, 0, 0, 0, 0))
+    assert.deepStrictEqual(place('<10||>=10'), at(3, 0, 0, 0, 0, 0))
 
     // No number at all: >20&<10.
-    assert.deepStrictEqual(rank('>20&<10'), [0, 0, 0, 0])
+    assert.deepStrictEqual(place('>20&<10'), at(0, 0, 0, 0, 0, 0))
+  })
+
+  it('lengths-that-round-the-same', async () => {
+    // The length of an interval is one end less the other, and that is
+    // not always a number that can be held. The lengths of [0,1] and
+    // [1e-17,1] round to the same number, and those of intervals with very
+    // large ends round to infinity. The narrower still comes first: such
+    // lengths are compared exactly.
+    function collected(texts, probe) {
+      var out = []
+      ;[texts, texts.slice().reverse()].forEach(function (order) {
+        var pm = Patrun({ interval: true })
+        order.forEach((text) => pm.add({ x: text }, text))
+        out.push(pm.find({ x: probe }, false, true))
+      })
+      assert.deepStrictEqual(out[0], out[1])
+      return out[0]
+    }
+
+    assert.deepStrictEqual(collected(['[0,1]', '[1e-17,1]'], '0.5'), [
+      '[1e-17,1]',
+      '[0,1]',
+    ])
+
+    // ... though it takes more of its ends.
+    assert.deepStrictEqual(collected(['(0,1]', '[1e-17,1]'], '0.5'), [
+      '[1e-17,1]',
+      '(0,1]',
+    ])
+
+    // Lengths too large to hold.
+    assert.deepStrictEqual(
+      collected(['[-1.5e308,1.5e308]', '[-1e308,1e308]'], '0'),
+      ['[-1e308,1e308]', '[-1.5e308,1.5e308]'],
+    )
+
+    // With a gap, the longer gap is the narrower set.
+    assert.deepStrictEqual(collected(['<-1e17||>1', '<-1e17||>2'], '5'), [
+      '<-1e17||>2',
+      '<-1e17||>1',
+    ])
+
+    // Lengths that are the same exactly still fall to the ends taken.
+    assert.deepStrictEqual(
+      collected(['[1e17,2e17]', '(1e17,2e17)'], '1.5e17'),
+      ['(1e17,2e17)', '[1e17,2e17]'],
+    )
+
+    // Every interval of these forms over numbers that are far apart, very
+    // close together, very large and very small. Where one takes only
+    // numbers that the other takes too, it comes first. Which is inside
+    // which is worked out from their ends, with no sums at all.
+    var numbers = [
+      '-1.5e308',
+      '-1e308',
+      '-1e17',
+      '-1',
+      '-1e-17',
+      '-5e-324',
+      '0',
+      '5e-324',
+      '1e-300',
+      '1e-17',
+      '0.1',
+      '0.3',
+      '1',
+      '1.0000000000000002',
+      '2',
+      '1e17',
+      '100000000000000016',
+      '1e308',
+      '1.5e308',
+    ]
+    var texts = []
+    numbers.forEach(function (a, ai) {
+      texts.push('>' + a, '>=' + a, '<' + a, '<=' + a, '=' + a)
+      numbers.slice(ai + 1).forEach(function (b) {
+        texts.push(
+          '[' + a + ',' + b + ']',
+          '(' + a + ',' + b + ')',
+          '[' + a + ',' + b + ')',
+        )
+        texts.push(
+          '(' + a + ',' + b + ']',
+          '<' + a + '||>' + b,
+          '<=' + a + '||>=' + b,
+        )
+      })
+    })
+
+    // Whether every number of one set of pieces is in another.
+    function inside(as, bs) {
+      return as.every((a) =>
+        bs.some(
+          (b) =>
+            (b[0] < a[0] || (b[0] === a[0] && (b[2] || !a[2]))) &&
+            (a[1] < b[1] || (a[1] === b[1] && (b[3] || !a[3]))),
+        ),
+      )
+    }
+
+    var items = texts.map(function (text) {
+      var mv = im.make('k', text)
+      assert.ok(mv, text)
+      return { text: text, mv: mv, pieces: Matchers.intervalpieces(mv.meta) }
+    })
+
+    assert.equal(items.length, 1121)
+
+    var nested = 0
+
+    for (var i = 0; i < items.length; i++) {
+      for (var j = i + 1; j < items.length; j++) {
+        var a = items[i]
+        var b = items[j]
+        var ab = Matchers.mvcmp(a.mv, b.mv)
+        var ba = Matchers.mvcmp(b.mv, a.mv)
+
+        assert.ok(
+          0 !== ab && Math.sign(ab) === -Math.sign(ba),
+          a.text + ' ' + b.text,
+        )
+
+        var ainb = inside(a.pieces, b.pieces)
+        var bina = inside(b.pieces, a.pieces)
+
+        if (ainb !== bina) {
+          nested++
+          if (!(ainb ? ab < 0 : ba < 0)) {
+            assert.fail(
+              (ainb ? a.text : b.text) +
+                ' is inside ' +
+                (ainb ? b.text : a.text),
+            )
+          }
+        }
+      }
+    }
+
+    assert.equal(nested, 218500)
+
+    // The order is one order: over a sample, whatever comes before a
+    // second that comes before a third comes before the third.
+    var sample = items.filter((item, at) => 0 === at % 9)
+    sample.forEach(function (x) {
+      sample.forEach(function (y) {
+        sample.forEach(function (z) {
+          if (
+            Matchers.mvcmp(x.mv, y.mv) < 0 &&
+            Matchers.mvcmp(y.mv, z.mv) < 0
+          ) {
+            assert.ok(
+              Matchers.mvcmp(x.mv, z.mv) < 0,
+              [x.text, y.text, z.text].join(' '),
+            )
+          }
+        })
+      })
+    })
   })
 
   it('any-order-of-adding', async () => {

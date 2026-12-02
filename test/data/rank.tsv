@@ -242,6 +242,27 @@ collect	{"n":"15"}	["RANGE","OVER","UP-TO"]
 list	{"n":">10"}	[{"match":{"n":"> 10.0"},"data":"OVER"}]
 clear	{}		{"interval":true}
 
+# The lengths of [0,1] and [1e-17,1] round to the same number, and the
+# narrower still comes first, though it takes more of its ends than (0,1]
+add	{"n":"[0,1]"}	WHOLE
+add	{"n":"(0,1]"}	OPEN-BELOW
+add	{"n":"[1e-17,1]"}	A-LITTLE-LESS
+find	{"n":"0.5"}	A-LITTLE-LESS
+find	{"n":"0"}	WHOLE
+find	{"n":"1e-18"}	OPEN-BELOW
+collect	{"n":"0.5"}	["A-LITTLE-LESS","OPEN-BELOW","WHOLE"]
+clear	{}		{"interval":true}
+
+# Lengths too large to be numbers, and a gap whose length rounds
+add	{"n":"[-1.5e308,1.5e308]"}	WIDER
+add	{"n":"[-1e308,1e308]"}	WIDE
+add	{"n":"<-1e17||>1"}	SHORT-GAP
+add	{"n":"<-1e17||>2"}	LONG-GAP
+collect	{"n":"5"}	["WIDE","WIDER","LONG-GAP","SHORT-GAP"]
+collect	{"n":"1.5"}	["WIDE","WIDER","SHORT-GAP"]
+find	{"n":"1.2e308"}	WIDER
+clear	{}		{"interval":true}
+
 # An exact value, then the intervals, then the star
 add	{"n":"*"}	STAR
 add	{"n":">10"}	OVER
