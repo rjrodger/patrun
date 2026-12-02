@@ -481,11 +481,13 @@ pm.list().map((entry) => entry.data)
 Pass `true` as the second argument to list only the patterns that
 have no other keys than the partial pattern's.
 
-A value that is asked for is looked up, however many values its key
-has. A key that is not asked for, or is asked for with `'*'`, has each
-of its values looked into: `pm.list({ b: 1 })` walks every value of `a`
-to find the patterns that have `b`. A branch whose patterns have too
-few pairs for those still asked for is left.
+An exact value that is asked for is looked up, however many values its
+key has. A glob or an interval that is asked for is looked for among
+those of its key, one at a time. A key that is not asked for, or is
+asked for with `'*'`, has each of its values looked into:
+`pm.list({ b: 1 })` walks every value of `a` to find the patterns that
+have `b`. A branch whose patterns have too few pairs for those still
+asked for is left.
 
 ### Get the data of one pattern
 

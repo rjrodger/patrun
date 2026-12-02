@@ -5,8 +5,8 @@ own list in [CHANGELOG.md](../CHANGELOG.md).
 
 ## 0.3.0
 
-A new method, `Get`, and a `List` that looks up the values it is asked
-for. No answer of 0.2.0 changes.
+A new method, `Get`, and a `List` that looks up the exact values it is
+asked for. No answer of 0.2.0 changes.
 
 ```sh
 go get github.com/rjrodger/patrun/go@v0.3.0
@@ -34,10 +34,12 @@ go get github.com/rjrodger/patrun/go@v0.3.0
 
 `List` gives the same patterns in the same order.
 
-- A value that is asked for is looked up. 0.2.0 sorted every value of
-  the key and went through them all, and copied two maps at every
-  value. Listing one pattern in a matcher of 10,000 took 2 ms, and
-  takes under a millionth of a second.
+- An exact value that is asked for is looked up. 0.2.0 sorted every
+  value of the key and went through them all, and copied two maps at
+  every value. Listing one pattern in a matcher of 10,000 took 2 ms,
+  and takes under a millionth of a second. A glob or an interval that
+  is asked for is still looked for among those of its key, one at a
+  time.
 - `List` follows the patterns that share no key in a loop, and keeps
   one list of the pairs on its way. Listing every pattern of 10,000
   takes about half the time.

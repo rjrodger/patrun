@@ -268,6 +268,27 @@ describe('list-cost', function () {
     return longest
   }
 
+  // How many times the keys of an object are taken while fn runs: once
+  // for the partial pattern, and once for each node that a listing goes
+  // through every value of.
+  function keyed(fn) {
+    var keys = Object.keys
+    var count = 0
+
+    Object.keys = function (obj) {
+      count++
+      return keys(obj)
+    }
+
+    try {
+      fn()
+    } finally {
+      Object.keys = keys
+    }
+
+    return count
+  }
+
   it('one-value-is-looked-up', async () => {
     // Five kinds, each with a hundred topics.
     var pm = Patrun({ gex: true, interval: true })
@@ -469,6 +490,31 @@ describe('list-cost', function () {
     assert.deepStrictEqual(
       data(pm.list({ a: '*', b: '*', c: '*', d: '*' })),
       [],
+    )
+
+    // No node is gone through when no pattern has as many pairs as are
+    // asked for, and a value is not gone into when the patterns that have
+    // it have too few for the pairs still asked for.
+    assert.equal(
+      keyed(() => pm.list({ a: '*', b: '*', c: '*', d: '*' })),
+      1,
+    )
+    assert.equal(
+      keyed(() => pm.list({ a: 'a5', b: '*', c: '*' })),
+      1,
+    )
+
+    // Of the values of a key that is not asked for, only those that can
+    // have the pairs still asked for are sorted: here a7 alone, of 50.
+    assert.equal(
+      sorted(() => pm.list({ b: 'b1', c: 'c1' })),
+      1,
+    )
+
+    // With exact, a key that is not asked for is passed over.
+    assert.equal(
+      keyed(() => pm.list({ b: 'b1', c: 'c1' }, true)),
+      1,
     )
 
     // A pattern left holding nothing is passed over, and the patterns that

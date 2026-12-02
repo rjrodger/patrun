@@ -234,6 +234,16 @@ function plain(pairs) {
 function reaches(node, missing) {
     return 0 === missing || missing <= node.m;
 }
+// The exact values of a key in the order of listing, the star among them
+// and last. With pairs still asked for, a value is left out before the
+// sort if no pattern that has it can have as many.
+function ranked(valmap, missing) {
+    var vals = Object.keys(valmap);
+    if (0 < missing) {
+        vals = vals.filter((val) => reaches(valmap[val], missing));
+    }
+    return vals.sort(valcmp);
+}
 // No values. It is shared, and never changed.
 const NONE = [];
 function Patrun(custom) {
@@ -650,191 +660,217 @@ function Patrun(custom) {
                 count++;
             }
         }
-        // A value asked for that a matcher takes, as the matcher's value, or
-        // null if none takes it. It is made when a key that has matchers'
-        // values is first come to, as most listings need none.
-        var askedmv = null;
-        function askedvalue(key) {
-            if (null === askedmv)
-                askedmv = strmap();
-            var mv = askedmv[key];
-            if (void 0 === mv) {
-                mv = askedmv[key] = askvalue(key, asked[key]) || null;
-            }
-            return mv;
-        }
         var acc = [];
         // The empty pattern has no pairs, so it has every pair of a partial
-        // pattern only when that has none.
-        if (0 === count && void 0 !== top.d) {
-            acc.push({
-                match: {},
-                data: top.d,
-                find: top.f,
-            });
+        // pattern only when that has none. With exact it is then the only
+        // pattern listed: one that has every pair asked for has no other.
+        if (0 === count) {
+            if (void 0 !== top.d) {
+                acc.push({
+                    match: {},
+                    data: top.d,
+                    find: top.f,
+                });
+            }
+            if (exact)
+                return acc;
         }
         // The pairs on the way to the node that is being listed, laid end to
         // end. One list serves the whole listing: a pair is put on it for the
         // patterns that have it, after the pairs that they have before it.
         var match = [];
-        // The listing keeps its own stack in place of calling itself, so a
-        // pattern may have more pairs than the call stack has room for. The
-        // stack has a place for each pair on the way, and one before the
-        // first: the node that is being listed after those pairs, and how far
-        // the listing is through the values of its key. A place is used again
-        // by each node that is come to after as many pairs.
-        var places = [];
+        // The values asked for that a matcher takes, by key, each as the
+        // matcher's value, or null where no matcher takes the value. One is
+        // made when a key that has matchers' values is first come to, as most
+        // listings need none.
+        var askedmv = null;
+        // The listing is one loop. It calls nothing to go down the tree or
+        // along it, so a pattern may have more pairs, and the tree more keys,
+        // than the call stack has room for.
+        //
+        // The node that is being listed: the patterns from it on have the
+        // pairs on the way to it. `missing` is how many of the pairs asked
+        // for they are still to have, and `after` how many after a value of
+        // the node's key. The node is fresh when it has just been come to,
+        // from a value or along the skip trail.
+        var keymap = top;
+        var missing = count;
+        var after = 0;
+        var fresh = true;
+        // The values of the node's key that are still to be gone into, as a
+        // Place holds them.
+        var vals = NONE;
+        var vi = 0;
+        var mvs = NONE;
+        var gi = 0;
+        var wantmv = null;
+        var star = false;
+        // The nodes that were left to go into a value, the last first: one
+        // for each pair on the way, so `depth` is the number of those pairs.
+        // And the places that are free to be used again.
+        var left = null;
         var depth = 0;
-        // The value of the pair that nextvalue last gave.
-        var val = '';
-        // Go into a node: the patterns that have the pairs on the way to it,
-        // and more. `missing` is how many of the pairs asked for they are
-        // still to have. A node with no key has no pairs after it. With exact,
-        // a pattern that has every pair asked for has no other.
-        function enter(node, missing) {
-            if (!node.v || (exact && 0 === missing))
-                return;
-            // A place past the end of the stack is made, and never looked for:
-            // an index that a list does not have is read from its prototypes.
-            if (depth < places.length) {
-                var place = places[depth];
-                place.keymap = node;
-                place.missing = missing;
-                place.fresh = true;
-            }
-            else {
-                places.push({
-                    keymap: node,
-                    missing: missing,
-                    after: 0,
-                    fresh: true,
-                    one: void 0,
-                    vals: NONE,
-                    vi: 0,
-                    mvs: NONE,
-                    gi: 0,
-                    wantmv: null,
-                    star: false,
-                });
-            }
-            depth++;
-        }
-        // Come to a node, from a pair or along the skip trail, and note which
-        // values of its key are to be gone into.
-        function arrive(place) {
-            var keymap = place.keymap;
-            var key = keymap.k;
-            var want = asked[key];
-            var ga = keymap.g && keymap.g[key];
-            place.fresh = false;
-            place.one = void 0;
-            place.vals = NONE;
-            place.vi = 0;
-            place.mvs = NONE;
-            place.gi = 0;
-            place.wantmv = null;
-            place.star = false;
-            // A key that is not asked for may have any value, unless the
-            // patterns are to have no other keys.
-            if (void 0 === want) {
-                if (exact)
-                    return;
-                place.after = place.missing;
-            }
-            else {
-                place.after = place.missing - 1;
-            }
-            // Every value of the key, when it is not asked for, or the star is,
-            // which asks only that a pattern has the key. They come in ranking
-            // order: the exact values, which are sorted for this, then the
-            // matchers' values, as the tree keeps them, then the star. A value
-            // is left out before the sort if no pattern that has it can have the
-            // pairs still asked for.
-            if (void 0 === want || STAR === want) {
-                var vals = Object.keys(keymap.v);
-                var after = place.after;
-                if (0 < after) {
-                    vals = vals.filter((val) => reaches(keymap.v[val], after));
-                }
-                place.vals = vals.sort(valcmp);
-                place.mvs = ga || NONE;
-                place.star = true;
-            }
-            // One value is asked for. It is looked up, and nothing is sorted:
-            // an exact value of the key, and each matcher's value that is the
-            // same as it.
-            else {
-                place.one = keymap.v[want];
-                place.wantmv = ga && 0 < ga.length ? askedvalue(key) : null;
-                if (null !== place.wantmv) {
-                    place.mvs = ga;
-                }
-            }
-        }
-        // The next value to go into of the key of a place's node, as the node
-        // that the value leads to, with the value itself in `val`. Nothing
-        // when the values are done.
-        function nextvalue(place) {
-            var keymap = place.keymap;
-            var one = place.one;
-            if (void 0 !== one) {
-                place.one = void 0;
-                val = asked[keymap.k];
-                return one;
-            }
-            while (place.vi < place.vals.length) {
-                val = place.vals[place.vi++];
-                if (STAR !== val)
-                    return keymap.v[val];
-            }
-            while (place.gi < place.mvs.length) {
-                var mv = place.mvs[place.gi++];
-                if (null === place.wantmv || mv.same(place.wantmv)) {
-                    val = mv.fix;
-                    return mv.keymap;
-                }
-            }
-            if (place.star) {
-                place.star = false;
-                val = STAR;
-                return keymap.v[STAR];
-            }
-        }
-        enter(top, count);
-        while (0 < depth) {
-            var place = places[depth - 1];
-            var keymap = place.keymap;
-            if (place.fresh) {
+        var free = null;
+        for (;;) {
+            // The value that is gone into next, and the node that it leads to.
+            var val = '';
+            var next = void 0;
+            if (fresh) {
                 // The skip trail has ended, or no pattern from here on, along the
-                // trail either, has as many pairs as are still asked for.
-                if (!keymap || !keymap.v || !reaches(keymap, place.missing)) {
+                // trail either, has as many pairs as are still asked for. The
+                // listing goes back to the node that it left for this trail, and
+                // on with the values of that node's key.
+                if (!keymap || !keymap.v || !reaches(keymap, missing)) {
+                    if (null === left)
+                        break;
+                    var back = left;
+                    keymap = back.keymap;
+                    missing = back.missing;
+                    after = back.after;
+                    vals = back.vals;
+                    vi = back.vi;
+                    mvs = back.mvs;
+                    gi = back.gi;
+                    wantmv = back.wantmv;
+                    star = back.star;
+                    fresh = false;
+                    left = back.up;
                     depth--;
-                    continue;
+                    back.up = free;
+                    free = back;
                 }
-                arrive(place);
+                // A node is come to: which values of its key are to be gone into.
+                else {
+                    var key = keymap.k;
+                    var want = asked[key];
+                    // A key that is not asked for may have any value, unless the
+                    // patterns are to have no other keys: then it is passed over.
+                    if (exact && void 0 === want) {
+                        keymap = keymap.s;
+                        continue;
+                    }
+                    var ga = keymap.g && keymap.g[key];
+                    fresh = false;
+                    after = void 0 === want ? missing : missing - 1;
+                    vals = NONE;
+                    vi = 0;
+                    mvs = NONE;
+                    gi = 0;
+                    wantmv = null;
+                    star = false;
+                    // Every value of the key, when it is not asked for, or the star
+                    // is, which asks only that a pattern has the key. They come in
+                    // ranking order: the exact values, which are sorted for this,
+                    // then the matchers' values, as the tree keeps them, then the
+                    // star.
+                    if (void 0 === want || STAR === want) {
+                        vals = ranked(keymap.v, after);
+                        star = true;
+                        if (ga) {
+                            mvs = ga;
+                        }
+                    }
+                    // One value is asked for. It is looked up, and nothing is
+                    // sorted: an exact value of the key, which is gone into first
+                    // if the key has it, and each matcher's value that is the same
+                    // as it.
+                    else {
+                        val = want;
+                        next = keymap.v[want];
+                        if (ga && 0 < ga.length) {
+                            if (null === askedmv)
+                                askedmv = strmap();
+                            var held = askedmv[key];
+                            if (void 0 === held) {
+                                held = askedmv[key] = askvalue(key, want) || null;
+                            }
+                            if (null !== held) {
+                                wantmv = held;
+                                mvs = ga;
+                            }
+                        }
+                    }
+                }
             }
-            var next = nextvalue(place);
+            // The next of the values still to be gone into: an exact value, a
+            // matcher's value, and last the star.
+            while (void 0 === next && vi < vals.length) {
+                val = vals[vi++];
+                if (STAR !== val) {
+                    next = keymap.v[val];
+                }
+            }
+            while (void 0 === next && gi < mvs.length) {
+                var mv = mvs[gi++];
+                if (null === wantmv || mv.same(wantmv)) {
+                    val = mv.fix;
+                    next = mv.keymap;
+                }
+            }
+            if (void 0 === next && star) {
+                star = false;
+                val = STAR;
+                next = keymap.v[STAR];
+            }
             // The patterns that have a value of the key are listed. Those that
             // do not have the key come next, a key at a time along the skip
             // trail, which is as long as the tree has keys.
             if (void 0 === next) {
-                place.keymap = keymap.s;
-                place.fresh = true;
+                keymap = keymap.s;
+                fresh = true;
                 continue;
             }
-            if (!reaches(next, place.after))
+            if (!reaches(next, after))
                 continue;
-            // The pairs before this one are those of the places before this.
-            match.length = 2 * (depth - 1);
+            // The pairs before this one are those of the nodes that were left.
+            match.length = 2 * depth;
             match.push(keymap.k, val);
-            if (0 === place.after && void 0 !== next.d) {
+            if (0 === after && void 0 !== next.d) {
                 acc.push({
                     match: plain(match),
                     data: next.d,
                     find: next.f,
                 });
             }
-            enter(next, place.after);
+            // The patterns that have these pairs and more: this node is left,
+            // and the value's node is gone into. A node with no key has no
+            // pairs after it. With exact, a pattern that has every pair asked
+            // for has no other.
+            if (next.v && !(exact && 0 === after)) {
+                var place = free;
+                if (null === place) {
+                    place = {
+                        keymap: keymap,
+                        missing: missing,
+                        after: after,
+                        vals: vals,
+                        vi: vi,
+                        mvs: mvs,
+                        gi: gi,
+                        wantmv: wantmv,
+                        star: star,
+                        up: left,
+                    };
+                }
+                else {
+                    free = place.up;
+                    place.keymap = keymap;
+                    place.missing = missing;
+                    place.after = after;
+                    place.vals = vals;
+                    place.vi = vi;
+                    place.mvs = mvs;
+                    place.gi = gi;
+                    place.wantmv = wantmv;
+                    place.star = star;
+                    place.up = left;
+                }
+                left = place;
+                depth++;
+                keymap = next;
+                missing = after;
+                fresh = true;
+            }
         }
         return acc;
     };

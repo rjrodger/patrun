@@ -219,7 +219,7 @@ the definition. A `refuse` row is an add that both ports must refuse: it
 checks that the definition cannot take that pattern either, and that it
 can take the pattern of every `add` and `remove` row. A section is
 checked for the key order that its options give, and a key order that
-no matcher can be made with is reported. All 485 of the hand-written
+no matcher can be made with is reported. All 496 of the hand-written
 rows it covers agree.
 
 `oracle rows` writes `test/data/spec.tsv`: 100 sections of patterns and

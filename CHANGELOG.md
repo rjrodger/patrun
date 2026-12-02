@@ -5,8 +5,8 @@ own list in [go/CHANGELOG.md](go/CHANGELOG.md).
 
 ## 8.1.0
 
-A new method, `get`, and a `list` that looks up the values it is asked
-for. No answer of 8.0.0 changes.
+A new method, `get`, and a `list` that looks up the exact values it is
+asked for. No answer of 8.0.0 changes.
 
 ### Added
 
@@ -18,7 +18,7 @@ for. No answer of 8.0.0 changes.
   interval by any of its spellings. It goes down the tree by the
   pattern's own pairs, as `add` does. An exact value is looked up,
   however many values its key has: a pattern of exact values among
-  10,000 is got in under a millionth of a second. Like `find`, it
+  10,000 is got in about a millionth of a second. Like `find`, it
   passes over the keys that come before each of the pattern's own, and
   it looks for a glob or an interval among those of its key one at a
   time. For what `add` would refuse, it answers `null`. See "Get the
@@ -33,17 +33,18 @@ for. No answer of 8.0.0 changes.
 `list` gives the same patterns in the same order. These are measured on
 Node 24.
 
-- A value that is asked for is looked up. 8.0.0 sorted every value of
-  the key and went through them all, so listing one pattern in a
-  matcher with 10,000 values of one key took 1.5 ms. It takes under a
+- An exact value that is asked for is looked up. 8.0.0 sorted every
+  value of the key and went through them all, so listing one pattern in
+  a matcher with 10,000 values of one key took 1.5 ms. It takes under a
   millionth of a second, much as it does with 100 values. In a matcher
   of 2,200 patterns with a `role` and a `cmd`, `list({ role: 'r7' })`
-  took 0.4 ms, and takes 0.05 ms.
+  took 0.4 ms, and takes 0.05 ms. A glob or an interval that is asked
+  for is still looked for among those of its key, one at a time.
 - `list` works with any number of keys, and with a pattern of any
   number of pairs. 8.0.0 called itself once for each key that some
   pattern begins with, and for each pair of a pattern, and threw a
-  `RangeError` with a few thousand of either. A listing now keeps its
-  own stack in place of calling itself.
+  `RangeError` with a few thousand of either. A listing is now one
+  loop, which calls nothing to go down the tree or along it.
 - A glob that is asked for is not compiled, by `list`, by `remove`, or
   by an `add` with no data. A glob is the same as another when its text
   is. With `gex` on, 8.0.0 threw a `RangeError` for a glob of 130,000
