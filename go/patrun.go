@@ -31,7 +31,7 @@ import (
 	gex "github.com/rjrodger/gex/go"
 )
 
-const Version = "0.1.1"
+const Version = "0.2.0"
 
 // star is the pattern value that takes any value: a query matches it if it
 // has the key, whatever the value, and does not if it lacks the key. It is
