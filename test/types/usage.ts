@@ -197,10 +197,15 @@ const tagging = make<string>(function (pattern, data) {
   // add may be given no data, and the customizer is called all the same.
   const length: number = null == data ? 0 : data.length
   void length
-  // @ts-expect-error the data may be null or undefined
-  data.length
 })
 tagging.add({ a: 1 }, 'A')
+
+make<string>(function (pattern, data) {
+  void pattern
+  // @ts-expect-error the data may be null or undefined
+  const length: number = data.length
+  void length
+})
 
 const shouting = make<string, { shout: string }>(function (pattern, data) {
   void pattern
