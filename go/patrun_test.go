@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"testing"
 
 	gex "github.com/rjrodger/gex/go"
@@ -909,4 +910,126 @@ func TestIntervalAddedTwice(t *testing.T) {
 	if twelve.Same(thirteen) {
 		t.Errorf("=12 and =13 should not be the same")
 	}
+}
+
+// ToJSON writes the tree as the TypeScript port's toJSON does, so that the
+// two can be compared. The expected trees are TypeScript's for the same
+// patterns, less the two functions of each matcher's value, which Go has
+// not got to write.
+func TestToJSON(t *testing.T) {
+	sp := func(v string) *string { return &v }
+
+	same := func(name, got, want string) {
+		var g, w any
+		if err := json.Unmarshal([]byte(got), &g); err != nil {
+			t.Errorf("%s: ToJSON gave what is not JSON: %v in %s", name, err, got)
+			return
+		}
+		if err := json.Unmarshal([]byte(want), &w); err != nil {
+			t.Fatalf("%s: the expected tree is not JSON: %v", name, err)
+		}
+		gb, _ := json.Marshal(g)
+		wb, _ := json.Marshal(w)
+		if string(gb) != string(wb) {
+			t.Errorf("%s: ToJSON expected\n%s\ngot\n%s", name, wb, gb)
+		}
+	}
+
+	same("empty", New().ToJSON(), `{}`)
+
+	plain := New()
+	plain.Add(map[string]string{}, sp("ROOT"))
+	plain.Add(map[string]string{"a": "1"}, sp("A"))
+	plain.Add(map[string]string{"a": "1", "b": "2"}, sp("AB"))
+	plain.Add(map[string]string{"b": "2"}, sp("B"))
+	plain.Add(map[string]string{"a": "*"}, sp("AS"))
+	plain.Add(map[string]string{"c": `"q"`}, sp("Q"))
+	same("plain", plain.ToJSON(),
+		`{"d":"ROOT","k":"a","v":{"1":{"d":"A","k":"b","v":{"2":{"d":"AB"}}},"*":{"d":"AS"}},`+
+			`"s":{"k":"b","v":{"2":{"d":"B"}},"s":{"k":"c","v":{"\"q\"":{"d":"Q"}}}}}`)
+
+	both := New(Options{Gex: true, Interval: true})
+	both.Add(map[string]string{"a": "x*"}, sp("GLOB"))
+	both.Add(map[string]string{"a": "x1"}, sp("EXACT"))
+	both.Add(map[string]string{"a": "*"}, sp("STAR"))
+	both.Add(map[string]string{"n": ">10"}, sp("OVER"))
+	both.Add(map[string]string{"n": "=12", "z": "1"}, sp("TWELVE"))
+	both.Add(map[string]string{"n": "[1,3]"}, sp("IN"))
+	same("matchers", both.ToJSON(),
+		`{"k":"a","v":{"x1":{"d":"EXACT"},"*":{"d":"STAR"}},`+
+			`"g":{"a":[{"kind":"gex","fix":"x*","meta":{},"keymap":{"d":"GLOB"}}]},`+
+			`"s":{"k":"n","v":{},"g":{"n":[`+
+			`{"kind":"interval","fix":">10","meta":{"jo":"and","o0":"gt","n0":10,"o1":"lte","n1":null},"keymap":{"d":"OVER"}},`+
+			`{"kind":"interval","fix":"=12","meta":{"jo":"or","o0":"eq","n0":12,"o1":"nil","n1":null},"keymap":{"k":"z","v":{"1":{"d":"TWELVE"}}}},`+
+			`{"kind":"interval","fix":"[1,3]","meta":{"jo":"and","o0":"gte","n0":1,"o1":"lte","n1":3},"keymap":{"d":"IN"}}]}}}`)
+
+	// A pattern that is removed leaves its nodes, with no data.
+	plain.Remove(map[string]string{"a": "1", "b": "2"})
+	if got := plain.ToJSON(); strings.Contains(got, `"AB"`) || !strings.Contains(got, `"k":"b","v":{"2":{}}`) {
+		t.Errorf("ToJSON after Remove expected the node without its data, got %s", got)
+	}
+}
+
+// A matcher that is no longer changed may be read by any number of
+// goroutines at once. Run with -race, this fails if a read writes anything.
+func TestReadsAtOnce(t *testing.T) {
+	sp := func(v string) *string { return &v }
+
+	pm := New(Options{Gex: true, Interval: true})
+	pm.Add(map[string]string{}, sp("ROOT"))
+	pm.Add(map[string]string{"a": "1"}, sp("A"))
+	pm.Add(map[string]string{"a": "1", "b": "2"}, sp("AB"))
+	pm.Add(map[string]string{"b": "*"}, sp("BS"))
+	pm.Add(map[string]string{"a": "x*"}, sp("GLOB"))
+	pm.Add(map[string]string{"n": ">10"}, sp("OVER"))
+	pm.Add(map[string]string{"n": "[1,3]", "b": "2"}, sp("IN-B"))
+
+	queries := []map[string]string{
+		{},
+		{"a": "1"},
+		{"a": "1", "b": "2"},
+		{"a": "xyz"},
+		{"b": "9"},
+		{"n": "11"},
+		{"n": "2", "b": "2"},
+		{"z": "1"},
+		nil,
+	}
+
+	read := func() string {
+		var b strings.Builder
+		for _, q := range queries {
+			if res, ok := pm.Find(q); ok {
+				b.WriteString(*res)
+			}
+			b.WriteString("|")
+			if res, ok := pm.FindExact(q); ok {
+				b.WriteString(*res)
+			}
+			b.WriteString("|" + strings.Join(pm.Collect(q), ",") + "|" + strings.Join(pm.CollectExact(q), ",") + ";")
+		}
+		for _, e := range pm.List(map[string]string{"b": "*"}) {
+			b.WriteString(e.Data + ",")
+		}
+		b.WriteString(pm.String())
+		b.WriteString(pm.ToJSON())
+		return b.String()
+	}
+
+	want := read()
+
+	var wg sync.WaitGroup
+	for g := 0; g < 16; g++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := 0; i < 200; i++ {
+				if got := read(); got != want {
+					t.Errorf("a read at the same time as others gave %q, expected %q", got, want)
+					return
+				}
+			}
+		}()
+	}
+	wg.Wait()
 }

@@ -22,3 +22,19 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm test
+
+  go:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go/go.mod
+          cache: false
+      - run: go vet ./...
+        working-directory: go
+      # With the race detector, as the Go port says that a matcher may be
+      # read by many goroutines at once.
+      - run: go test -race ./...
+        working-directory: go

@@ -259,6 +259,15 @@ Supported forms include `>n`, `>=n`, `<n`, `<=n`, `=n`, ranges with
 brackets `[a,b]` / `(a,b)`, joined comparisons `>=10&<20`, alternations
 `<10||>20`, and the dotted form `10..20`.
 
+A value needs an operator or a range to be an interval. A number on its
+own, such as `10` or `1.0`, is an exact value, and is matched as text:
+write `=10` to match the number. A query's value matches an interval
+when it reads as a number in it.
+
+An exact value beats an interval, and an interval beats the star. Of two
+intervals for the same key that both match, the one added first wins.
+`List` does not give a pattern that has an interval or a glob.
+
 ### Both at once
 
 `Gex` and `Interval` can be enabled together:
@@ -349,6 +358,29 @@ A query may be any map. Nothing matches a `nil` query, not even the
 empty pattern. A key that is the empty string is one that no pattern
 has: `Find` passes over it, and `FindExact` finds nothing.
 
+### Share a matcher between goroutines
+
+A `Patrun` has no lock. `Find`, `FindExact`, `Collect`, `CollectExact`,
+`List`, `String` and `ToJSON` only read it, so any number of goroutines
+may call them at once. `Add` and `Remove` change it, and must not run at
+the same time as any other call.
+
+Most matchers are built once and then only read, which needs nothing
+more: add the patterns, then share the matcher. If patterns change
+while it is in use, guard it:
+
+```go
+var mu sync.RWMutex
+
+mu.RLock()
+data, ok := pm.Find(query)
+mu.RUnlock()
+
+mu.Lock()
+pm.Add(pattern, data)
+mu.Unlock()
+```
+
 ### Inspect the decision tree
 
 `String()` (also satisfies `fmt.Stringer`) renders the tree as a flat
@@ -361,7 +393,10 @@ fmt.Println(pm.String())
 ```
 
 `ToJSON()` returns the raw internal trie as JSON, useful for
-debugging.
+debugging. It uses the names that the JS version's `toJSON` gives, so
+the two trees can be compared: `k` is a node's key, `v` the node of
+each value of the key, `g` the matchers' values for it, `s` the skip
+path, and `d` the data.
 
 ---
 

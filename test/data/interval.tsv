@@ -137,3 +137,61 @@ find	{"a":"15","b":"xyz"}	GT10BX
 find	{"a":"15","b":"abc"}	null
 find	{"a":"5","b":"xyz"}	null
 clear	{}		{"interval":true}
+
+# A value with a dot and no operator is an exact value, and not an interval
+# that nothing can match
+add	{"v":"1.0"}	ONE-POINT-ZERO
+add	{"v":"a.b"}	AB
+add	{"v":"x.y"}	XY
+add	{"v":"1.5,2.5"}	PAIR
+find	{"v":"1.0"}	ONE-POINT-ZERO
+find	{"v":"1"}	null
+find	{"v":"a.b"}	AB
+find	{"v":"x.y"}	XY
+find	{"v":"1.5,2.5"}	PAIR
+find	{"v":"2"}	null
+clear	{}		{"interval":true}
+
+# Intervals with the same numbers and different tests are different patterns
+add	{"a":"[10,20]"}	IN
+add	{"a":"<10||>20"}	OUT
+find	{"a":"15"}	IN
+find	{"a":"10"}	IN
+find	{"a":"5"}	OUT
+find	{"a":"25"}	OUT
+clear	{}		{"interval":true}
+
+# < and <= of one number are different patterns
+add	{"a":"<10"}	LT
+add	{"a":"<=10"}	LTE
+find	{"a":"5"}	LT
+find	{"a":"10"}	LTE
+find	{"a":"11"}	null
+clear	{}		{"interval":true}
+
+# An open and a closed interval of the same numbers are different patterns
+add	{"a":"(10,20)"}	OPEN
+add	{"a":"[10,20]"}	CLOSED
+find	{"a":"15"}	OPEN
+find	{"a":"10"}	CLOSED
+find	{"a":"20"}	CLOSED
+find	{"a":"21"}	null
+clear	{}		{"interval":true}
+
+# The same interval added twice holds the later data, and can be removed
+add	{"a":"=12"}	FIRST
+add	{"a":"=12"}	SECOND
+find	{"a":"12"}	SECOND
+collect	{"a":"12"}	["SECOND"]
+remove	{"a":"=12"}
+find	{"a":"12"}	null
+clear	{}		{"interval":true}
+
+# Two tests for equality with one number are one such test
+add	{"a":"=10&=10"}	TEN
+find	{"a":"10"}	TEN
+find	{"a":"11"}	null
+add	{"a":"=10"}	TEN-AGAIN
+find	{"a":"10"}	TEN-AGAIN
+collect	{"a":"10"}	["TEN-AGAIN"]
+clear
