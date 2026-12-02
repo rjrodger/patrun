@@ -461,6 +461,39 @@ pm.List(nil)
 // -> NINE, TEN, X, ANY
 ```
 
+A value that is asked for is looked up, so a listing by values takes
+time in proportion to the patterns it gives, and not to the patterns
+there are. A key that is not asked for, or is asked for with `"*"`,
+has each of its values looked into.
+
+### Get the data of one pattern
+
+`Find` answers for a query: it gives the data of the pattern that
+matches best. To ask what one pattern itself holds, use `Get`:
+
+```go
+pm := patrun.New(patrun.Options{Gex: true})
+pm.Add(map[string]string{"cmd": "list"}, s("LIST"))
+pm.Add(map[string]string{"cmd": "l*"},   s("L-GLOB"))
+pm.Add(map[string]string{"cmd": "*"},    s("ANY"))
+
+pm.Find(map[string]string{"cmd": "load"}) // -> "L-GLOB", true  the pattern that matches
+pm.Get(map[string]string{"cmd": "load"})  // -> nil, false      no pattern is cmd:load
+pm.Get(map[string]string{"cmd": "l*"})    // -> "L-GLOB", true  the pattern with that glob
+pm.Get(map[string]string{"cmd": "*"})     // -> "ANY", true     the pattern with the star
+pm.Get(map[string]string{"cmd": "list"})  // -> "LIST", true
+```
+
+`Get` gives the data of exactly the pattern it is given, and whether
+that pattern holds any: not a pattern with fewer pairs, which `Find`
+would settle for, nor one with more, which `List` would give. A glob
+and the `"*"` are asked for as themselves, and an interval by any of
+its spellings. It goes straight to the pattern's place in the tree, as
+`Add` does, so it takes no longer with more patterns.
+
+`Get` is only asked, so it does not panic: for `nil`, and for a map
+with the empty string as a key, it gives `nil` and `false`.
+
 ### Remove a pattern
 
 ```go
@@ -496,8 +529,8 @@ has: `Find` passes over it, and `FindExact` finds nothing.
 ### Share a matcher between goroutines
 
 A `Patrun` has no lock. `Find`, `FindExact`, `Collect`, `CollectExact`,
-`List`, `String` and `ToJSON` only read it, so any number of goroutines
-may call them at once. `Add` and `Remove` change it, and must not run at
+`Get`, `List`, `String` and `ToJSON` only read it, so any number of
+goroutines may call them at once. `Add` and `Remove` change it, and must not run at
 the same time as any other call.
 
 Most matchers are built once and then only read, which needs nothing
@@ -572,6 +605,7 @@ order. See [Choose which keys come first](#choose-which-keys-come-first).
 | `FindExact(pat map[string]string) (*string, bool)`    | Exact match — the pattern must have every key of the query.              |
 | `Collect(pat map[string]string) []string`             | The data of every pattern that matches, a pattern before those that add pairs to it. |
 | `CollectExact(pat map[string]string) []string`        | The data of every pattern that matches and has every key of the query, in the order of `Find`. |
+| `Get(pat map[string]string) (*string, bool)`          | The data stored at exactly the given pattern, and whether it holds any. Does not panic: `nil`, and a map with the empty string as a key, hold nothing. |
 | `List(pat map[string]string) []ListEntry`             | All registered patterns, optionally filtered by a partial pattern. `nil` lists them all. |
 | `Remove(pat map[string]string)`                       | Clear the data stored at exactly the given pattern. Panics as `Add` does. |
 | `String() string`                                     | Human-readable rendering of all registered patterns.                     |

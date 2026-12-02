@@ -481,6 +481,48 @@ pm.list().map((entry) => entry.data)
 Pass `true` as the second argument to list only the patterns that
 have no other keys than the partial pattern's.
 
+A value that is asked for is looked up, so a listing by values takes
+time in proportion to the patterns it gives, and not to the patterns
+there are. A key that is not asked for, or is asked for with `'*'`,
+has each of its values looked into: `pm.list({ b: 1 })` walks every
+value of `a` to find the patterns that have `b`.
+
+### Get the data of one pattern
+
+`find` answers for a subject: it gives the data of the pattern that
+matches best. To ask what one pattern itself holds, use `get`:
+
+```js
+const pm = patrun({ gex: true })
+  .add({ cmd: 'list' }, 'LIST')
+  .add({ cmd: 'l*' },   'L-GLOB')
+  .add({ cmd: '*' },    'ANY')
+
+pm.find({ cmd: 'load' })  // → 'L-GLOB'  the pattern that matches
+pm.get({ cmd: 'load' })   // → null      no pattern is cmd:load
+pm.get({ cmd: 'l*' })     // → 'L-GLOB'  the pattern with that glob
+pm.get({ cmd: '*' })      // → 'ANY'     the pattern with the star
+pm.get({ cmd: 'list' })   // → 'LIST'
+```
+
+`get` gives the data of exactly the pattern it is given, or `null` if
+that pattern holds none: not a pattern with fewer pairs, which `find`
+would settle for, nor one with more, which `list` would give. A glob
+and the `'*'` are asked for as themselves, and an interval by any of
+its spellings. It goes straight to the pattern's place in the tree, as
+`add` does, so it takes no longer with more patterns.
+
+Use it to see whether a pattern is there before adding to it, or to
+read back what `add` stored:
+
+```js
+const pm = patrun().add({ a: 1 }, ['x'])
+
+const held = pm.get({ a: 1 })       // → ['x'], the array that was added
+pm.add({ a: 1 }, (held || []).concat('y'))
+pm.get({ a: 1 })                    // → ['x', 'y']
+```
+
 ### Remove a pattern
 
 ```js
@@ -549,9 +591,9 @@ many.find({ a: 1 })   // ['A']
 The patterns alone decide which pattern matches. `find` picks the most
 specific pattern as always, and only then calls that pattern's
 function on its data. Whatever the function returns is the answer,
-`null` included: `find` does not go on to another pattern. collect and
-`list` give the data as it was stored, and each entry of `list` has
-the pattern's function as `find`.
+`null` included: `find` does not go on to another pattern. collect,
+`get` and `list` give the data as it was stored, and each entry of
+`list` has the pattern's function as `find`.
 
 ### Inspect the decision tree
 
@@ -667,6 +709,16 @@ returns an array, which is empty if no pattern matched.
 
 Shorthand for `.find(subject, true)`.
 
+### `.get(pattern)`
+
+Return the data stored at exactly `pattern`, or `null` if it holds
+none. Each value is had exactly: a glob and the `'*'` as themselves,
+and an interval by any of its spellings. The data is given as it was
+added, and a customizer's function is not called.
+
+A `pattern` that `add` would refuse holds nothing: the answer for it is
+`null`, and nothing is thrown.
+
 ### `.list(partial?, exact?)`
 
 Return the registered patterns that have every pair of `partial`, a
@@ -732,7 +784,7 @@ For TypeScript. Each is exported by name:
 | `PatrunOptions` | The options: `gex`, `interval` and `order`. |
 | `PatrunPattern` | A pattern: a map of keys to values. |
 | `PatrunValue` | A value of a pattern: a string, a number or a boolean. `null` and `undefined` are in the type too, as a key with either is left out. |
-| `PatrunPatternOf<P>` | What an object of type `P` must be for `add`, `remove` and `list` to take it: each of its members a `PatrunValue`. |
+| `PatrunPatternOf<P>` | What an object of type `P` must be for `add`, `remove`, `get` and `list` to take it: each of its members a `PatrunValue`. |
 | `PatrunSubject` | What `find` is asked about: any map. |
 | `PatrunEntry<Data, Found>` | One of the patterns that `list` gives: `match`, the pattern with its values as strings, `data`, and `find`, the customizer's function if there is one. |
 | `PatrunCustomizer<Data, Found>` | A customizer: the function that `add` calls with each pattern and its data. The data is `null` or `undefined` when `add` is given none. |
@@ -740,7 +792,7 @@ For TypeScript. Each is exported by name:
 | `PatrunMaker` | The type of `patrun` and of `Patrun`: called, or made with `new`, with the options or a customizer. |
 
 `find` with `collect` given as `true` answers `Data[]`, and otherwise
-`Found | null`.
+`Found | null`. `get` answers `Data | null`.
 
 What compiles is not in every case what a function takes when it
 runs. A subject may be any object to the types, so an array or an
@@ -852,6 +904,7 @@ What happens to anything else depends on what was asked:
 - `list` answers `[]`, as no pattern has the pairs of such a partial
   pattern. `list()` and `list(null)` still list everything: there is
   no partial pattern then.
+- `get` answers `null`: what cannot be a pattern holds nothing.
 
 A subject may have the empty string as a key. No pattern asks for it,
 so `find` passes over it, and `findexact` finds nothing, as no pattern
@@ -882,7 +935,7 @@ itself, and what `list` returns, are ordinary objects.
 
 [`spec/`](spec/) defines what a matcher answers for exact values and
 the `*`, in Lean 4: which patterns match, which one `find` picks, and what
-`findexact`, collect and `list` give. A model computes those answers,
+`findexact`, collect, `list` and `get` give. A model computes those answers,
 with a proof for each operation, and checks the rows that both ports
 share in `test/data/`. It also writes `test/data/spec.tsv`, which both
 ports run. [spec/README.md](spec/README.md) lists where the ports still
