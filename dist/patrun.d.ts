@@ -36,6 +36,7 @@ interface PatrunRouter<Data = any, Found = Data> {
     find(subject: PatrunSubject, exact: boolean | null | undefined, collect: boolean): Found | null | Data[];
     findexact(subject: PatrunSubject): Found | null;
     remove<P extends object & PatrunPatternOf<P>>(pattern: P): void;
+    get<P extends object & PatrunPatternOf<P>>(pattern: P): Data | null;
     list<P extends object & PatrunPatternOf<P>>(partial?: P | null, exact?: boolean): PatrunEntry<Data, Found>[];
     toString(formatter?: (data: Data) => string, tree?: boolean): string;
     toString(tree: boolean): string;

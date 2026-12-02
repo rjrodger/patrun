@@ -89,6 +89,8 @@ plain
   .add(loose, 'A')
   .add({ ...route, cmd: 'x' }, 'A')
 plain.remove(route)
+plain.get(route)
+plain.get(record)
 plain.list(route)
 plain.list(alias, true)
 plain.find(route)
@@ -103,6 +105,8 @@ const dated: Dated = { role: 'math', when: new Date() }
 plain.add(dated, 'A')
 // @ts-expect-error a value is not a Date
 plain.remove(dated)
+// @ts-expect-error a value is not a Date
+plain.get(dated)
 // @ts-expect-error a value is not a Date
 plain.list(dated)
 
@@ -160,6 +164,19 @@ numbers.find()
 numbers.remove({ a: 1 })
 // @ts-expect-error remove takes a pattern
 numbers.remove()
+
+// get gives the data held at exactly a pattern, or null.
+const held: number | null = numbers.get({ a: 1, b: '*' })
+void held
+// @ts-expect-error there may be none
+const never: number = numbers.get({ a: 1 })
+void never
+// @ts-expect-error get takes a pattern
+numbers.get()
+// @ts-expect-error a pattern is not a string
+numbers.get('a:1')
+// @ts-expect-error a value is not an array
+numbers.get({ a: ['x'] })
 
 // What compiles is not in every case what a function takes when it runs.
 // To the types a subject is any object, so an array or an instance of a
@@ -237,6 +254,14 @@ const shout: { shout: string } | null = shouting.find({ a: 1 })
 const quiet: string[] = shouting.find({ a: 1 }, false, true)
 void shout
 void quiet
+
+// get gives the data as it was added, and not what a customizer's find
+// function would answer.
+const added: string | null = shouting.get({ a: 1 })
+void added
+// @ts-expect-error the data is a string
+const shouted: { shout: string } | null = shouting.get({ a: 1 })
+void shouted
 
 const keeping = make<string[]>(function () {
   return {

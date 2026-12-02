@@ -277,26 +277,41 @@ function metacmp(a, b) {
         OPS.indexOf(a.o1) - OPS.indexOf(b.o1) ||
         ('and' === a.jo ? 0 : 1) - ('and' === b.jo ? 0 : 1);
 }
+// A value that the gex matcher takes: text with a * or a ? in it, other
+// than the star alone.
+function isglob(fix) {
+    return 'string' === typeof fix && '*' !== fix && null != fix.match(/[*?]/);
+}
+function globvalue(fix, match) {
+    return matchvalue({
+        kind: 'gex',
+        match,
+        fix,
+        meta: bare({}),
+        same(mv) {
+            return null != mv && mv.kind === this.kind && mv.fix === this.fix;
+        }
+    });
+}
 class GexMatcher {
     constructor() {
     }
     // A lone star is not a glob: it is patrun's own value for any value, and
     // patrun never hands it to a matcher.
     make(key, fix) {
-        if ('string' === typeof fix && '*' !== fix && fix.match(/[*?]/)) {
+        if (isglob(fix)) {
             let gex = (0, gex_1.Gex)(fix);
-            return matchvalue({
-                kind: 'gex',
-                match: (val) => null != gex.on(val),
-                fix: fix,
-                meta: bare({}),
-                same(mv) {
-                    return null != mv && mv.kind === this.kind && mv.fix === this.fix;
-                }
-            });
+            return globvalue(fix, (val) => null != gex.on(val));
         }
         else
             return undefined;
+    }
+    // A glob is the same as another when its text is, so one that is only
+    // asked for is not compiled. Compiling takes time, and a glob of some
+    // hundred thousand characters cannot be compiled at all.
+    ask(key, fix) {
+        return isglob(fix) ?
+            globvalue(fix, (val) => null != (0, gex_1.Gex)(fix).on(val)) : undefined;
     }
     // TODO: pretty primitive, just looks for '*'
     scan(mvs, opts) {

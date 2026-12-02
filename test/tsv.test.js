@@ -72,7 +72,7 @@ function runTSVFile(filepath) {
     for (let si = 0; si < sections.length; si++) {
       const section = sections[si]
       const assertions = section.ops.filter(o =>
-        ['find', 'findexact', 'collect', 'collectexact', 'list'].includes(o.op)
+        ['find', 'findexact', 'collect', 'collectexact', 'list', 'get'].includes(o.op)
       )
       if (assertions.length === 0) continue
 
@@ -115,6 +115,15 @@ function runTSVFile(filepath) {
             case 'remove':
               pr.remove(pat)
               break
+
+            // The data held at exactly the pattern.
+            case 'get': {
+              const result = pr.get(pat)
+              const expected = data === 'null' ? null : data
+              assert.strictEqual(result, expected,
+                `L${line}: get(${JSON.stringify(pat)}) expected ${JSON.stringify(expected)} got ${JSON.stringify(result)}`)
+              break
+            }
 
             // collectexact is find with both exact and collect.
             case 'collect':

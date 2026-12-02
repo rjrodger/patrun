@@ -15,6 +15,14 @@ import { Gex } from 'gex'
 
 export interface Matcher {
   make(key: string, fix: any): MatchValue | undefined
+
+  // The value that make would give for a pattern's value, for one that is
+  // only asked for: it is told from the values that the matcher has made
+  // by their `same`, and nothing is matched with it. A matcher whose
+  // values are the same when their text is can give it without the work
+  // of making a value that can match. Without this, make is called.
+  ask?(key: string, fix: any): MatchValue | undefined
+
   scan(mvs: MatchValue[], opts?: any): ScanResult
 }
 
@@ -371,6 +379,25 @@ function metacmp(a: any, b: any): number {
 }
 
 
+// A value that the gex matcher takes: text with a * or a ? in it, other
+// than the star alone.
+function isglob(fix: any): boolean {
+  return 'string' === typeof fix && '*' !== fix && null != fix.match(/[*?]/)
+}
+
+function globvalue(fix: string, match: (val: any) => boolean): MatchValue {
+  return matchvalue({
+    kind: 'gex',
+    match,
+    fix,
+    meta: bare({}),
+    same(this: MatchValue, mv: MatchValue) {
+      return null != mv && mv.kind === this.kind && mv.fix === this.fix
+    }
+  })
+}
+
+
 export class GexMatcher implements Matcher {
   constructor() {
 
@@ -379,19 +406,19 @@ export class GexMatcher implements Matcher {
   // A lone star is not a glob: it is patrun's own value for any value, and
   // patrun never hands it to a matcher.
   make(key: string, fix: any) {
-    if ('string' === typeof fix && '*' !== fix && fix.match(/[*?]/)) {
+    if (isglob(fix)) {
       let gex = Gex(fix)
-      return matchvalue({
-        kind: 'gex',
-        match: (val: any) => null != gex.on(val),
-        fix: fix,
-        meta: bare({}),
-        same(this: MatchValue, mv: MatchValue) {
-          return null != mv && mv.kind === this.kind && mv.fix === this.fix
-        }
-      })
+      return globvalue(fix, (val: any) => null != gex.on(val))
     }
     else return undefined
+  }
+
+  // A glob is the same as another when its text is, so one that is only
+  // asked for is not compiled. Compiling takes time, and a glob of some
+  // hundred thousand characters cannot be compiled at all.
+  ask(key: string, fix: any) {
+    return isglob(fix) ?
+      globvalue(fix, (val: any) => null != Gex(fix).on(val)) : undefined
   }
 
 

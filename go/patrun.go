@@ -13,7 +13,7 @@
 // map: nothing matches a nil query, and a key that is the empty string is
 // one that no pattern has.
 //
-// A Patrun has no lock. Find, FindExact, Collect, CollectExact, List,
+// A Patrun has no lock. Find, FindExact, Collect, CollectExact, Get, List,
 // String and ToJSON only read it, so any number of goroutines may call
 // them at once. Add and Remove change it, and must not run at the same
 // time as any other call: add the patterns first and then share the
@@ -42,6 +42,16 @@ const star = "*"
 // Matcher produces MatchValues for pattern values that it recognises.
 type Matcher interface {
 	Make(key, fix string) (MatchValue, bool)
+}
+
+// asker is a Matcher that can give the value that Make would give for a
+// pattern's value that is only asked for, by Remove, Get and List. Such a
+// value is told from the values that the matcher has made by their Same,
+// and nothing is matched with it, so a matcher whose values are the same
+// when their text is can give it without the work of making one that can
+// match.
+type asker interface {
+	ask(key, fix string) (MatchValue, bool)
 }
 
 // MatchValue represents a non-literal match (gex glob, interval, etc.).
@@ -200,6 +210,24 @@ func (p *Patrun) matchValue(key, fix string) MatchValue {
 	return nil
 }
 
+// askValue returns the matcher's value for a pattern's value that is only
+// asked for. It is told from the values that the tree holds by their Same,
+// and nothing is matched with it.
+func (p *Patrun) askValue(key, fix string) MatchValue {
+	if fix != star {
+		for _, m := range p.matchers {
+			if a, ok := m.(asker); ok {
+				if v, ok := a.ask(key, fix); ok {
+					return v
+				}
+			} else if v, ok := m.Make(key, fix); ok {
+				return v
+			}
+		}
+	}
+	return nil
+}
+
 // locate returns the node of a pattern, if the tree has one: where Add puts
 // its data. It makes nothing. At each of the pattern's keys, the keys of
 // the tree that come before it, which the pattern lacks, are passed over
@@ -218,7 +246,7 @@ func (p *Patrun) locate(pat map[string]string) *keymap {
 
 		fix := pat[key]
 
-		if mv := p.matchValue(key, fix); mv != nil {
+		if mv := p.askValue(key, fix); mv != nil {
 			var node *keymap
 			for _, existing := range km.g[key] {
 				if existing.Same(mv) {
@@ -655,6 +683,27 @@ func (p *Patrun) Remove(pat map[string]string) {
 	}
 }
 
+// Get returns the data held at exactly a pattern, and whether the pattern
+// holds any. It looks for the pattern's own node, as Add would reach it: a
+// value is had exactly, a glob and the star as themselves and not as tests
+// of other values, and an interval by any of its spellings.
+//
+// What cannot be a pattern holds nothing: for nil, and for a map with the
+// empty string as a key, it returns nil and false, and does not panic.
+func (p *Patrun) Get(pat map[string]string) (*string, bool) {
+	if pat == nil {
+		return nil, false
+	}
+	if _, has := pat[""]; has {
+		return nil, false
+	}
+
+	if km := p.locate(pat); km != nil && km.d != nil {
+		return km.d, true
+	}
+	return nil, false
+}
+
 // List returns the patterns that hold data and have every pair of a filter.
 // The values of a key come in ranking order: the exact values, in the order
 // of listedValues, then the matchers' values, the globs and then the
@@ -686,73 +735,126 @@ func (p *Patrun) List(pat map[string]string) []ListEntry {
 		})
 	}
 
-	p.listDescend(p.top, pat, make(map[string]string), copyMap(pat), &acc)
-	return acc
+	l := lister{p: p, pat: pat, acc: acc}
+	l.descend(p.top, len(pat))
+	return l.acc
 }
 
-func (p *Patrun) listDescend(km *keymap, pat map[string]string, match map[string]string, missing map[string]string, acc *[]ListEntry) {
-	if km.v == nil {
+// lister is one listing.
+type lister struct {
+	p   *Patrun
+	pat map[string]string
+	acc []ListEntry
+
+	// The pairs on the way to the node that is being listed, laid end to
+	// end. One slice serves the whole listing: a pair is put on it for the
+	// patterns that have it, and taken off after them.
+	path []string
+
+	// A value of the filter that a matcher takes, as the matcher's value,
+	// by key, or nil if none takes it. It is made when a key that has
+	// matchers' values is first come to, as most listings need none.
+	asked map[string]MatchValue
+}
+
+// askedValue returns the matcher's value for the filter's value of a key.
+func (l *lister) askedValue(key, fix string) MatchValue {
+	mv, made := l.asked[key]
+	if !made {
+		mv = l.p.askValue(key, fix)
+		if l.asked == nil {
+			l.asked = make(map[string]MatchValue)
+		}
+		l.asked[key] = mv
+	}
+	return mv
+}
+
+// value lists the patterns that have a value of a key. missing is how many
+// of the filter's pairs are still to come after this one.
+func (l *lister) value(key, val string, next *keymap, missing int) {
+	// No pattern from the node on has as many pairs as the filter still
+	// asks for, going by the reach that Add noted on the node: the most
+	// pairs that a pattern has from there on, along the skip path too.
+	if next == nil || next.m < missing {
 		return
 	}
 
-	key := km.k
+	l.path = append(l.path, key, val)
 
-	// A key that the filter lacks may have any value, and a star in the
-	// filter asks only that a pattern has the key.
-	patVal, patHasKey := pat[key]
-	any := !patHasKey || patVal == star
-
-	// A value of this key, and the patterns that have it.
-	value := func(val string, nextkm *keymap) {
-		iterMatch := copyMap(match)
-		iterMatch[key] = val
-
-		iterMissing := copyMap(missing)
-		delete(iterMissing, key)
-
-		if len(iterMissing) == 0 && nextkm != nil && nextkm.d != nil {
-			*acc = append(*acc, ListEntry{
-				Match: copyMap(iterMatch),
-				Data:  *nextkm.d,
-			})
+	if missing == 0 && next.d != nil {
+		match := make(map[string]string, len(l.path)/2)
+		for i := 0; i < len(l.path); i += 2 {
+			match[l.path[i]] = l.path[i+1]
 		}
+		l.acc = append(l.acc, ListEntry{Match: match, Data: *next.d})
+	}
 
-		if nextkm != nil && nextkm.v != nil {
-			p.listDescend(nextkm, pat, iterMatch, iterMissing, acc)
+	l.descend(next, missing)
+
+	l.path = l.path[:len(l.path)-2]
+}
+
+// every lists the patterns that have any value of a node's key, in ranking
+// order: the exact values, which are sorted for this, then the matchers'
+// values, as the tree keeps them, then the star. A value is left out before
+// the sort if no pattern that has it can have the pairs still asked for.
+func (l *lister) every(km *keymap, key string, missing int) {
+	for _, val := range listedValues(km.v, missing) {
+		if val != star {
+			l.value(key, val, km.v[val], missing)
 		}
 	}
 
-	// The exact values: whole numbers, then the others as text.
-	for _, val := range listedValues(km.v) {
-		if val != star && (any || val == patVal) {
-			value(val, km.v[val])
-		}
+	for _, mv := range km.g[key] {
+		l.value(key, mv.Fix(), mv.Keymap(), missing)
 	}
 
-	// The matchers' values, in their order. A value of the filter that a
-	// matcher takes asks for that matcher's value itself.
-	if ga := km.g[key]; len(ga) > 0 {
-		var want MatchValue
-		if !any {
-			want = p.matchValue(key, patVal)
+	if node := km.v[star]; node != nil {
+		l.value(key, star, node, missing)
+	}
+}
+
+// descend lists the patterns from a node on: those that have a value of
+// its key, and then, along the skip path, those that do not, a key at a
+// time. The path is as long as the tree has keys, so it is followed in a
+// loop. The depth of the calls is the number of pairs of a pattern.
+func (l *lister) descend(km *keymap, missing int) {
+	for ; km != nil && km.v != nil; km = km.s {
+		// No pattern from here on, along the path either, has as many
+		// pairs as the filter still asks for.
+		if km.m < missing {
+			return
 		}
-		for _, mv := range ga {
-			if any || (want != nil && mv.Same(want)) {
-				value(mv.Fix(), mv.Keymap())
+
+		key := km.k
+		want, has := l.pat[key]
+
+		switch {
+		// A key that the filter lacks may have any value.
+		case !has:
+			l.every(km, key, missing)
+
+		// A star in the filter asks only that a pattern has the key.
+		case want == star:
+			l.every(km, key, missing-1)
+
+		// One value is asked for. It is looked up, and nothing is sorted:
+		// an exact value of the key, or the matcher's value that is the
+		// same as it.
+		default:
+			l.value(key, want, km.v[want], missing-1)
+
+			if ga := km.g[key]; len(ga) > 0 {
+				if mv := l.askedValue(key, want); mv != nil {
+					for _, held := range ga {
+						if held.Same(mv) {
+							l.value(key, held.Fix(), held.Keymap(), missing-1)
+						}
+					}
+				}
 			}
 		}
-	}
-
-	// The star, last, as it ranks.
-	if any {
-		if node := km.v[star]; node != nil {
-			value(star, node)
-		}
-	}
-
-	// Follow skip path
-	if km.s != nil {
-		p.listDescend(km.s, pat, copyMap(match), copyMap(missing), acc)
 	}
 }
 
@@ -790,7 +892,11 @@ func isWhole(val string) bool {
 // them: whole numbers first, in numeric order, then the other values as
 // text, and the star last, as it ranks. Of two whole numbers the shorter is
 // the smaller, and two of one length compare as text.
-func listedValues(v map[string]*keymap) []string {
+//
+// With missing above zero, a value is left out, before the sort, if no
+// pattern that has it can have that many more pairs, going by the reach of
+// its node.
+func listedValues(v map[string]*keymap, missing int) []string {
 	class := func(val string) int {
 		if val == star {
 			return 2
@@ -802,8 +908,10 @@ func listedValues(v map[string]*keymap) []string {
 	}
 
 	vals := make([]string, 0, len(v))
-	for val := range v {
-		vals = append(vals, val)
+	for val, node := range v {
+		if missing <= node.m {
+			vals = append(vals, val)
+		}
 	}
 	sort.Slice(vals, func(i, j int) bool {
 		a, b := vals[i], vals[j]
@@ -817,14 +925,6 @@ func listedValues(v map[string]*keymap) []string {
 		return a < b
 	})
 	return vals
-}
-
-func copyMap(m map[string]string) map[string]string {
-	c := make(map[string]string, len(m))
-	for k, v := range m {
-		c[k] = v
-	}
-	return c
 }
 
 // String returns a human-readable representation.
@@ -931,7 +1031,7 @@ func (km *keymap) MarshalJSON() ([]byte, error) {
 		// the TypeScript port writes them.
 		var v bytes.Buffer
 		v.WriteByte('{')
-		for i, val := range listedValues(km.v) {
+		for i, val := range listedValues(km.v, 0) {
 			name, err := json.Marshal(val)
 			if err != nil {
 				return nil, err
@@ -1014,16 +1114,41 @@ type gexMatchValue struct {
 }
 
 func (m *GexMatcher) Make(key, fix string) (MatchValue, bool) {
-	// A lone star is not a glob: it is patrun's own value for any value.
-	// A glob is compiled to a regexp, which must be valid UTF-8, so a value
-	// that is not is an exact value rather than a glob. Otherwise adding it
-	// would panic.
-	if fix != star && strings.ContainsAny(fix, "*?") && utf8.ValidString(fix) {
+	if isGlob(fix) {
 		g := gex.New(fix)
 		return &gexMatchValue{fix: fix, g: g, rank: globRank(fix)}, true
 	}
 	return nil, false
 }
+
+// isGlob reports whether the gex matcher takes a value. A lone star is not
+// a glob: it is patrun's own value for any value. A glob is compiled to a
+// regexp, which must be valid UTF-8, so a value that is not is an exact
+// value rather than a glob. Otherwise adding it would panic.
+func isGlob(fix string) bool {
+	return fix != star && strings.ContainsAny(fix, "*?") && utf8.ValidString(fix)
+}
+
+// ask gives a glob that is only asked for. A glob is the same as another
+// when its text is, so it is not compiled.
+func (m *GexMatcher) ask(key, fix string) (MatchValue, bool) {
+	if isGlob(fix) {
+		return gexAsked(fix), true
+	}
+	return nil, false
+}
+
+// gexAsked is a glob that is asked for, by its text.
+type gexAsked string
+
+func (v gexAsked) Match(val string) bool { return gex.New(string(v)).Match(val) }
+func (v gexAsked) Same(other MatchValue) bool {
+	return other != nil && other.Kind() == "gex" && other.Fix() == string(v)
+}
+func (v gexAsked) Kind() string      { return "gex" }
+func (v gexAsked) Fix() string       { return string(v) }
+func (v gexAsked) Keymap() *keymap   { return nil }
+func (v gexAsked) SetKeymap(*keymap) {}
 
 func (v *gexMatchValue) Match(val string) bool {
 	return v.g.Match(val)

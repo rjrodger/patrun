@@ -119,7 +119,7 @@ func groupSections(ops []tsvOp) []tsvSection {
 func hasAssertions(ops []tsvOp) bool {
 	for _, op := range ops {
 		switch op.op {
-		case "find", "findexact", "collect", "collectexact", "list":
+		case "find", "findexact", "collect", "collectexact", "list", "get":
 			return true
 		}
 	}
@@ -197,6 +197,24 @@ func runTSVFile(t *testing.T, fpath string) {
 
 				case "remove":
 					pr.Remove(op.pat)
+
+				// The data held at exactly the pattern.
+				case "get":
+					result, found := pr.Get(op.pat)
+					if op.data == "null" {
+						if found || result != nil {
+							t.Errorf("L%d: get(%v) expected null, got %q",
+								op.line, op.pat, *result)
+						}
+					} else {
+						if !found || result == nil {
+							t.Errorf("L%d: get(%v) expected %q, got null",
+								op.line, op.pat, op.data)
+						} else if *result != op.data {
+							t.Errorf("L%d: get(%v) expected %q, got %q",
+								op.line, op.pat, op.data, *result)
+						}
+					}
 
 				case "collect", "collectexact":
 					result := pr.Collect(op.pat)
@@ -1110,6 +1128,18 @@ func TestReadsAtOnce(t *testing.T) {
 		}
 		for _, e := range pm.List(map[string]string{"b": "*"}) {
 			b.WriteString(e.Data + ",")
+		}
+		for _, e := range pm.List(map[string]string{"a": "x*"}) {
+			b.WriteString(e.Data + ",")
+		}
+		for _, q := range queries {
+			if res, ok := pm.Get(q); ok {
+				b.WriteString(*res)
+			}
+			b.WriteString("/")
+		}
+		if res, ok := pm.Get(map[string]string{"n": ">=1&<=3", "b": "2"}); ok {
+			b.WriteString(*res)
 		}
 		b.WriteString(pm.String())
 		b.WriteString(pm.ToJSON())
