@@ -210,6 +210,16 @@ class IntervalMatcher {
                         o0 = to;
                     }
                 }
+                // A value that gives no working interval is not an interval, and
+                // is left to be an exact value: one with a term that has no test,
+                // as 1.0 has none, or with a number that is not one. Otherwise it
+                // would be an interval that no value can match.
+                if (__classPrivateFieldGet(this, _IntervalMatcher_err, "f") === o0 ||
+                    __classPrivateFieldGet(this, _IntervalMatcher_err, "f") === o1 ||
+                    isNaN(n0) ||
+                    (__classPrivateFieldGet(this, _IntervalMatcher_nil, "f") !== o1 && isNaN(n1))) {
+                    return undefined;
+                }
                 let o0f = o0(n0);
                 let o1f = o1(n1);
                 let check = jo(o0f, o1f);

@@ -553,4 +553,42 @@ describe('rulings', function () {
     assert.equal(pm.find({ a: 12 }), 'SECOND')
     assert.deepStrictEqual(pm.find({ a: 12 }, false, true), ['SECOND'])
   })
+  it('interval-or-exact', async () => {
+    // A value that gives no working interval is an exact value. Before,
+    // a value with a dot and no operator, such as 1.0, became an interval
+    // that no value could match, and its pattern could never be found.
+    var pm = Patrun({ interval: true })
+    pm.add({ v: '1.0' }, 'ONE-POINT-ZERO')
+    pm.add({ v: 'a.b' }, 'AB')
+    pm.add({ v: '1.5,2.5' }, 'PAIR')
+    pm.add({ v: '>abc' }, 'NOT-A-NUMBER')
+    pm.add({ v: '>10' }, 'OVER')
+    pm.add({ v: '10..20' }, 'RANGE')
+
+    assert.equal(pm.find({ v: '1.0' }), 'ONE-POINT-ZERO')
+    assert.equal(pm.find({ v: 'a.b' }), 'AB')
+    assert.equal(pm.find({ v: '1.5,2.5' }), 'PAIR')
+    assert.equal(pm.find({ v: '>abc' }), 'NOT-A-NUMBER')
+    assert.equal(pm.find({ v: 1 }), null)
+    assert.equal(pm.find({ v: 30 }), 'OVER')
+    assert.equal(pm.find({ v: 15 }), 'OVER')
+    assert.equal(pm.find({ v: 10 }), 'RANGE')
+
+    assert.equal(
+      pm.toString(),
+      [
+        'v=1.0 -> <ONE-POINT-ZERO>',
+        'v=1.5,2.5 -> <PAIR>',
+        'v=>abc -> <NOT-A-NUMBER>',
+        'v=a.b -> <AB>',
+        'v~>10 -> <OVER>',
+        'v~10..20 -> <RANGE>',
+      ].join('\n'),
+    )
+
+    // As exact values they are listed, and removed.
+    assert.deepStrictEqual(data(pm.list({ v: '1.0' })), ['ONE-POINT-ZERO'])
+    pm.remove({ v: '1.0' })
+    assert.equal(pm.find({ v: '1.0' }), null)
+  })
 })

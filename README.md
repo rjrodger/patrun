@@ -227,6 +227,46 @@ added first wins. See the
 [multi-gex test](https://github.com/rjrodger/patrun/blob/master/test/patrun.test.js)
 for funky examples.
 
+### Match numbers by interval
+
+Enable the `interval` matcher to give a pattern a range of numbers
+for a value:
+
+```js
+const pm = patrun({ interval: true })
+  .add({ x: '<10' },     'low')
+  .add({ x: '[10,20]' }, 'mid')
+  .add({ x: '>20' },     'high')
+
+pm.find({ x: 5 })      // → 'low'
+pm.find({ x: 15 })     // → 'mid'
+pm.find({ x: '42' })   // → 'high'
+pm.find({ x: 'abc' })  // → null
+```
+
+An interval is written with an operator or as a range:
+
+| Form | Matches |
+| --- | --- |
+| `>10`, `>=10`, `<10`, `<=10` | numbers on that side of 10 |
+| `=10` | the number 10 |
+| `[10,20]` | 10 to 20, both included |
+| `(10,20)` | 10 to 20, both left out |
+| `(10,20]`, `[10,20)` | one end included |
+| `10..20` | 10 to 20, both included |
+| `>=10&<20` | both tests |
+| `<10\|\|>20` | either test |
+
+A value needs an operator or a range to be an interval. A number on
+its own, such as `10` or `1.0`, is an exact value, and is matched as
+text: write `=10` to match the number. A subject's value matches an
+interval when it reads as a number in it.
+
+An exact value beats an interval, and an interval beats the star. Of
+two intervals for the same key that both match, the one added first
+wins. `interval` can be turned on together with `gex`. `list` does not
+give a pattern that has an interval or a glob.
+
 ### Build a decision tree of business rules
 
 A larger example — sales-tax rules with country, state, city, and
@@ -406,6 +446,10 @@ Create a new pattern matcher. `custom` may be:
   here and with every option.
 - `{ gex: true }` — enable glob matching on values that have a `*` or
   a `?` in them. A `*` on its own is not a glob.
+- `{ interval: true }` — enable matching of numbers by interval, on
+  values such as `>10` or `[10,20]`. See
+  [Match numbers by interval](#match-numbers-by-interval). Both options
+  can be on at once.
 - a function — runs at every `add` to rewrite the pattern and
   optionally return a `find` transform / `remove` handler. See
   [Customise stored data](#customise-stored-data).
@@ -540,9 +584,9 @@ or a boolean, and a number or a boolean is stored as the text that
 JavaScript gives it: `1.0` as `'1'`, and `1e21` as `'1e+21'`. This
 keeps the matching logic simple and avoids surprises around `==` vs
 `===` / type coercion. Any other value in a pattern is refused, except
-`null` and `undefined`, whose keys are left out. If you need
-numeric-range matching, the Go port includes an `Interval` matcher
-(the JS port currently only ships gex).
+`null` and `undefined`, whose keys are left out. For ranges of numbers,
+turn on the interval matcher: see
+[Match numbers by interval](#match-numbers-by-interval).
 
 Only a string, a number or a boolean in a subject can match. A number
 or a boolean matches as the string it converts to, so `{ a: 1 }`

@@ -325,19 +325,16 @@ describe('matchers', function () {
     assert.equal(m26.o1, 'nil')
     assert.ok(isNaN(m26.n1))
 
-    var m27 = im.make('k', '[10&=10').meta
-    assert.equal(m27.jo, 'and')
-    assert.equal(m27.o0, 'err')
-    assert.equal(m27.n0, 10)
-    assert.equal(m27.o1, 'nil')
-    assert.ok(isNaN(m27.n1))
-
-    var m28 = im.make('k', '=10&10]').meta
-    assert.equal(m28.jo, 'and')
-    assert.equal(m28.o0, 'err')
-    assert.equal(m28.n0, 10)
-    assert.equal(m28.o1, 'nil')
-    assert.ok(isNaN(m28.n1))
+    // a value that gives no working interval is not an interval: it is
+    // left to be an exact value
+    assert.equal(im.make('k', '[10&=10'), undefined)
+    assert.equal(im.make('k', '=10&10]'), undefined)
+    assert.equal(im.make('k', '1.0'), undefined)
+    assert.equal(im.make('k', 'a.b'), undefined)
+    assert.equal(im.make('k', '1.5,2.5'), undefined)
+    assert.equal(im.make('k', '=10,20'), undefined)
+    assert.equal(im.make('k', '>abc'), undefined)
+    assert.equal(im.make('k', '>1&<abc'), undefined)
 
     var m29 = im.make('k', '<10&>10').meta
     assert.equal(m29.jo, 'and')

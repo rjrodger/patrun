@@ -11,9 +11,16 @@
 // string. Add and Remove panic if given anything else. A query may be any
 // map: nothing matches a nil query, and a key that is the empty string is
 // one that no pattern has.
+//
+// A Patrun has no lock. Find, FindExact, Collect, CollectExact, List,
+// String and ToJSON only read it, so any number of goroutines may call
+// them at once. Add and Remove change it, and must not run at the same
+// time as any other call: add the patterns first and then share the
+// matcher, or guard it with a sync.RWMutex.
 package patrun
 
 import (
+	"bytes"
 	"encoding/json"
 	"sort"
 	"strings"
@@ -713,10 +720,98 @@ func (p *Patrun) walk(n *keymap, vs []string, str *[]string) {
 	}
 }
 
-// ToJSON returns a JSON representation of the internal trie.
+// ToJSON returns the internal tree as JSON, with the names that the
+// TypeScript port's toJSON gives: for each node k, its key, v, the node of
+// each of the key's values, g, the matchers' values for the key, s, the
+// skip path, and d, its data. A matcher's value is written as its kind,
+// its fix, which is the pattern's text, its meta and its keymap, the node
+// it leads to.
 func (p *Patrun) ToJSON() string {
-	b, _ := json.Marshal(p.top)
+	b, err := json.Marshal(p.top)
+	if err != nil {
+		return "{}"
+	}
 	return string(b)
+}
+
+// MarshalJSON writes a node as ToJSON describes. The fields of a node are
+// not exported, so encoding/json would write none of them by itself.
+func (km *keymap) MarshalJSON() ([]byte, error) {
+	var b bytes.Buffer
+	b.WriteByte('{')
+
+	fields := 0
+	field := func(name string, val any) error {
+		raw, err := json.Marshal(val)
+		if err != nil {
+			return err
+		}
+		if fields > 0 {
+			b.WriteByte(',')
+		}
+		fields++
+		b.WriteString(`"` + name + `":`)
+		b.Write(raw)
+		return nil
+	}
+
+	if km.v != nil {
+		if err := field("k", km.k); err != nil {
+			return nil, err
+		}
+		if err := field("v", km.v); err != nil {
+			return nil, err
+		}
+		if len(km.g) > 0 {
+			g := make(map[string][]matchValueJSON, len(km.g))
+			for key, mvs := range km.g {
+				for _, mv := range mvs {
+					g[key] = append(g[key], matchValueJSON{mv})
+				}
+			}
+			if err := field("g", g); err != nil {
+				return nil, err
+			}
+		}
+	}
+	if km.s != nil {
+		if err := field("s", km.s); err != nil {
+			return nil, err
+		}
+	}
+	if km.d != nil {
+		if err := field("d", *km.d); err != nil {
+			return nil, err
+		}
+	}
+
+	b.WriteByte('}')
+	return b.Bytes(), nil
+}
+
+// matchValueJSON writes a matcher's value for ToJSON.
+type matchValueJSON struct {
+	mv MatchValue
+}
+
+func (j matchValueJSON) MarshalJSON() ([]byte, error) {
+	meta := json.RawMessage("{}")
+	if iv, ok := j.mv.(*intervalMatchValue); ok {
+		raw, err := json.Marshal(iv.meta)
+		if err != nil {
+			return nil, err
+		}
+		meta = raw
+	}
+
+	out := struct {
+		Kind   string          `json:"kind"`
+		Fix    string          `json:"fix"`
+		Meta   json.RawMessage `json:"meta"`
+		Keymap *keymap         `json:"keymap,omitempty"`
+	}{j.mv.Kind(), j.mv.Fix(), meta, j.mv.Keymap()}
+
+	return json.Marshal(out)
 }
 
 // GexMatcher handles glob-expression patterns using the gex library.
