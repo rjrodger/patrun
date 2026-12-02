@@ -1519,26 +1519,34 @@ a:
       for (var round = 0; round < 1500; round++) {
         var pm = Patrun(gex ? { gex: true } : {})
         var pats = []
-        var globs = {}
 
         for (var n = 1 + Math.floor(rnd() * 6); 0 < n; n--) {
-          var pat = obj(3, gex ? ['1', '2', '*', '1*', '?'] : ['1', '2', '*'])
+          var pat = obj(
+            3,
+            gex
+              ? ['1', '2', '*', '1*', '?', '*1', '1?', '?*', '*1*', '**', '*?']
+              : ['1', '2', '*'],
+          )
           var name = id(pat)
           if (pats.find((p) => p.name === name)) continue
 
-          // globs for a key rank in the order they were added at that point
+          // Two globs for a key rank the narrower first, whatever the
+          // order of adding: more fixed characters, then more ?s, then
+          // fewer *s, then the earlier text. ** is a star itself and *? a
+          // question mark itself, which are fixed characters.
           var rank = {}
-          var path = ''
-          Object.keys(pat)
-            .sort()
-            .forEach(function (k) {
-              if (isglob(pat[k])) {
-                var list = (globs[path + '|' + k] = globs[path + '|' + k] || [])
-                if (!list.includes(pat[k])) list.push(pat[k])
-                rank[k] = list.indexOf(pat[k])
-              }
-              path += ',' + k + '=' + pat[k]
-            })
+          Object.keys(pat).forEach(function (k) {
+            if (isglob(pat[k])) {
+              var parts = pat[k].replace(/\*\*/g, 'x').replace(/\*\?/g, 'x')
+              var count = (c) => parts.split(c).length - 1
+              rank[k] = [
+                -(parts.length - count('*') - count('?')),
+                -count('?'),
+                count('*'),
+                pat[k],
+              ]
+            }
+          })
 
           pm.add(pat, name)
           pats.push({ name, pat, rank, keys: Object.keys(pat).sort() })
@@ -1563,7 +1571,11 @@ a:
                 if (kind(x.pat[k]) !== kind(y.pat[k])) {
                   return kind(x.pat[k]) - kind(y.pat[k])
                 }
-                return x.rank[k] - y.rank[k]
+                for (var r = 0; r < 4; r++) {
+                  if (x.rank[k][r] !== y.rank[k][r]) {
+                    return x.rank[k][r] < y.rank[k][r] ? -1 : 1
+                  }
+                }
               }
               return 0
             })

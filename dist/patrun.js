@@ -108,24 +108,6 @@ function pairsof(pat, what, keycmp) {
     keys.sort(keycmp);
     return { keys: keys, fixes: keys.map((key) => vals[key]) };
 }
-// The order of strings: by code point, as Go orders strings, and as the
-// definition does. JavaScript's own order is by UTF-16 code unit, which
-// puts a character above U+FFFF, written as two surrogates, before the
-// characters from U+E000 to U+FFFF. So a surrogate comes after every code
-// unit that is not one.
-function codecmp(a, b) {
-    var len = a.length < b.length ? a.length : b.length;
-    for (var i = 0; i < len; i++) {
-        var ca = a.charCodeAt(i);
-        var cb = b.charCodeAt(i);
-        if (ca !== cb) {
-            var sa = 0xd800 <= ca && ca <= 0xdfff;
-            var sb = 0xd800 <= cb && cb <= 0xdfff;
-            return sa === sb ? ca - cb : sa ? 1 : -1;
-        }
-    }
-    return a.length - b.length;
-}
 // A matcher's order of keys, from its order option: the keys that the
 // option names come first, in the order it gives them, and every other key
 // after them, in the order of strings. With no option that is the order of
@@ -141,7 +123,7 @@ function codecmp(a, b) {
 // is read here once, so a change to the array afterwards changes nothing.
 function keyorder(first) {
     if (null == first)
-        return codecmp;
+        return matchers_1.codecmp;
     if (!Array.isArray(first)) {
         throw new TypeError('patrun: the order option must be an array of keys, not ' +
             kind(first, 'an object'));
@@ -165,7 +147,7 @@ function keyorder(first) {
         place[key] = i;
     }
     if (0 === count)
-        return codecmp;
+        return matchers_1.codecmp;
     return function keycmp(a, b) {
         var pa = place[a];
         var pb = place[b];
@@ -175,7 +157,7 @@ function keyorder(first) {
                 : -1
             : void 0 !== pb
                 ? 1
-                : codecmp(a, b);
+                : (0, matchers_1.codecmp)(a, b);
     };
 }
 // A member of a value that comes from outside the matcher, such as an
@@ -224,7 +206,7 @@ function valcmp(a, b) {
         ? ca - cb
         : 0 === ca && a.length !== b.length
             ? a.length - b.length
-            : codecmp(a, b);
+            : (0, matchers_1.codecmp)(a, b);
 }
 // Define a member. defineProperty reads its descriptor's members through
 // the descriptor's prototype as well, so the descriptor has none.
@@ -294,6 +276,31 @@ function Patrun(custom) {
             ? undefined
             : matchers.reduce((m, t) => m || t.make(key, fix), undefined);
     }
+    // The node for a matcher's value of a keymap's key, made if need be. The
+    // values of one key are kept in ranking order, which is the order in
+    // which find tries them: every glob before every interval, and of two
+    // globs, or two intervals, the narrower first. So each new value goes to
+    // its place, wherever it comes in the order of adding.
+    //
+    // An interval can be written in more than one way, and is the same
+    // pattern however it is written. It is kept as it was last written.
+    function matchnode(keymap, key, mv) {
+        var g = keymap.g || (keymap.g = strmap());
+        var ga = g[key] || (g[key] = []);
+        var held = ga.find((gmv) => gmv.same(mv));
+        if (held) {
+            held.fix = mv.fix;
+        }
+        else {
+            var at = 0;
+            while (at < ga.length && (0, matchers_1.mvcmp)(ga[at], mv) < 0) {
+                at++;
+            }
+            ga.splice(at, 0, mv);
+            held = mv;
+        }
+        return held.keymap || (held.keymap = newnode());
+    }
     // The node of a pattern, from its pairs, if the tree has one: where add
     // puts its data. Nothing is made. At each of the pattern's keys, the keys
     // of the tree that come before it, which the pattern does not have, are
@@ -356,34 +363,14 @@ function Patrun(custom) {
             // console.log('S0',key,fix,keymap,valmap)
             // An existing key
             if (valmap && key == keymap.k) {
-                // console.log('S1-a')
-                // add_mv(keymap, key, mv)
-                if (mv) {
-                    var g = (keymap.g = keymap.g || strmap());
-                    var ga = (g[key] = g[key] || []);
-                    mv = (ga.find((gmv) => gmv.same(mv)) ||
-                        (ga.push(mv), mv));
-                    keymap = mv.keymap || (mv.keymap = newnode());
-                }
-                else {
-                    keymap = valnode(keymap, fix);
-                }
+                keymap = mv ? matchnode(keymap, key, mv) : valnode(keymap, fix);
             }
             // End of key path reached, so this is a new key, ordered last. A
             // node that has no key yet has no name for one: no key is empty.
             else if (!keymap.k) {
                 keymap.k = key;
                 keymap.v = strmap();
-                if (mv) {
-                    var g = (keymap.g = keymap.g || strmap());
-                    var ga = (g[key] = g[key] || []);
-                    mv = (ga.find((gmv) => gmv.same(mv)) ||
-                        (ga.push(mv), mv));
-                    keymap = mv.keymap || (mv.keymap = newnode());
-                }
-                else {
-                    keymap = valnode(keymap, fix);
-                }
+                keymap = mv ? matchnode(keymap, key, mv) : valnode(keymap, fix);
             }
             // Insert key orders before next existing key in path, so insert
             else if (keycmp(key, keymap.k) < 0) {
@@ -411,16 +398,7 @@ function Patrun(custom) {
                 }
                 keymap.k = key;
                 keymap.v = strmap();
-                if (mv) {
-                    var g = (keymap.g = keymap.g || strmap());
-                    var ga = (g[key] = g[key] || []);
-                    mv = (ga.find((gmv) => gmv.same(mv)) ||
-                        (ga.push(mv), mv));
-                    keymap = mv.keymap || (mv.keymap = newnode());
-                }
-                else {
-                    keymap = valnode(keymap, fix);
-                }
+                keymap = mv ? matchnode(keymap, key, mv) : valnode(keymap, fix);
             }
             // Follow skip path: the patterns that do not have this key
             else {
@@ -447,8 +425,9 @@ function Patrun(custom) {
     // the one with the most key/value pairs. Patterns with equally many pairs
     // are ranked by their keys in the matcher's order of keys, which is
     // alphabetical unless the order option names keys to come first, then by
-    // an exact value over a matcher, then by the order in which the matchers
-    // were added, then by a matcher over the star.
+    // an exact value over a matcher's value, then by the matchers' values in
+    // their own order, a glob before an interval and the narrower of two
+    // globs or two intervals first, then by a matcher's value over the star.
     //
     // The subject is a map, and its pairs are its own keys that have a
     // string, a number or a boolean for a value. Nothing matches a subject
@@ -510,9 +489,9 @@ function Patrun(custom) {
                     var ga = keymap.g && keymap.g[key];
                     var galen = ga ? ga.length : 0;
                     // The alternatives for a key, in ranking order: the exact value,
-                    // then the matchers, such as gex, in the order they were added,
-                    // then the star, which takes any value. All see the value as
-                    // text. The star's own text is no exact value.
+                    // then the matchers' values, which add keeps in their order, then
+                    // the star, which takes any value. All see the value as text. The
+                    // star's own text is no exact value.
                     if (0 === alt) {
                         node = STAR === txt ? void 0 : keymap.v[txt];
                         alt = 1;
@@ -578,10 +557,16 @@ function Patrun(custom) {
             delete node.d;
         }
     };
-    // The patterns that hold data and have every pair of a partial pattern,
-    // each key's values in the order of valcmp. A value of the partial
-    // pattern is had exactly, or is the star, which asks only that a pattern
-    // has the key. Its keys are read as a pattern's are: one with no value,
+    // The patterns that hold data and have every pair of a partial pattern.
+    // The values of a key come in ranking order: the exact values, in the
+    // order of valcmp, then the matchers' values, the globs and then the
+    // intervals, each in their own order, and then the star.
+    //
+    // A value of the partial pattern is had exactly, or is the star, which
+    // asks only that a pattern has the key. It is never a test of other
+    // values: x* asks for the glob x* itself, and not for values that x*
+    // would take. An interval is asked for by any of its spellings. The
+    // partial pattern's keys are read as a pattern's are: one with no value,
     // null or undefined, is left out.
     //
     // With no partial pattern, every pattern is listed. One that is not a
@@ -590,8 +575,10 @@ function Patrun(custom) {
     // nothing. With exact, only the patterns that have no other keys than
     // the partial pattern's are listed.
     self.list = function (pat, exact) {
-        // The values asked for, by key, and how many there are.
+        // The values asked for, by key, and how many there are. A value asked
+        // for that a matcher takes is also held as the matcher's value.
         var asked = strmap();
+        var askedmv = strmap();
         var count = 0;
         if (null != pat) {
             if (!ismap(pat))
@@ -607,6 +594,7 @@ function Patrun(custom) {
                 if (void 0 === askedtxt)
                     return [];
                 asked[names[ni]] = askedtxt;
+                askedmv[names[ni]] = matchvalue(names[ni], askedtxt);
                 count++;
             }
         }
@@ -619,22 +607,35 @@ function Patrun(custom) {
                 // A key that is not asked for may have any value, unless the
                 // patterns are to have no other keys.
                 if (void 0 !== want || !exact) {
+                    var any = void 0 === want || STAR === want;
+                    var valmissing = void 0 === want ? missing : missing - 1;
+                    // A value of this key, and the patterns that have it.
+                    var value = function (val, next) {
+                        var valmatch = match.concat(key, val);
+                        if (0 === valmissing && void 0 !== next.d) {
+                            acc.push({
+                                match: plain(valmatch),
+                                data: next.d,
+                                find: next.f,
+                            });
+                        }
+                        descend(next, valmatch, valmissing, acc);
+                    };
                     var vals = Object.keys(keymap.v).sort(valcmp);
                     for (var vi = 0; vi < vals.length; vi++) {
-                        var val = vals[vi];
-                        if (void 0 === want || STAR === want || val === want) {
-                            var valmatch = match.concat(key, val);
-                            var valmissing = void 0 === want ? missing : missing - 1;
-                            var next = keymap.v[val];
-                            if (0 === valmissing && void 0 !== next.d) {
-                                acc.push({
-                                    match: plain(valmatch),
-                                    data: next.d,
-                                    find: next.f,
-                                });
-                            }
-                            descend(next, valmatch, valmissing, acc);
+                        if (STAR !== vals[vi] && (any || vals[vi] === want)) {
+                            value(vals[vi], keymap.v[vals[vi]]);
                         }
+                    }
+                    var ga = keymap.g && keymap.g[key];
+                    var wantmv = askedmv[key];
+                    for (var gi = 0; ga && gi < ga.length; gi++) {
+                        if (any || (wantmv && ga[gi].same(wantmv))) {
+                            value(ga[gi].fix, ga[gi].keymap);
+                        }
+                    }
+                    if (any && void 0 !== keymap.v[STAR]) {
+                        value(STAR, keymap.v[STAR]);
                     }
                 }
                 if (keymap.s) {

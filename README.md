@@ -103,6 +103,12 @@ the patterns were added. It is decided by these three tests, in turn:
 Two different patterns that match the same subject always differ in
 one of the three, so there is never a tie.
 
+With `gex` or `interval` on, test 3 has more steps. At the first key
+where two patterns differ, an exact value comes first, then a glob,
+then an interval, then `'*'`, and of two globs or two intervals the
+narrower. See [Match values with glob expressions](#match-values-with-glob-expressions)
+and [Match numbers by interval](#match-numbers-by-interval).
+
 The order of keys is alphabetical unless you say which keys come
 first: see [Choose which keys come first](#choose-which-keys-come-first).
 
@@ -283,10 +289,34 @@ which is the same with or without `gex`.
 The more-specific rule applies as usual: a glob match counts as a
 matched pair, so the pattern with the most pairs wins. Between
 patterns with the same number of pairs, an exact value beats a glob,
-a glob beats the star, and of two globs for the same key the one
-added first wins. See the
-[multi-gex test](https://github.com/rjrodger/patrun/blob/master/test/patrun.test.js)
-for funky examples.
+and a glob beats the star.
+
+Of two globs for the same key that both match, the narrower wins,
+whichever was added first. A glob is narrower than another when it
+takes only values that the other takes too. The globs of a key come
+in this order:
+
+1. The glob with more fixed characters comes first.
+2. Then the one with more `?`s.
+3. Then the one with fewer `*`s.
+4. Then the one whose text comes first.
+
+```js
+const pm = patrun({ gex: true })
+  .add({ a: 'a*' },   'STARTS-A')
+  .add({ a: 'ab*' },  'STARTS-AB')
+  .add({ a: 'a?' },   'A-AND-ONE')
+  .add({ a: '*a*' },  'HAS-A')
+
+pm.find({ a: 'abc' })  // → 'STARTS-AB'  two fixed characters
+pm.find({ a: 'ax' })   // → 'A-AND-ONE'  a? before a*
+pm.find({ a: 'axy' })  // → 'STARTS-A'   a* before *a*
+pm.find({ a: 'xa' })   // → 'HAS-A'
+```
+
+`**` is a star itself and `*?` a question mark itself. They are fixed
+characters like any other. Where neither of two globs is the narrower,
+as with `1*` and `*2`, the order is still fixed, by these same tests.
 
 ### Match numbers by interval
 
@@ -320,13 +350,54 @@ An interval is written with an operator or as a range:
 
 A value needs an operator or a range to be an interval. A number on
 its own, such as `10` or `1.0`, is an exact value, and is matched as
-text: write `=10` to match the number. A subject's value matches an
-interval when it reads as a number in it.
+text: write `=10` to match the number.
+
+A subject's value matches an interval when it is a number in it. It is
+a number only when the whole of it is a decimal number: an optional
+sign, digits with an optional fraction, and an optional exponent, as
+in `15`, `-1.5` or `2e3`. A value with spaces, or with anything after
+the number, is no number, so `'15 '` and `'15px'` match no interval.
+Neither do `Infinity`, `NaN`, hexadecimal such as `0x10`, or
+underscores. The numbers in a pattern are read the same way, and a
+value with any other, such as `>0x10`, is an exact value.
 
 An exact value beats an interval, and an interval beats the star. Of
-two intervals for the same key that both match, the one added first
-wins. `interval` can be turned on together with `gex`. `list` does not
-give a pattern that has an interval or a glob.
+two intervals for the same key that both match, the narrower wins,
+whichever was added first. The intervals of a key come in this order:
+
+1. An interval with two ends, then one that goes on for ever one way,
+   such as `>10`, then one with a gap, such as `<10||>20`.
+2. With two ends, the shorter first, and one number before any.
+   One way for ever, the one that starts further along: `>20` before
+   `>10`. With a gap, the longer gap first.
+3. Then the one with fewer of its ends included: `(10,20)`, then
+   `[10,20)`, then `[10,20]`.
+
+```js
+const pm = patrun({ interval: true })
+  .add({ x: '>10' },      'OVER-10')
+  .add({ x: '[10,20]' },  'TEN-TO-TWENTY')
+  .add({ x: '[14,16]' },  'AROUND-15')
+  .add({ x: '=15' },      'FIFTEEN')
+
+pm.find({ x: 15 })  // → 'FIFTEEN'
+pm.find({ x: 16 })  // → 'AROUND-15'
+pm.find({ x: 18 })  // → 'TEN-TO-TWENTY'
+pm.find({ x: 30 })  // → 'OVER-10'
+```
+
+Where neither of two intervals is the narrower, the order is still
+fixed: by these tests, and then by their numbers, the lower first.
+
+An interval can be written in more than one way: `[10,20]`, `10..20`
+and `>=10&<=20` are one pattern. Adding it again, however written,
+replaces its data, and `remove` and `list` find it by any spelling.
+`=1` and `[1,1]` take the same number with different tests, and are
+two patterns.
+
+`interval` can be turned on together with `gex`. A value can then
+match a glob and an interval for the same key, as `15` matches `1*`
+and `[10,20]`. Every glob comes before every interval.
 
 ### Build a decision tree of business rules
 
@@ -384,16 +455,19 @@ pm.list({ a: 1, c: 1 })     // []  (no matches)
 ```
 
 A value of the partial pattern is had exactly, or is `'*'`, which asks
-only that a pattern has the key. It is not a glob. Omitted keys are
-*not* equivalent to `'*'` — you must specify each key you want to
-filter on. The empty pattern `{}` has no pairs, so it is listed only
-when the partial pattern has none.
+only that a pattern has the key. It is never a test of other values:
+with `gex` on, `{ a: 'x*' }` lists the patterns that have the glob `x*`
+itself, and not those with values that `x*` would take. An interval is
+asked for by any of its spellings. Omitted keys are *not* equivalent to
+`'*'` — you must specify each key you want to filter on. The empty
+pattern `{}` has no pairs, so it is listed only when the partial
+pattern has none.
 
 Patterns are listed key by key, in the matcher's order of keys, and
-the values of a key in this order: whole numbers first, in numeric
-order, then the other values as text, then `'*'`. A pattern comes
-before those that add pairs to it. The order never depends on the
-order of adding:
+the values of a key in ranking order: the exact values, whole numbers
+first, in numeric order, and then the others as text; then the globs;
+then the intervals; then `'*'`. A pattern comes before those that add
+pairs to it. The order never depends on the order of adding:
 
 ```js
 const pm = patrun()

@@ -204,7 +204,7 @@ definition. A `refuse` row is an add that both ports must refuse: it
 checks that the definition cannot take that pattern either, and that it
 can take the pattern of every `add` and `remove` row. A section is
 checked for the key order that its options give, and a key order that
-no matcher can be made with is reported. All 423 of the hand-written
+no matcher can be made with is reported. All 426 of the hand-written
 rows it covers agree.
 
 `oracle rows` writes `test/data/spec.tsv`: 100 sections of patterns and
@@ -241,6 +241,19 @@ were never added, and give values in every order.
 
 Outside the definition: the gex matcher (#35) and the interval matcher
 (#36), customizers, the second argument of TypeScript's `list`, and
-`toString`, `toJSON` and `top`. With a matcher on, an exact value comes
-before a matcher's value, and a matcher's value before the star. `list`
-leaves out a pattern that has a matcher's value.
+`toString`, `toJSON` and `top`.
+
+What the ports do with the two matchers no longer depends on the order
+of adding, which was what kept them out of a definition whose matcher is
+only the data at each pattern. At one key, an exact value comes before a
+matcher's value, and a matcher's value before the star. Every glob comes
+before every interval. Of two globs, or two intervals, the narrower
+comes first: the one that takes only values that the other takes too.
+The READMEs give the tests that decide it. Both ports check them over
+every small glob and interval, 4,958 and 44,671 pairs of which one is
+the narrower, and `test/data/rank.tsv` has the cases they share. That is
+a check and not a proof: the proof belongs here, beside
+`Before.of_contains`, when the two matchers are described. Both ports
+read a number for an interval alike, as the whole of a value that is a
+decimal number, and `list` gives the patterns that have a matcher's
+value.

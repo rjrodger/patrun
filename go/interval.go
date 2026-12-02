@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"math"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 )
@@ -26,6 +27,29 @@ var intervalRE = regexp.MustCompile(
 		`)?` + // end optional second term
 		`\s*$`,
 )
+
+// decimalRE is a decimal number, and the whole of the text: an optional
+// sign, digits with an optional fraction, and an optional exponent.
+var decimalRE = regexp.MustCompile(`^[-+]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][-+]?[0-9]+)?$`)
+
+// decimal reads a number as the interval matcher reads one, in a query's
+// value and in a pattern alike: the whole text is a decimal number. There
+// are no spaces and nothing after it, and Infinity, NaN, hexadecimal and
+// underscores are not numbers, though strconv.ParseFloat takes some of
+// them. The TypeScript port reads the same texts as the same numbers.
+func decimal(text string) (float64, bool) {
+	if !decimalRE.MatchString(text) {
+		return 0, false
+	}
+
+	// ParseFloat reports a number too large to hold, which is not a number
+	// here, and one too small, which is zero.
+	n, _ := strconv.ParseFloat(text, 64)
+	if math.IsInf(n, 0) || math.IsNaN(n) {
+		return 0, false
+	}
+	return n, true
+}
 
 // The tests that an interval can make of a number, by the names that the
 // TypeScript port gives them. "nil" is the test of a side that is not
@@ -95,6 +119,7 @@ type intervalMatchValue struct {
 	fix    string
 	check  func(float64) bool
 	meta   intervalMeta
+	rank   []float64
 	keymap *keymap
 }
 
@@ -142,16 +167,18 @@ func (m *IntervalMatcher) Make(key, fix string) (MatchValue, bool) {
 		os1 = normop(match[9])
 	}
 
-	n0, err0 := strconv.ParseFloat(match[2], 64)
-	if err0 != nil {
+	// A number in a pattern is read as a query's value is. One that is not
+	// a decimal number leaves the value no interval.
+	n0, ok0 := decimal(match[2])
+	if !ok0 {
 		return nil, false
 	}
 
 	n1 := math.NaN()
 	if match[8] != "" {
-		var err1 error
-		n1, err1 = strconv.ParseFloat(match[8], 64)
-		if err1 != nil {
+		var ok1 bool
+		n1, ok1 = decimal(match[8])
+		if !ok1 {
 			return nil, false
 		}
 	}
@@ -254,16 +281,20 @@ func (m *IntervalMatcher) Make(key, fix string) (MatchValue, bool) {
 
 	// The tests and the join are part of what an interval is, with its
 	// numbers: [10,20] and <10||>20 have the same numbers.
+	meta := intervalMeta{jo: jo, o0: o0, o1: o1, n0: n0, n1: n1}
 	return &intervalMatchValue{
 		fix:   fix,
 		check: check,
-		meta:  intervalMeta{jo: jo, o0: o0, o1: o1, n0: n0, n1: n1},
+		meta:  meta,
+		rank:  append([]float64{1}, intervalRank(meta)...),
 	}, true
 }
 
+// Match reports whether a query's value is a number that the interval
+// takes. It is a number only if the whole of it is one.
 func (v *intervalMatchValue) Match(val string) bool {
-	n, err := strconv.ParseFloat(val, 64)
-	if err != nil {
+	n, ok := decimal(val)
+	if !ok {
 		return false
 	}
 	return v.check(n)
@@ -297,3 +328,195 @@ func (v *intervalMatchValue) Kind() string        { return "interval" }
 func (v *intervalMatchValue) Fix() string         { return v.fix }
 func (v *intervalMatchValue) Keymap() *keymap      { return v.keymap }
 func (v *intervalMatchValue) SetKeymap(km *keymap) { v.keymap = km }
+
+// The numbers that an interval takes, as pieces in ascending order that
+// neither overlap nor touch: the two ends of each, and for each end whether
+// the end itself is taken. One number alone is a piece whose ends are the
+// same.
+type piece struct {
+	lo, hi     float64
+	loin, hiin bool
+}
+
+func side(op string, n float64) []piece {
+	switch op {
+	case "gt":
+		return []piece{{n, math.Inf(1), false, false}}
+	case "gte":
+		return []piece{{n, math.Inf(1), true, false}}
+	case "lt":
+		return []piece{{math.Inf(-1), n, false, false}}
+	case "lte":
+		return []piece{{math.Inf(-1), n, false, true}}
+	case "eq":
+		return []piece{{n, n, true, true}}
+	}
+	return nil
+}
+
+// meet returns the numbers in both of two pieces, if there are any.
+func meet(p, q piece) (piece, bool) {
+	lo, hi := p.lo, p.hi
+	if lo < q.lo {
+		lo = q.lo
+	}
+	if q.hi < hi {
+		hi = q.hi
+	}
+	loin := (p.lo != lo || p.loin) && (q.lo != lo || q.loin)
+	hiin := (p.hi != hi || p.hiin) && (q.hi != hi || q.hiin)
+	if hi < lo || (lo == hi && !(loin && hiin)) {
+		return piece{}, false
+	}
+	return piece{lo, hi, loin, hiin}, true
+}
+
+// joinPieces returns pieces in ascending order, with those that overlap or
+// touch made one.
+func joinPieces(pieces []piece) []piece {
+	sorted := append([]piece(nil), pieces...)
+	sort.SliceStable(sorted, func(i, j int) bool {
+		if sorted[i].lo != sorted[j].lo {
+			return sorted[i].lo < sorted[j].lo
+		}
+		return sorted[i].loin && !sorted[j].loin
+	})
+
+	var out []piece
+	for _, p := range sorted {
+		if len(out) > 0 {
+			last := &out[len(out)-1]
+			if p.lo < last.hi || (p.lo == last.hi && (p.loin || last.hiin)) {
+				if last.hi < p.hi || (p.hi == last.hi && p.hiin) {
+					last.hi = p.hi
+					last.hiin = p.hiin
+				}
+				continue
+			}
+		}
+		out = append(out, p)
+	}
+	return out
+}
+
+func intervalPieces(meta intervalMeta) []piece {
+	a := side(meta.o0, meta.n0)
+	b := side(meta.o1, meta.n1)
+
+	if meta.jo == "or" {
+		return joinPieces(append(a, b...))
+	}
+
+	var out []piece
+	for _, p := range a {
+		for _, q := range b {
+			if m, ok := meet(p, q); ok {
+				out = append(out, m)
+			}
+		}
+	}
+	return joinPieces(out)
+}
+
+// intervalRank gives what places an interval, from the numbers it takes, as
+// numbers to compare one by one, the smaller first. First by kind: a set
+// with two ends, one number alone among them; then a set that goes on for
+// ever one way, such as >10; then one that goes on for ever both ways and
+// leaves a gap, such as <10||>20; and last every number.
+//
+// With two ends, the shorter comes first. One way for ever, a set that goes
+// up comes before one that goes down, and then the one that starts further
+// along: >20 before >10, and <10 before <20. With a gap, the longer gap
+// comes first. Then, in each kind, the set with fewer of its ends taken:
+// (10,20), then [10,20), then [10,20].
+func intervalRank(meta intervalMeta) []float64 {
+	pieces := intervalPieces(meta)
+
+	up, down := false, false
+	ends, length := 0.0, 0.0
+	for _, p := range pieces {
+		if math.IsInf(p.hi, 1) {
+			up = true
+		}
+		if math.IsInf(p.lo, -1) {
+			down = true
+		}
+		// One number alone has one end.
+		if p.lo == p.hi {
+			ends++
+		} else {
+			if p.loin {
+				ends++
+			}
+			if p.hiin {
+				ends++
+			}
+			length += p.hi - p.lo
+		}
+	}
+
+	if !up && !down {
+		return []float64{0, length, ends, 0}
+	}
+
+	if up != down {
+		if up {
+			return []float64{1, 0, -pieces[len(pieces)-1].lo, ends}
+		}
+		return []float64{1, 1, pieces[0].hi, ends}
+	}
+
+	if len(pieces) == 1 {
+		return []float64{3, 0, 0, 0}
+	}
+
+	return []float64{2, pieces[0].hi - pieces[1].lo, ends, 0}
+}
+
+// A fixed order of two intervals that the numbers they take do not tell
+// apart: their numbers, the lower first, and then their tests.
+var opOrder = map[string]int{"gt": 0, "gte": 1, "eq": 2, "lte": 3, "lt": 4, "nil": 5}
+
+// numLess orders two of an interval's numbers. A side that is not there has
+// NaN for its number, and comes last.
+func numCompare(a, b float64) int {
+	switch {
+	case a < b:
+		return -1
+	case b < a:
+		return 1
+	case a == b:
+		return 0
+	}
+	an, bn := 0, 0
+	if math.IsNaN(a) {
+		an = 1
+	}
+	if math.IsNaN(b) {
+		bn = 1
+	}
+	return an - bn
+}
+
+func metaCompare(a, b intervalMeta) int {
+	if c := numCompare(a.n0, b.n0); c != 0 {
+		return c
+	}
+	if c := numCompare(a.n1, b.n1); c != 0 {
+		return c
+	}
+	if c := opOrder[a.o0] - opOrder[b.o0]; c != 0 {
+		return c
+	}
+	if c := opOrder[a.o1] - opOrder[b.o1]; c != 0 {
+		return c
+	}
+	ja, jb := 1, 1
+	if a.jo == "and" {
+		ja = 0
+	}
+	if b.jo == "and" {
+		jb = 0
+	}
+	return ja - jb
+}

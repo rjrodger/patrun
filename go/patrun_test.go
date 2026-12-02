@@ -310,7 +310,6 @@ type refPattern struct {
 	name string
 	pat  map[string]string
 	keys []string
-	rank map[string]int // order of each glob among those added at its point
 }
 
 func patternName(pat map[string]string) string {
@@ -352,9 +351,6 @@ func TestMostSpecificReference(t *testing.T) {
 			}
 			return 0
 		}
-		isGlob := func(fix string) bool {
-			return kind(fix) == 1
-		}
 		matches := func(fix string, val string, has bool) bool {
 			if !has {
 				return false
@@ -370,13 +366,32 @@ func TestMostSpecificReference(t *testing.T) {
 
 		vals := []string{"1", "2", "*"}
 		if useGex {
-			vals = []string{"1", "2", "*", "1*", "?"}
+			vals = []string{"1", "2", "*", "1*", "?", "*1", "1?", "?*", "*1*", "**", "*?"}
+		}
+
+		// Two globs for a key rank the narrower first, whatever the order of
+		// adding: more fixed characters, then more ?s, then fewer *s, then
+		// the earlier text. ** is a star itself and *? a question mark
+		// itself, which are fixed characters.
+		globLess := func(x, y string) bool {
+			count := func(glob string) [3]int {
+				parts := strings.ReplaceAll(strings.ReplaceAll(glob, "**", "x"), "*?", "x")
+				runs := strings.Count(parts, "*")
+				ones := strings.Count(parts, "?")
+				return [3]int{-(len(parts) - runs - ones), -ones, runs}
+			}
+			cx, cy := count(x), count(y)
+			for i := range cx {
+				if cx[i] != cy[i] {
+					return cx[i] < cy[i]
+				}
+			}
+			return x < y
 		}
 
 		for round := 0; round < 1500; round++ {
 			pr := New(Options{Gex: useGex})
 			var pats []refPattern
-			globs := map[string][]string{}
 
 		adding:
 			for n := 1 + rnd.Intn(6); n > 0; n-- {
@@ -388,31 +403,11 @@ func TestMostSpecificReference(t *testing.T) {
 					}
 				}
 
-				rp := refPattern{name: name, pat: pat, rank: map[string]int{}}
+				rp := refPattern{name: name, pat: pat}
 				for k := range pat {
 					rp.keys = append(rp.keys, k)
 				}
 				sort.Strings(rp.keys)
-
-				// Globs for a key rank in the order they were added at that point.
-				path := ""
-				for _, k := range rp.keys {
-					if isGlob(pat[k]) {
-						at := path + "|" + k
-						rank := -1
-						for i, fix := range globs[at] {
-							if fix == pat[k] {
-								rank = i
-							}
-						}
-						if rank < 0 {
-							rank = len(globs[at])
-							globs[at] = append(globs[at], pat[k])
-						}
-						rp.rank[k] = rank
-					}
-					path += "," + k + "=" + pat[k]
-				}
 
 				data := name
 				pr.Add(pat, &data)
@@ -450,7 +445,8 @@ func TestMostSpecificReference(t *testing.T) {
 						if kind(x.pat[k]) != kind(y.pat[k]) {
 							return kind(x.pat[k]) < kind(y.pat[k])
 						}
-						return x.rank[k] < y.rank[k]
+						// Both are globs here, and not the same glob.
+						return globLess(x.pat[k], y.pat[k])
 					}
 					return false
 				})
@@ -856,7 +852,9 @@ func TestCollectExact(t *testing.T) {
 		query map[string]string
 		want  string
 	}{
-		{map[string]string{"a": "12"}, "EXACT,GLOB-1,GLOB-2,STAR"},
+		// The two globs are alike in every count, so they come in the
+		// order of their text, *2 before 1*, and not as they were added.
+		{map[string]string{"a": "12"}, "EXACT,GLOB-2,GLOB-1,STAR"},
 		{map[string]string{"a": "13"}, "GLOB-1,STAR"},
 		{map[string]string{"a": "x"}, "STAR"},
 		{map[string]string{"a": "12", "b": "1"}, "LONGER"},
@@ -963,10 +961,13 @@ func TestToJSON(t *testing.T) {
 	same("matchers", both.ToJSON(),
 		`{"k":"a","v":{"x1":{"d":"EXACT"},"*":{"d":"STAR"}},`+
 			`"g":{"a":[{"kind":"gex","fix":"x*","meta":{},"keymap":{"d":"GLOB"}}]},`+
+			// A key's matcher values are in ranking order, the narrower
+			// first: one number, then an interval with two ends, then one
+			// that goes on for ever. They were added in another order.
 			`"s":{"k":"n","v":{},"g":{"n":[`+
-			`{"kind":"interval","fix":">10","meta":{"jo":"and","o0":"gt","n0":10,"o1":"lte","n1":null},"keymap":{"d":"OVER"}},`+
 			`{"kind":"interval","fix":"=12","meta":{"jo":"or","o0":"eq","n0":12,"o1":"nil","n1":null},"keymap":{"k":"z","v":{"1":{"d":"TWELVE"}}}},`+
-			`{"kind":"interval","fix":"[1,3]","meta":{"jo":"and","o0":"gte","n0":1,"o1":"lte","n1":3},"keymap":{"d":"IN"}}]}}}`)
+			`{"kind":"interval","fix":"[1,3]","meta":{"jo":"and","o0":"gte","n0":1,"o1":"lte","n1":3},"keymap":{"d":"IN"}},`+
+			`{"kind":"interval","fix":">10","meta":{"jo":"and","o0":"gt","n0":10,"o1":"lte","n1":null},"keymap":{"d":"OVER"}}]}}}`)
 
 	// A pattern that is removed leaves its nodes, with no data.
 	plain.Remove(map[string]string{"a": "1", "b": "2"})
