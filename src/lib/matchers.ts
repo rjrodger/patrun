@@ -37,6 +37,24 @@ export interface MatchValue {
 }
 
 
+// A map with no prototype, so that reading a member it lacks never finds
+// one that other code has added to Object.prototype.
+function bare(members: any): any {
+  return Object.assign(Object.create(null), members)
+}
+
+// The prototype of every match value: empty and frozen, with no prototype
+// of its own. A member that a match value lacks, as it lacks keymap until
+// patrun sets it, is then never read from Object.prototype. An object made
+// with Object.create(null) would do as well, but the engine keeps such an
+// object as a hash table, which is slower to read.
+const mvproto = Object.freeze(Object.create(null))
+
+function matchvalue(members: any): MatchValue {
+  return Object.assign(Object.create(mvproto), members)
+}
+
+
 export class GexMatcher implements Matcher {
   constructor() {
 
@@ -47,15 +65,15 @@ export class GexMatcher implements Matcher {
   make(key: string, fix: any) {
     if ('string' === typeof fix && '*' !== fix && fix.match(/[*?]/)) {
       let gex = Gex(fix)
-      return {
+      return matchvalue({
         kind: 'gex',
         match: (val: any) => null != gex.on(val),
         fix: fix,
-        meta: {},
-        same(mv: MatchValue) {
+        meta: bare({}),
+        same(this: MatchValue, mv: MatchValue) {
           return null != mv && mv.kind === this.kind && mv.fix === this.fix
         }
-      }
+      })
     }
     else return undefined
   }
@@ -108,8 +126,12 @@ export class IntervalMatcher implements Matcher {
   }
 
   // == sames as =, <= same as =<
-  static normop = (op: string) => null == op ? null :
-    (((op.match(/([<>\(\)\[\]])/) || [])[1] || '') + ((op.match(/(=)/) || [])[1] || ''))
+  static normop = (op: string) => {
+    if (null == op) return null
+    // The symbol and then the equals sign, whichever of them the text has.
+    let symbol = op.match(/[<>\(\)\[\]]/)
+    return (symbol ? symbol[0] : '') + (op.includes('=') ? '=' : '')
+  }
 
 
   #and = (lhs: any, rhs?: any) => function and(x: number) {
@@ -134,8 +156,8 @@ export class IntervalMatcher implements Matcher {
       fix.match(/[=<>.[()\]]/)) {
 
       let m = fix.match(IntervalRE)
-      let meta = { jo: 'and', o0: 'err', n0: NaN, o1: 'err', n1: NaN }
-      let match = (val: any) => false
+      let meta
+      let match
 
       if (null != m) {
         let os0 = IntervalMatcher.normop(m[1]) || IntervalMatcher.normop(m[5])
@@ -253,7 +275,7 @@ export class IntervalMatcher implements Matcher {
         let o1f = o1(n1)
         let check = jo(o0f, o1f)
 
-        meta = { jo: check.name, o0: o0f.name, n0, o1: o1f.name, n1 }
+        meta = bare({ jo: check.name, o0: o0f.name, n0, o1: o1f.name, n1 })
         match = (val: any) => {
           let res = false
           let n = parseFloat(val)
@@ -265,12 +287,12 @@ export class IntervalMatcher implements Matcher {
           return res
         }
 
-        return {
+        return matchvalue({
           kind: 'interval',
           fix,
           meta,
           match,
-          same(mv: MatchValue) {
+          same(this: MatchValue, mv: MatchValue) {
             return null != mv &&
               mv.kind === this.kind &&
               mv.meta.jo === this.meta.jo &&
@@ -279,7 +301,7 @@ export class IntervalMatcher implements Matcher {
               mv.meta.o1 === this.meta.o1 &&
               mv.meta.n1 === this.meta.n1
           }
-        }
+        })
       }
     }
   }

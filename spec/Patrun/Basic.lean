@@ -29,12 +29,18 @@ def star : Val := "*"
 /-- A pattern: key/value pairs. -/
 abbrev Pattern := List (Key × Val)
 
-/-- A pattern is canonical when its keys ascend strictly. Each key then
-appears once, and two canonical patterns with the same pairs are the same
-list. The definition speaks only of canonical patterns: a pattern added
-in any order of keys is stored as its canonical form. -/
-def Pattern.Canonical (p : Pattern) : Prop :=
+/-- The keys of a pattern ascend strictly. Each key then appears once, and
+two such patterns with the same pairs are the same list. -/
+def Pattern.Ascending (p : Pattern) : Prop :=
   p.Pairwise (fun a b => a.1 < b.1)
+
+/-- A pattern is canonical when its keys ascend strictly and none of them
+is the empty string, which is not a key. The definition speaks only of
+canonical patterns: a pattern added in any order of keys is stored as its
+canonical form, and one that has the empty string as a key cannot be
+added at all. Both ports refuse it. -/
+def Pattern.Canonical (p : Pattern) : Prop :=
+  p.Ascending ∧ ∀ kv ∈ p, kv.1 ≠ ""
 
 /-- The keys of a pattern, in its order. -/
 def Pattern.keys (p : Pattern) : List Key :=
@@ -42,7 +48,10 @@ def Pattern.keys (p : Pattern) : List Key :=
 
 /-- What find is asked about: the value a subject has for each key, if
 any. The README says which of a JavaScript object's properties give
-values. -/
+values. A subject may have a value for the empty string. No pattern has
+that key, so find never asks for it (`Find.congr`), and findexact, which
+needs a pattern with every key of the subject, finds nothing
+(`FindExact.none_of_empty_key`). -/
 abbrev Subject := Key → Option Val
 
 /-- A pattern matches a subject when the subject has a value for the key
@@ -119,7 +128,9 @@ def Collect (t : Table α) (s : Subject) (ds : List α) : Prop :=
 
 /-- A pattern contains a partial pattern when it has every pair of it. A
 pair of the partial pattern with the star asks only that the pattern has
-the key, with any value, the star included. -/
+the key, with any value, the star included. No canonical pattern contains
+a partial pattern that has the empty string as a key, so `list` gives
+nothing for one. -/
 def Pattern.Contains (p part : Pattern) : Prop :=
   ∀ kv ∈ part, if kv.2 = star then kv.1 ∈ p.keys else kv ∈ p
 

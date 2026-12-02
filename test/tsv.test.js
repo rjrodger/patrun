@@ -88,6 +88,14 @@ function runTSVFile(filepath) {
               pr.add(pat, data === 'null' ? null : data)
               break
 
+            // An add that must be refused, leaving the matcher as it was.
+            case 'refuse':
+              assert.throws(
+                () => pr.add(pat, data === 'null' ? null : data),
+                TypeError,
+                `L${line}: add(${JSON.stringify(pat)}) should be refused`)
+              break
+
             case 'find': {
               const result = pr.find(pat)
               const expected = data === 'null' ? null : data

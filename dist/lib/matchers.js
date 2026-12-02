@@ -10,6 +10,20 @@ var _IntervalMatcher_and, _IntervalMatcher_or, _IntervalMatcher_nil, _IntervalMa
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.IntervalMatcher = exports.GexMatcher = void 0;
 const gex_1 = require("gex");
+// A map with no prototype, so that reading a member it lacks never finds
+// one that other code has added to Object.prototype.
+function bare(members) {
+    return Object.assign(Object.create(null), members);
+}
+// The prototype of every match value: empty and frozen, with no prototype
+// of its own. A member that a match value lacks, as it lacks keymap until
+// patrun sets it, is then never read from Object.prototype. An object made
+// with Object.create(null) would do as well, but the engine keeps such an
+// object as a hash table, which is slower to read.
+const mvproto = Object.freeze(Object.create(null));
+function matchvalue(members) {
+    return Object.assign(Object.create(mvproto), members);
+}
 class GexMatcher {
     constructor() {
     }
@@ -18,15 +32,15 @@ class GexMatcher {
     make(key, fix) {
         if ('string' === typeof fix && '*' !== fix && fix.match(/[*?]/)) {
             let gex = (0, gex_1.Gex)(fix);
-            return {
+            return matchvalue({
                 kind: 'gex',
                 match: (val) => null != gex.on(val),
                 fix: fix,
-                meta: {},
+                meta: bare({}),
                 same(mv) {
                     return null != mv && mv.kind === this.kind && mv.fix === this.fix;
                 }
-            };
+            });
         }
         else
             return undefined;
@@ -90,8 +104,8 @@ class IntervalMatcher {
             // Exact numbers must be specified as '=X'
             fix.match(/[=<>.[()\]]/)) {
             let m = fix.match(IntervalRE);
-            let meta = { jo: 'and', o0: 'err', n0: NaN, o1: 'err', n1: NaN };
-            let match = (val) => false;
+            let meta;
+            let match;
             if (null != m) {
                 let os0 = IntervalMatcher.normop(m[1]) || IntervalMatcher.normop(m[5]);
                 let os1 = IntervalMatcher.normop(m[8]) || IntervalMatcher.normop(m[10]);
@@ -192,7 +206,7 @@ class IntervalMatcher {
                 let o0f = o0(n0);
                 let o1f = o1(n1);
                 let check = jo(o0f, o1f);
-                meta = { jo: check.name, o0: o0f.name, n0, o1: o1f.name, n1 };
+                meta = bare({ jo: check.name, o0: o0f.name, n0, o1: o1f.name, n1 });
                 match = (val) => {
                     let res = false;
                     let n = parseFloat(val);
@@ -201,7 +215,7 @@ class IntervalMatcher {
                     }
                     return res;
                 };
-                return {
+                return matchvalue({
                     kind: 'interval',
                     fix,
                     meta,
@@ -215,7 +229,7 @@ class IntervalMatcher {
                             mv.meta.o1 === this.meta.o1 &&
                             mv.meta.n1 === this.meta.n1;
                     }
-                };
+                });
             }
         }
     }
@@ -390,6 +404,11 @@ class IntervalMatcher {
 exports.IntervalMatcher = IntervalMatcher;
 _IntervalMatcher_and = new WeakMap(), _IntervalMatcher_or = new WeakMap(), _IntervalMatcher_nil = new WeakMap(), _IntervalMatcher_err = new WeakMap(), _IntervalMatcher_mgt = new WeakMap(), _IntervalMatcher_mgte = new WeakMap(), _IntervalMatcher_mlt = new WeakMap(), _IntervalMatcher_mlte = new WeakMap(), _IntervalMatcher_meq = new WeakMap();
 // == sames as =, <= same as =<
-IntervalMatcher.normop = (op) => null == op ? null :
-    (((op.match(/([<>\(\)\[\]])/) || [])[1] || '') + ((op.match(/(=)/) || [])[1] || ''));
+IntervalMatcher.normop = (op) => {
+    if (null == op)
+        return null;
+    // The symbol and then the equals sign, whichever of them the text has.
+    let symbol = op.match(/[<>\(\)\[\]]/);
+    return (symbol ? symbol[0] : '') + (op.includes('=') ? '=' : '');
+};
 //# sourceMappingURL=matchers.js.map

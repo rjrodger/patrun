@@ -6,6 +6,11 @@
 // When multiple patterns match, the most specific (most keys matched) wins.
 // Patterns that match equally many keys are ranked by their keys in
 // alphabetical order, and then an exact value ranks before "*".
+//
+// A pattern is a map that is not nil, and none of its keys is the empty
+// string. Add and Remove panic if given anything else. A query may be any
+// map: nothing matches a nil query, and a key that is the empty string is
+// one that no pattern has.
 package patrun
 
 import (
@@ -102,9 +107,23 @@ func (p *Patrun) Top() *keymap {
 	return p.top
 }
 
-// Add inserts a pattern with associated data.
+// mustPattern panics unless pat can be a pattern: a map that is not nil,
+// with no key that is the empty string.
+func mustPattern(op string, pat map[string]string) {
+	if pat == nil {
+		panic("patrun: " + op + ": the pattern must be a map, not nil")
+	}
+	if _, has := pat[""]; has {
+		panic("patrun: " + op + ": the pattern must not have the empty string as a key")
+	}
+}
+
+// Add inserts a pattern with associated data. It panics if the pattern is
+// nil or has the empty string as a key, as http.ServeMux.Handle does for a
+// pattern that it cannot take. The matcher is then left as it was.
 func (p *Patrun) Add(pat map[string]string, data *string) *Patrun {
-	// Copy and sort keys, filter out empty-key entries with nil values
+	mustPattern("Add", pat)
+
 	keys := make([]string, 0, len(pat))
 	for k, v := range pat {
 		_ = v
@@ -144,7 +163,8 @@ func (p *Patrun) Add(pat map[string]string, data *string) *Patrun {
 			}
 			i++
 		} else if km.k == "" {
-			// End of key path, new key
+			// End of key path, new key. A node with no key yet has an empty
+			// name for one: no key is the empty string.
 			km.k = key
 			km.v = make(map[string]*keymap)
 
@@ -240,6 +260,7 @@ func (p *Patrun) addMV(km *keymap, key string, mv MatchValue) *keymap {
 }
 
 // Find looks up a pattern. Returns the data string and whether it was found.
+// Nothing matches a nil query, not even the empty pattern.
 func (p *Patrun) Find(pat map[string]string) (*string, bool) {
 	result, _ := p.find(pat, false, false)
 	if result == nil {
@@ -410,8 +431,11 @@ func (p *Patrun) find(pat map[string]string, exact bool, collect bool) (*string,
 	return data, nil
 }
 
-// Remove deletes data associated with a pattern.
+// Remove deletes data associated with a pattern. Like Add, it panics if
+// the pattern is nil or has the empty string as a key.
 func (p *Patrun) Remove(pat map[string]string) {
+	mustPattern("Remove", pat)
+
 	km := p.top
 	var data *string
 
@@ -475,13 +499,19 @@ func (p *Patrun) Remove(pat map[string]string) {
 	}
 }
 
-// List returns all patterns matching a filter. An empty/nil filter returns all.
+// List returns all patterns matching a filter. An empty/nil filter returns
+// all. A filter with the empty string as a key returns none: no pattern has
+// such a pair.
 func (p *Patrun) List(pat map[string]string) []ListEntry {
 	if pat == nil {
 		pat = map[string]string{}
 	}
 
 	var acc []ListEntry
+
+	if _, has := pat[""]; has {
+		return acc
+	}
 
 	if p.top.d != nil {
 		acc = append(acc, ListEntry{

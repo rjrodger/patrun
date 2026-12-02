@@ -13,17 +13,23 @@ import {
   IntervalMatcher,
 } from './lib/matchers'
 
-// True of the keys that Object.keys lists.
+// True of the keys that Object.keys lists: a map's own enumerable ones.
+// These are the keys of a pattern.
 const enumerable = Object.prototype.propertyIsEnumerable
 
 const hasOwn = Object.prototype.hasOwnProperty
+const protoOf = Object.getPrototypeOf
 const objproto: any = Object.prototype
+const funcproto: any = Function.prototype
 
 // The pattern value that takes any value: a subject matches it if it has a
 // value for the key, whatever the value, and does not if it has none. It
 // is stored in the tree as a value like any other, and is never a
 // matcher's, so it means the same with or without gex.
 const STAR = '*'
+
+// Nothing that the matcher keeps for itself inherits from Object.prototype,
+// so no lookup inside it can find a member that other code has added there.
 
 // A map keyed by the values or keys of patterns, with no prototype. Every
 // string is then an ordinary key, __proto__ and constructor among them: a
@@ -33,27 +39,109 @@ function strmap(): any {
   return Object.create(null)
 }
 
-// The subject's value for a key. Inherited values count, as on an instance
-// of a class, but not those of Object.prototype itself: every plain object
-// inherits constructor, toString, __proto__ and the like, and they are no
-// part of the subject unless it sets them.
-function prop(subject: any, key: string): any {
-  var val = subject[key]
-  if (
-    void 0 !== val &&
-    key in objproto &&
-    !hasOwn.call(subject, key) &&
-    val === Reflect.get(objproto, key, subject)
-  ) {
-    return void 0
+// The prototype of the tree's nodes: empty and frozen, with no prototype
+// of its own. A node made with Object.create(null) would be as safe, but
+// the engine keeps such an object as a hash table, and find, which reads
+// several members of each node it visits, then takes twice as long.
+const nodeproto = Object.freeze(Object.create(null))
+
+function newnode(): any {
+  return Object.create(nodeproto)
+}
+
+// A pattern or a subject is a map: an object written as a literal, or one
+// with no prototype. null is not a map, nor is an array, a function, a
+// string, or an instance of a class. An object literal of another realm,
+// whose prototype has none itself, is a map too.
+//
+// Only a map's own properties are its pairs, never what it inherits. A
+// pattern's keys are the enumerable ones, those that Object.keys lists. A
+// subject is asked for one key at a time, and has a pair for a key that is
+// its own, enumerable or not. Asking that costs find nothing, where asking
+// whether the key is also enumerable makes find a fifth slower.
+function ismap(val: any): boolean {
+  if (null == val || 'object' !== typeof val) return false
+  var proto = protoOf(val)
+  return null === proto || objproto === proto || null === protoOf(proto)
+}
+
+// What a value that is not a map is, for the message of an error.
+function kind(val: any): string {
+  return null === val
+    ? 'null'
+    : void 0 === val
+      ? 'undefined'
+      : Array.isArray(val)
+        ? 'an array'
+        : 'object' === typeof val
+          ? 'an object with a prototype of its own'
+          : 'a ' + typeof val
+}
+
+// The keys of a map that is to be a pattern: its own enumerable ones. A
+// value that is not a map is refused, and so is a map that has the empty
+// string as a key, which is not a key.
+function patkeys(pat: any, what: string): string[] {
+  if (!ismap(pat)) {
+    throw new TypeError(
+      'patrun: ' +
+        what +
+        ': the pattern must be a map (an object literal, or an object with' +
+        ' no prototype), not ' +
+        kind(pat),
+    )
   }
-  return val
+  return nonempty(Object.keys(pat), what)
+}
+
+function nonempty(keys: string[], what: string): string[] {
+  if (-1 < keys.indexOf('')) {
+    throw new TypeError(
+      'patrun: ' +
+        what +
+        ': the pattern must not have the empty string as a key',
+    )
+  }
+  return keys
+}
+
+// The order of keys: by code point, as Go orders strings, and as the
+// definition does. JavaScript's own order is by UTF-16 code unit, which
+// puts a character above U+FFFF, written as two surrogates, before the
+// characters from U+E000 to U+FFFF. So a surrogate comes after every code
+// unit that is not one.
+function keycmp(a: string, b: string): number {
+  var len = a.length < b.length ? a.length : b.length
+  for (var i = 0; i < len; i++) {
+    var ca = a.charCodeAt(i)
+    var cb = b.charCodeAt(i)
+    if (ca !== cb) {
+      var sa = 0xd800 <= ca && ca <= 0xdfff
+      var sb = 0xd800 <= cb && cb <= 0xdfff
+      return sa === sb ? ca - cb : sa ? 1 : -1
+    }
+  }
+  return a.length - b.length
+}
+
+// A member of a value that comes from outside the matcher, such as an
+// option or the find of a customizer: its own, or one that it inherits, but
+// never one from Object.prototype or Function.prototype, which other code
+// may have added to.
+function member(obj: any, key: string): any {
+  for (
+    var o = obj;
+    null != o && objproto !== o && funcproto !== o;
+    o = protoOf(o)
+  ) {
+    if (hasOwn.call(o, key)) return obj[key]
+  }
 }
 
 // The text that a subject's value is matched by. Only a string, a number or
 // a boolean can match, a number or boolean as the string it converts to.
 // Any other value, such as null, an object or an array, matches nothing,
-// not even the glob *.
+// not even the star: the subject has no pair for that key.
 function text(val: any): string | undefined {
   var type = typeof val
   return 'string' === type
@@ -61,6 +149,17 @@ function text(val: any): string | undefined {
     : 'number' === type || 'boolean' === type
       ? String(val)
       : void 0
+}
+
+// How many pairs a subject has: its own keys with a value that can match.
+// An exact find must match them all.
+function paircount(subject: any): number {
+  var keys = Object.getOwnPropertyNames(subject)
+  var count = 0
+  for (var i = 0; i < keys.length; i++) {
+    if (void 0 !== text(subject[keys[i]])) count++
+  }
+  return count
 }
 
 // The string that add stores for a pattern's value, so that remove finds
@@ -95,30 +194,41 @@ function glob(spec: any) {
   }
 }
 
-// Define rather than assign, so that a key named __proto__ is an ordinary
-// property of the object.
-function define(obj: any, key: string, val: any) {
-  Object.defineProperty(obj, key, {
-    value: val,
-    enumerable: true,
-    writable: true,
-    configurable: true,
-  })
+// Define a member. defineProperty reads its descriptor's members through
+// the descriptor's prototype as well, so the descriptor has none.
+function define(obj: any, key: string, val: any, shown: boolean) {
+  var desc = strmap()
+  desc.value = val
+  desc.writable = true
+  desc.enumerable = shown
+  desc.configurable = shown
+  Object.defineProperty(obj, key, desc)
+}
+
+// An ordinary object from pairs laid end to end, a key and then its value,
+// for a caller to keep. Each pair is defined rather than assigned, so that a
+// key named __proto__ is an ordinary property of the object.
+function plain(pairs: string[]): any {
+  var obj = {}
+  for (var i = 0; i < pairs.length; i += 2) {
+    define(obj, pairs[i], pairs[i + 1], true)
+  }
+  return obj
 }
 
 function Patrun(custom?: any) {
-  custom = custom || {}
-
+  // The matcher itself is an ordinary object, as callers hold it. Every
+  // member that it is used by is its own.
   var self: any = {}
-  var top: any = {}
+  var top: any = newnode()
 
   let matchers: Matcher[] = []
 
-  if (custom.gex) {
+  if (member(custom, 'gex')) {
     matchers.push(new GexMatcher())
   }
 
-  if (custom.interval) {
+  if (member(custom, 'interval')) {
     matchers.push(new IntervalMatcher())
   }
 
@@ -133,7 +243,7 @@ function Patrun(custom?: any) {
   // tree reads the same through top and toJSON.
   function reach(keymap: any, pairs: number) {
     if (void 0 === keymap.m) {
-      Object.defineProperty(keymap, 'm', { value: pairs, writable: true })
+      define(keymap, 'm', pairs, false)
     } else if (keymap.m < pairs) {
       keymap.m = pairs
     }
@@ -144,26 +254,29 @@ function Patrun(custom?: any) {
   // key it matches. Like the reach, the note is not enumerable, so the
   // tree reads the same through top and toJSON.
   function valnode(keymap: any, fix: string) {
-    var node = keymap.v[fix] || (keymap.v[fix] = {})
+    var node = keymap.v[fix] || (keymap.v[fix] = newnode())
     if (STAR === fix && void 0 === keymap.a) {
-      Object.defineProperty(keymap, 'a', { value: node, writable: true })
+      define(keymap, 'a', node, false)
     }
     return node
   }
 
   self.add = function (pat: any, data: any) {
+    patkeys(pat, 'add')
+
+    // An ordinary object, as a customizer may read it and change it.
     pat = { ...pat }
 
     var customizer =
       'function' === typeof custom ? custom.call(self, pat, data) : null
 
-    var keys = Object.keys(pat)
+    // The pairs to store: the keys that have a value, in order, and each
+    // value as a string.
+    var keys = nonempty(Object.keys(pat), 'add')
       .filter((key) => null != pat[key])
-      .sort()
+      .sort(keycmp)
 
-    keys.forEach(function (key) {
-      pat[key] = String(pat[key])
-    })
+    var fixes = keys.map((key) => String(pat[key]))
 
     var keymap: any = top
     var valmap: any
@@ -174,7 +287,7 @@ function Patrun(custom?: any) {
       // console.log('L', i, keys.length)
 
       var key = keys[i]
-      var fix = pat[key]
+      var fix = fixes[i]
 
       // The star is not a matcher's value.
       let mv: MatchValue | undefined =
@@ -205,13 +318,14 @@ function Patrun(custom?: any) {
           var ga = (g[key] = g[key] || [])
           mv = (ga.find((gmv: MatchValue) => gmv.same(mv)) ||
             (ga.push(mv), mv)) as MatchValue
-          keymap = mv.keymap || (mv.keymap = {})
+          keymap = mv.keymap || (mv.keymap = newnode())
         } else {
           keymap = valnode(keymap, fix)
         }
       }
 
-      // End of key path reached, so this is a new key, ordered last
+      // End of key path reached, so this is a new key, ordered last. A
+      // node that has no key yet has no name for one: no key is empty.
       else if (!keymap.k) {
         keymap.k = key
         keymap.v = strmap()
@@ -221,23 +335,21 @@ function Patrun(custom?: any) {
           var ga = (g[key] = g[key] || [])
           mv = (ga.find((gmv: MatchValue) => gmv.same(mv)) ||
             (ga.push(mv), mv)) as MatchValue
-          keymap = mv.keymap || (mv.keymap = {})
+          keymap = mv.keymap || (mv.keymap = newnode())
         } else {
           keymap = valnode(keymap, fix)
         }
       }
 
       // Insert key orders before next existing key in path, so insert
-      else if (key < keymap.k) {
+      else if (keycmp(key, keymap.k) < 0) {
         // console.log('S1-c', key, keymap.k)
         var s = keymap.s
         var g = keymap.g
 
-        keymap.s = {
-          k: keymap.k,
-          // sk: keymap.sk,
-          v: keymap.v,
-        }
+        keymap.s = newnode()
+        keymap.s.k = keymap.k
+        keymap.s.v = keymap.v
 
         if (s) {
           keymap.s.s = s
@@ -251,10 +363,7 @@ function Patrun(custom?: any) {
         reach(keymap.s, reached)
 
         if (void 0 !== keymap.a) {
-          Object.defineProperty(keymap.s, 'a', {
-            value: keymap.a,
-            writable: true,
-          })
+          define(keymap.s, 'a', keymap.a, false)
           keymap.a = void 0
         }
 
@@ -270,7 +379,7 @@ function Patrun(custom?: any) {
           var ga = (g[key] = g[key] || [])
           mv = (ga.find((gmv: MatchValue) => gmv.same(mv)) ||
             (ga.push(mv), mv)) as MatchValue
-          keymap = mv.keymap || (mv.keymap = {})
+          keymap = mv.keymap || (mv.keymap = newnode())
         } else {
           keymap = valnode(keymap, fix)
         }
@@ -278,7 +387,7 @@ function Patrun(custom?: any) {
 
       // Follow skip path: the patterns that do not have this key
       else {
-        keymap = keymap.s || (keymap.s = {})
+        keymap = keymap.s || (keymap.s = newnode())
 
         // NOTE: current key is still not inserted
         i--
@@ -288,10 +397,12 @@ function Patrun(custom?: any) {
     if (void 0 !== data && keymap) {
       keymap.d = data
       if (customizer) {
+        var remover = member(customizer, 'remove')
         keymap.f =
-          'function' === typeof customizer ? customizer : customizer.find
-        keymap.r =
-          'function' === typeof customizer.remove ? customizer.remove : void 0
+          'function' === typeof customizer
+            ? customizer
+            : member(customizer, 'find')
+        keymap.r = 'function' === typeof remover ? remover : void 0
       }
     }
 
@@ -306,19 +417,22 @@ function Patrun(custom?: any) {
   // the one with the most key/value pairs. Patterns with equally many pairs
   // are ranked by their keys in alphabetical order, then by an exact value
   // over a matcher, then by the order in which the matchers were added,
-  // then by a matcher over the star. Only a string, number or boolean in
-  // the subject can match a pair, the star's included.
+  // then by a matcher over the star.
+  //
+  // The subject is a map, and its pairs are its own keys that have a
+  // string, a number or a boolean for a value. Nothing matches a subject
+  // that is not a map, not even the empty pattern.
   //
   // Each step down the tree matches one more pair, so the depth of a node is
   // the number of pairs in its pattern. The search is depth first, in ranking
   // order, and keeps the first of the deepest nodes that hold data. Every
   // branch that the subject matches is a candidate, not only the first.
   self.find = function (pat: any, exact: any, collect: any) {
-    if (null == pat) return null
+    if (!ismap(pat)) return collect ? [] : null
 
     if (exact && collect) return trail(pat)
 
-    var patlen = exact ? Object.keys(pat).length : 0
+    var patlen = exact ? paircount(pat) : 0
     var collection: any[] = []
 
     // The most specific match so far. A branch is followed only while it
@@ -356,55 +470,53 @@ function Patrun(custom?: any) {
       // unless nothing from here on could beat the best match.
       while (keymap && keymap.v && !(depth + keymap.m <= beat)) {
         var key = keymap.k
-        var val = prop(pat, key)
+        var txt = text(pat[key])
 
-        if (void 0 !== val) {
-          var txt = text(val)
+        // The subject has a pair for this key: a value that can match, at
+        // a key of its own.
+        if (void 0 !== txt && hasOwn.call(pat, key)) {
+          var ga = keymap.g && keymap.g[key]
+          var galen = ga ? ga.length : 0
 
-          if (void 0 !== txt) {
-            var ga = keymap.g && keymap.g[key]
-            var galen = ga ? ga.length : 0
-
-            // The alternatives for a key, in ranking order: the exact value
-            // (by prop lookup), then the matchers, such as gex, in the order
-            // they were added, then the star, which takes any value. All
-            // see the value as text. The star's own text is no exact value.
-            if (0 === alt) {
-              node = STAR === txt ? void 0 : keymap.v[txt]
-              alt = 1
-            }
-
-            while (!node && alt <= galen) {
-              if (ga[alt - 1].match(txt)) {
-                node = ga[alt - 1].keymap
-              }
-              alt++
-            }
-
-            var any = keymap.a
-
-            if (!node && alt === galen + 1) {
-              node = any
-              alt++
-            }
-
-            if (node) {
-              // Still to try from here: the other matchers for this key,
-              // the star, and then the patterns that do not have this key
-              // (the skip trail).
-              if (alt <= galen || (alt === galen + 1 && any)) {
-                pending.push(keymap, alt, depth)
-              } else if (keymap.s && !exact) {
-                pending.push(keymap.s, 0, depth)
-              }
-              break
-            }
+          // The alternatives for a key, in ranking order: the exact value,
+          // then the matchers, such as gex, in the order they were added,
+          // then the star, which takes any value. All see the value as
+          // text. The star's own text is no exact value.
+          if (0 === alt) {
+            node = STAR === txt ? void 0 : keymap.v[txt]
+            alt = 1
           }
 
-          // The subject has a value for this key, but nothing here matches
-          // it. An exact find fails if the key is one that it must match.
-          // Otherwise follow the skip trail.
-          if (exact && enumerable.call(pat, key)) break
+          while (!node && alt <= galen) {
+            if (ga[alt - 1].match(txt)) {
+              node = ga[alt - 1].keymap
+            }
+            alt++
+          }
+
+          var any = keymap.a
+
+          if (!node && alt === galen + 1) {
+            node = any
+            alt++
+          }
+
+          if (node) {
+            // Still to try from here: the other matchers for this key,
+            // the star, and then the patterns that do not have this key
+            // (the skip trail).
+            if (alt <= galen || (alt === galen + 1 && any)) {
+              pending.push(keymap, alt, depth)
+            } else if (keymap.s && !exact) {
+              pending.push(keymap.s, 0, depth)
+            }
+            break
+          }
+
+          // Nothing here matches the subject's pair. An exact find must
+          // match every pair, and the patterns further along the skip
+          // trail do not have this key, so it fails here.
+          if (exact) break
         }
 
         keymap = keymap.s
@@ -454,7 +566,7 @@ function Patrun(custom?: any) {
       var key = keymap.k
 
       if (keymap.v) {
-        var txt = text(prop(pat, key))
+        var txt = hasOwn.call(pat, key) ? text(pat[key]) : void 0
         var nextkeymap =
           void 0 === txt || STAR === txt ? void 0 : keymap.v[txt]
 
@@ -503,6 +615,8 @@ function Patrun(custom?: any) {
   }
 
   self.remove = function (pat: any) {
+    patkeys(pat, 'remove')
+
     var keymap = top
     var data = null
     var key
@@ -513,7 +627,7 @@ function Patrun(custom?: any) {
 
       // console.log('keymap v g', keymap.v, keymap.g)
       if (keymap.v || keymap.g) {
-        var txt = fixtext(prop(pat, key))
+        var txt = enumerable.call(pat, key) ? fixtext(pat[key]) : void 0
 
         if (keymap.v) {
           var nextkeymap = void 0 === txt ? void 0 : keymap.v[txt]
@@ -557,17 +671,36 @@ function Patrun(custom?: any) {
     }
   }
 
-  // values can be verbatim, glob, or array of globs
+  // The patterns that hold data and have every pair of a partial pattern.
+  // A value of the partial pattern can be verbatim, a glob, or an array of
+  // globs. With no partial pattern, every pattern is listed. One that is
+  // not a map, or that has the empty string for a key, lists nothing: no
+  // pattern has such pairs.
   self.list = function (pat: any, exact: boolean) {
-    pat = pat || {}
+    // The pairs that are asked for, by key, and how many there are.
+    var asked = strmap()
+    var count = 0
 
-    function descend(keymap: any, match: any, missing: any, acc: any) {
+    if (null != pat) {
+      if (!ismap(pat)) return []
+
+      var askedkeys = Object.keys(pat)
+      if (-1 < askedkeys.indexOf('')) return []
+
+      for (var ki = 0; ki < askedkeys.length; ki++) {
+        asked[askedkeys[ki]] = pat[askedkeys[ki]]
+      }
+      count = askedkeys.length
+    }
+
+    // `match` holds the pairs on the way to this node, laid end to end,
+    // and `missing` is how many of the pairs asked for are still to come.
+    function descend(keymap: any, match: string[], missing: number, acc: any) {
       if (keymap.v) {
         var key = keymap.k
-        var want = prop(pat, key)
-        var gexval = glob(null == want ? (exact ? null : '*') : want)
-        var itermatch = { ...match }
-        var itermissing = { ...missing }
+        var isasked = key in asked
+        var want = isasked ? asked[key] : void 0
+        var gexval = glob(null == want ? (exact ? null : STAR) : want)
         var nextkeymap
         var vals = starlast(Object.keys(keymap.v))
 
@@ -577,40 +710,28 @@ function Patrun(custom?: any) {
           // A star in the partial pattern is a glob for any value, so it
           // asks only that a pattern has the key.
           if (val === want || (!exact && null == want) || gexval.on(val)) {
-            var valitermatch = { ...itermatch }
-            define(valitermatch, key, val)
-
-            var valitermissing = { ...itermissing }
-            delete valitermissing[key]
+            var valmatch = match.concat(key, val)
+            var valmissing = isasked ? missing - 1 : missing
 
             nextkeymap = keymap.v[val]
 
-            if (
-              0 === Object.keys(valitermissing).length &&
-              nextkeymap &&
-              nextkeymap.d
-            ) {
+            if (0 === valmissing && nextkeymap && nextkeymap.d) {
               acc.push({
-                match: valitermatch,
+                match: plain(valmatch),
                 data: nextkeymap.d,
                 find: nextkeymap.f,
               })
             }
 
             if (nextkeymap && null != nextkeymap.v) {
-              descend(
-                nextkeymap,
-                { ...valitermatch },
-                { ...valitermissing },
-                acc,
-              )
+              descend(nextkeymap, valmatch, valmissing, acc)
             }
           }
         }
 
         nextkeymap = keymap.s
         if (nextkeymap) {
-          descend(nextkeymap, { ...itermatch }, { ...itermissing }, acc)
+          descend(nextkeymap, match, missing, acc)
         }
       }
     }
@@ -625,7 +746,7 @@ function Patrun(custom?: any) {
       })
     }
 
-    descend(top, {}, { ...pat }, acc)
+    descend(top, [], count, acc)
     return acc
   }
 

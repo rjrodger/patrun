@@ -26,13 +26,17 @@ seconds.
 ## The definition in brief
 
 A **pattern** is a list of key/value pairs whose keys ascend strictly, so
-each key appears once. A pattern added with its keys in any order is
-stored in that form.
+each key appears once, and none of whose keys is the empty string. A
+pattern added with its keys in any order is stored in that form. The
+empty string is not a key: pairs that have it make no pattern, and
+adding them changes nothing. Both ports refuse them with an error.
 
 A **subject** gives each key a value or none. A pattern **matches** a
 subject when the subject has a value for the key of every pair of the
 pattern, and that value is the pair's, unless the pair's value is the
-star.
+star. A subject may have a value for the empty string. As no pattern has
+that key, the value makes no difference to `find`, and `findexact` finds
+nothing for such a subject.
 
 The **star** is the pattern value `*`. A pair with it asks only that
 the subject has a value for the key. Any value will do, the empty string
@@ -64,7 +68,9 @@ comes first.
 pair of the partial pattern, with its data. A pair of the partial
 pattern with the star asks only that a pattern has the key. The order is
 pair by pair: by key, then an exact value before the star, then by
-value.
+value. A partial pattern with the empty string as a key lists nothing.
+
+Keys are compared as strings of code points.
 
 ## What is proved
 
@@ -73,10 +79,16 @@ value.
 - `Before.total`: two distinct patterns that match one subject come in
   one order or the other.
 - `Find.unique`, `FindExact.unique`: each has one answer.
+- `Find.congr`: the value a subject has for the empty string makes no
+  difference to `find`.
+- `FindExact.none_of_empty_key`: `findexact` finds nothing for a subject
+  that has a value for the empty string.
 - `Router.find_spec`, `findExact_spec`, `collect_spec`, `list_spec`: the
   model answers as defined, for any valid router.
 - `Router.add_valid`, `Router.table_add`: `add` and `remove` keep a router
   valid and change its table as defined.
+- `Router.add_refused`: pairs with the empty string as a key leave a
+  router as it was.
 - `Router.find_eq_of_table_eq`: two routers with the same table answer
   `find` alike, however their patterns were added.
 
@@ -89,11 +101,24 @@ value to a string when it is added and leaves out a key whose value is
 `null` or `undefined`. Go takes `map[string]string`. Data `null` in
 TypeScript or `nil` in Go is no data.
 
+A pattern or a subject is a map. In Go that is a `map[string]string`.
+In TypeScript it is an object written as a literal, or one with no
+prototype, and a pattern's keys are those that `Object.keys` lists.
+
 For a subject, Go's `map[string]string` is the definition's subject. In
-TypeScript, a key has a value when the subject has, or inherits from
-anything but `Object.prototype`, a string, a number or a boolean there.
-A number or boolean is matched as the string it converts to. Any other
-value, such as `null`, an object or an array, is no value.
+TypeScript, a key has a value when it is the subject's own, enumerable
+or not, and holds a string, a number or a boolean. A number or boolean
+is matched as the string it converts to. Any other value, such as
+`null`, an object or an array, is no value, and nothing that the subject
+inherits is one.
+
+The definition has only maps, so it does not say what a port does with
+anything else. Both ports treat it by what was asked. `add` and `remove`
+refuse a pattern that is no map, `null` or `nil` among them, with the
+error they give for the empty string as a key: a `TypeError` in
+TypeScript, a panic in Go. `find`, `findexact` and collect match nothing
+for a subject that is no map. `list` takes `null` or `nil` as no partial
+pattern, and lists nothing for any other value that is no map.
 
 ## Running it
 
@@ -114,15 +139,20 @@ fails if that file differs from the committed one.
 sections that turn on intervals, and those that turn on gex and add a
 glob. A star alone is not a glob, so a section with gex on whose only
 special value is the star is checked. It checks each `find`,
-`findexact`, `collect` and `list` row against the definition. All 274 of
-the hand-written rows it covers agree.
+`findexact`, `collect` and `list` row against the definition. A `refuse`
+row is an add that both ports must refuse: it checks that the definition
+cannot take that pattern either, and that it can take the pattern of
+every `add` and `remove` row. All 321 of the hand-written rows it covers
+agree.
 
 `oracle rows` writes `test/data/spec.tsv`: 60 sections of random patterns
 and subjects, with the answers the definition gives. A pattern's value
 is the star one time in three, and keys and values such as `constructor`
-and `toString` are among the rest. Every other section runs with gex on,
-where the star must mean the same. They are generated from a fixed seed,
-so every run writes the same rows. Both ports run them as they run every
+and `toString` are among the rest. Subjects and partial patterns now and
+then have the empty string as a key, and 12 of the sections try to add
+a pattern that has it, which must be refused. Every other section runs
+with gex on, where the star must mean the same. They are generated from a fixed seed, so
+every run writes the same rows. Both ports run them as they run every
 file in `test/data/`, and pass them. The rows keep clear of the
 differences below.
 
@@ -146,11 +176,6 @@ TypeScript only, where Go agrees with the definition, all in issue #32:
    them as strings. All three give the star after the exact values.
 5. `list` leaves out a pattern whose data is falsy, such as `''` or `0`.
 6. Collect includes the `null` data of a pattern added with `null`.
-7. Keys are compared by UTF-16 code unit, where the definition and Go
-   compare code points. The two orders differ only between characters
-   above U+FFFF and those from U+E000 to U+FFFF.
-8. `findexact` counts the keys that `Object.keys` lists, so a key whose
-   value is not a string, number or boolean makes it answer `null`.
 
 Outside the definition: the gex matcher (#35) and the interval matcher
 (#36), customizers, `find` with both `exact` and `collect`, and

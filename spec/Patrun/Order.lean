@@ -156,6 +156,48 @@ theorem FindExact.unique {t : Table α} {s : Subject} {a b : Option α}
         exact hp.2.1.symm.trans hq.2.1
       · exact absurd (hqb p d hp hpc (Ne.symm hqp)) (hpb q e hq hqc hqp).asymm
 
+/-! The empty string is not a key of any pattern, so a subject's value
+for it makes no difference to find, and leaves findexact with nothing. -/
+
+/-- A pattern that is a candidate for one subject is a candidate for any
+other that has the same values at every key but the empty string. -/
+theorem Candidate.congr {t : Table α} {s s' : Subject}
+    (h : ∀ k, k ≠ "" → s k = s' k) {p : Pattern} {d : α}
+    (hp : Candidate t s p d) : Candidate t s' p d := by
+  obtain ⟨hc, ht, hm⟩ := hp
+  refine ⟨hc, ht, ?_⟩
+  intro kv hkv
+  rw [← h kv.1 (hc.2 kv hkv)]
+  exact hm kv hkv
+
+/-- find answers alike for two subjects that differ only in the value
+they have for the empty string. -/
+theorem Find.congr {t : Table α} {s s' : Subject}
+    (h : ∀ k, k ≠ "" → s k = s' k) {a : Option α} (ha : Find t s a) :
+    Find t s' a := by
+  have h' : ∀ k, k ≠ "" → s' k = s k := fun k hk => (h k hk).symm
+  cases a with
+  | none => exact fun q e hq => ha q e (hq.congr h')
+  | some d =>
+    obtain ⟨p, hp, hpb⟩ := ha
+    exact ⟨p, hp.congr h, fun q e hq hne => hpb q e (hq.congr h') hne⟩
+
+/-- No canonical pattern covers a subject that has a value for the empty
+string. -/
+theorem not_covers_of_empty_key {p : Pattern} {s : Subject} {v : Val}
+    (hp : p.Canonical) (hs : s "" = some v) : ¬ Covers p s := by
+  intro hc
+  have hk := hc "" v hs
+  simp only [Pattern.keys, List.mem_map] at hk
+  obtain ⟨kv, hkv, hkey⟩ := hk
+  exact hp.2 kv hkv hkey
+
+/-- findexact finds nothing for a subject that has a value for the empty
+string. -/
+theorem FindExact.none_of_empty_key {t : Table α} {s : Subject} {v : Val}
+    (hs : s "" = some v) : FindExact t s none :=
+  fun _ _ hq => not_covers_of_empty_key hq.1 hs
+
 /-- A pattern that matches and covers a subject has exactly the keys the
 subject has a value for. -/
 theorem mem_keys_iff_of_covers {p : Pattern} {s : Subject}

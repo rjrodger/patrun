@@ -148,6 +148,13 @@ func runTSVFile(t *testing.T, fpath string) {
 					}
 					pr.Add(op.pat, data)
 
+				case "refuse":
+					// An add that must be refused, leaving the matcher as it was.
+					d := op.data
+					if !panics(func() { pr.Add(op.pat, &d) }) {
+						t.Errorf("L%d: add(%v) should be refused", op.line, op.pat)
+					}
+
 				case "find":
 					result, found := pr.Find(op.pat)
 					if op.data == "null" {
@@ -239,6 +246,17 @@ func runTSVFile(t *testing.T, fpath string) {
 			}
 		})
 	}
+}
+
+// panics reports whether fn panics.
+func panics(fn func()) (did bool) {
+	defer func() {
+		if recover() != nil {
+			did = true
+		}
+	}()
+	fn()
+	return false
 }
 
 func mapsEqual(a, b map[string]string) bool {
@@ -559,5 +577,111 @@ func TestStar(t *testing.T) {
 		if strings.Join(listed, ",") != "A1,AS,ASCS" {
 			t.Errorf("%+v: List(a=*) expected A1,AS,ASCS, got %v", opts, listed)
 		}
+	}
+}
+
+// A pattern is a map that is not nil, with no key that is the empty
+// string. Add and Remove refuse anything else, and leave the matcher as it
+// was. A query may be any map: nothing matches a nil one, and a key that is
+// the empty string is one that no pattern has.
+func TestPatternsAreMaps(t *testing.T) {
+	sp := func(v string) *string { return &v }
+
+	message := func(fn func()) (msg string) {
+		defer func() {
+			if r := recover(); r != nil {
+				msg = fmt.Sprint(r)
+			}
+		}()
+		fn()
+		return ""
+	}
+
+	for _, opts := range []Options{{}, {Gex: true}, {Interval: true}} {
+		pm := New(opts)
+		pm.Add(map[string]string{}, sp("ROOT"))
+		pm.Add(map[string]string{"a": "1"}, sp("A"))
+		before := pm.String()
+
+		refused := []struct {
+			name string
+			fn   func()
+			want string
+		}{
+			{"Add(nil)", func() { pm.Add(nil, sp("X")) }, "patrun: Add: the pattern must be a map, not nil"},
+			{"Add(nil, nil)", func() { pm.Add(nil, nil) }, "patrun: Add: the pattern must be a map, not nil"},
+			{"Remove(nil)", func() { pm.Remove(nil) }, "patrun: Remove: the pattern must be a map, not nil"},
+			{"Add(empty key)", func() { pm.Add(map[string]string{"": "1"}, sp("X")) },
+				"patrun: Add: the pattern must not have the empty string as a key"},
+			{"Add(empty key, a)", func() { pm.Add(map[string]string{"": "1", "a": "1"}, sp("X")) },
+				"patrun: Add: the pattern must not have the empty string as a key"},
+			{"Add(empty key, empty value)", func() { pm.Add(map[string]string{"": ""}, sp("X")) },
+				"patrun: Add: the pattern must not have the empty string as a key"},
+			{"Remove(empty key)", func() { pm.Remove(map[string]string{"": "1", "a": "1"}) },
+				"patrun: Remove: the pattern must not have the empty string as a key"},
+		}
+		for _, r := range refused {
+			if got := message(r.fn); got != r.want {
+				t.Errorf("%+v: %s expected the panic %q, got %q", opts, r.name, r.want, got)
+			}
+		}
+		if after := pm.String(); after != before {
+			t.Errorf("%+v: a refused pattern changed the matcher from %q to %q", opts, before, after)
+		}
+
+		// Nothing matches a nil query, not even the empty pattern.
+		if res, ok := pm.Find(nil); ok || res != nil {
+			t.Errorf("%+v: Find(nil) expected no match", opts)
+		}
+		if res, ok := pm.FindExact(nil); ok || res != nil {
+			t.Errorf("%+v: FindExact(nil) expected no match", opts)
+		}
+		if got := pm.Collect(nil); len(got) != 0 {
+			t.Errorf("%+v: Collect(nil) expected nothing, got %v", opts, got)
+		}
+		if res, ok := pm.Find(map[string]string{}); !ok || *res != "ROOT" {
+			t.Errorf("%+v: Find({}) expected ROOT", opts)
+		}
+
+		// List takes nil for no filter, and lists nothing for a filter that
+		// no pattern can contain.
+		if got := pm.List(nil); len(got) != 2 {
+			t.Errorf("%+v: List(nil) expected both patterns, got %v", opts, got)
+		}
+		if got := pm.List(map[string]string{"": "1"}); len(got) != 0 {
+			t.Errorf("%+v: List(empty key) expected nothing, got %v", opts, got)
+		}
+		if got := pm.List(map[string]string{"": "*", "a": "1"}); len(got) != 0 {
+			t.Errorf("%+v: List(empty key, a) expected nothing, got %v", opts, got)
+		}
+
+		// A query's empty key is passed over by Find, and is a key that no
+		// pattern has, so FindExact finds nothing.
+		if res, ok := pm.Find(map[string]string{"": "x", "a": "1"}); !ok || *res != "A" {
+			t.Errorf("%+v: Find(empty key, a=1) expected A", opts)
+		}
+		if res, ok := pm.FindExact(map[string]string{"": "x", "a": "1"}); ok || res != nil {
+			t.Errorf("%+v: FindExact(empty key, a=1) expected no match", opts)
+		}
+		if got := strings.Join(pm.Collect(map[string]string{"": "x", "a": "1"}), ","); got != "ROOT,A" {
+			t.Errorf("%+v: Collect(empty key, a=1) expected ROOT,A, got %s", opts, got)
+		}
+	}
+
+	// The pattern that was lost before: with a key that is the empty string,
+	// it was found until another pattern was added.
+	pm := New()
+	if !panics(func() { pm.Add(map[string]string{"": "1"}, sp("EMPTY")) }) {
+		t.Errorf("Add of a pattern with an empty key should panic")
+	}
+	pm.Add(map[string]string{"a": "1"}, sp("A"))
+	if got := pm.String(); got != "a=1 -> <A>" {
+		t.Errorf("String() expected only a=1, got %q", got)
+	}
+
+	// The empty string is still a value.
+	pm.Add(map[string]string{"a": ""}, sp("A-EMPTY"))
+	if res, ok := pm.Find(map[string]string{"a": ""}); !ok || *res != "A-EMPTY" {
+		t.Errorf("Find(a=\"\") expected A-EMPTY")
 	}
 }
