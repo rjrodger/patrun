@@ -1,0 +1,136 @@
+# A matcher's order of keys. The keys that its order option names come
+# first, in the order given, and every other key after them, in the order
+# of strings. It decides between patterns with as many pairs.
+# Columns: operation	pattern (JSON)	data	expected	options (JSON, optional)
+# The options of a section are on the clear row before it.
+clear	{}		{"order":["srv"]}
+
+# Two patterns with one pair each and no key in common: the key that the
+# order names comes first
+add	{"cmd":"list"}	CMD
+add	{"srv":"user"}	SRV
+find	{"cmd":"list","srv":"user"}	SRV
+find	{"cmd":"list"}	CMD
+find	{"srv":"user"}	SRV
+findexact	{"cmd":"list","srv":"user"}	null
+collect	{"cmd":"list","srv":"user"}	["SRV","CMD"]
+list	{}	[{"match":{"srv":"user"},"data":"SRV"},{"match":{"cmd":"list"},"data":"CMD"}]
+clear
+
+# The same patterns with no order: the order of strings decides
+add	{"cmd":"list"}	CMD
+add	{"srv":"user"}	SRV
+find	{"cmd":"list","srv":"user"}	CMD
+collect	{"cmd":"list","srv":"user"}	["CMD","SRV"]
+list	{}	[{"match":{"cmd":"list"},"data":"CMD"},{"match":{"srv":"user"},"data":"SRV"}]
+clear	{}		{"order":["srv"]}
+
+# The patterns added in the other order give the same answers
+add	{"srv":"user"}	SRV
+add	{"cmd":"list"}	CMD
+find	{"cmd":"list","srv":"user"}	SRV
+collect	{"cmd":"list","srv":"user"}	["SRV","CMD"]
+list	{}	[{"match":{"srv":"user"},"data":"SRV"},{"match":{"cmd":"list"},"data":"CMD"}]
+clear	{}		{"order":["srv"]}
+
+# More pairs still come first, whatever their keys
+add	{"srv":"user"}	SRV
+add	{"cmd":"list","role":"admin"}	CMD-ROLE
+find	{"cmd":"list","role":"admin","srv":"user"}	CMD-ROLE
+find	{"cmd":"list","srv":"user"}	SRV
+find	{"role":"admin","srv":"user"}	SRV
+clear	{}		{"order":["srv"]}
+
+# Among patterns with as many pairs, the one whose keys come first in the
+# matcher's order
+add	{"a":"1","b":"1"}	A-B
+add	{"srv":"user","z":"1"}	SRV-Z
+add	{"a":"1","z":"1"}	A-Z
+find	{"a":"1","b":"1","srv":"user","z":"1"}	SRV-Z
+find	{"a":"1","b":"1","z":"1"}	A-B
+collect	{"a":"1","b":"1","srv":"user","z":"1"}	["SRV-Z","A-B","A-Z"]
+list	{}	[{"match":{"srv":"user","z":"1"},"data":"SRV-Z"},{"match":{"a":"1","b":"1"},"data":"A-B"},{"match":{"a":"1","z":"1"},"data":"A-Z"}]
+clear	{}		{"order":["srv"]}
+
+# With the same keys, an exact value comes before the star at the first key
+# in the matcher's order that differs
+add	{"cmd":"*","srv":"user"}	SRV-EXACT
+add	{"cmd":"list","srv":"*"}	CMD-EXACT
+find	{"cmd":"list","srv":"user"}	SRV-EXACT
+findexact	{"cmd":"list","srv":"user"}	SRV-EXACT
+collectexact	{"cmd":"list","srv":"user"}	["SRV-EXACT","CMD-EXACT"]
+find	{"cmd":"list","srv":"other"}	CMD-EXACT
+clear
+
+# ... which with no order is cmd
+add	{"cmd":"*","srv":"user"}	SRV-EXACT
+add	{"cmd":"list","srv":"*"}	CMD-EXACT
+find	{"cmd":"list","srv":"user"}	CMD-EXACT
+collectexact	{"cmd":"list","srv":"user"}	["CMD-EXACT","SRV-EXACT"]
+clear	{}		{"order":["srv","role"]}
+
+# Several keys: in the order given, which need not be the order of strings
+add	{"role":"math"}	ROLE
+add	{"cmd":"sum"}	CMD
+add	{"srv":"user"}	SRV
+add	{"a":"1"}	A
+find	{"a":"1","cmd":"sum","role":"math","srv":"user"}	SRV
+find	{"a":"1","cmd":"sum","role":"math"}	ROLE
+find	{"a":"1","cmd":"sum"}	A
+collect	{"a":"1","cmd":"sum","role":"math","srv":"user"}	["SRV","ROLE","A","CMD"]
+list	{}	[{"match":{"srv":"user"},"data":"SRV"},{"match":{"role":"math"},"data":"ROLE"},{"match":{"a":"1"},"data":"A"},{"match":{"cmd":"sum"},"data":"CMD"}]
+clear	{}		{"order":["role","srv"]}
+
+# The same keys named the other way round
+add	{"role":"math"}	ROLE
+add	{"cmd":"sum"}	CMD
+add	{"srv":"user"}	SRV
+add	{"a":"1"}	A
+find	{"a":"1","cmd":"sum","role":"math","srv":"user"}	ROLE
+collect	{"a":"1","cmd":"sum","role":"math","srv":"user"}	["ROLE","SRV","A","CMD"]
+clear	{}		{"order":["srv","role"]}
+
+# A pattern with several of the keys that are named, and with others
+add	{"cmd":"sum","role":"math","srv":"user"}	ALL
+add	{"cmd":"sum","role":"math"}	CMD-ROLE
+add	{"role":"math","srv":"user"}	ROLE-SRV
+add	{"cmd":"sum","srv":"user"}	CMD-SRV
+find	{"cmd":"sum","role":"math","srv":"user"}	ALL
+collect	{"cmd":"sum","role":"math","srv":"user"}	["ROLE-SRV","ALL","CMD-SRV","CMD-ROLE"]
+list	{"role":"*"}	[{"match":{"srv":"user","role":"math"},"data":"ROLE-SRV"},{"match":{"srv":"user","role":"math","cmd":"sum"},"data":"ALL"},{"match":{"role":"math","cmd":"sum"},"data":"CMD-ROLE"}]
+clear	{}		{"order":["srv"]}
+
+# remove, and add with no data, find a pattern by its keys in any order
+add	{"a":"1","srv":"x"}	A-SRV
+add	{"srv":"x"}	SRV
+remove	{"srv":"x","a":"1"}
+find	{"a":"1","srv":"x"}	SRV
+add	{"srv":"x"}	null
+find	{"a":"1","srv":"x"}	null
+remove	{"a":"1"}
+list	{}	[]
+clear	{}		{"order":["srv"],"gex":true}
+
+# With gex on the order is the same
+add	{"cmd":"*","srv":"user"}	SRV-EXACT
+add	{"cmd":"list","srv":"*"}	CMD-EXACT
+add	{"cmd":"list"}	CMD
+find	{"cmd":"list","srv":"user"}	SRV-EXACT
+collect	{"cmd":"list","srv":"user"}	["SRV-EXACT","CMD-EXACT","CMD"]
+clear	{}		{"order":["zz","srv","yy"]}
+
+# A key that the order names and no pattern has makes no difference
+add	{"cmd":"list"}	CMD
+add	{"srv":"user"}	SRV
+find	{"cmd":"list","srv":"user"}	SRV
+find	{"cmd":"list","srv":"user","yy":"1","zz":"1"}	SRV
+clear	{}		{"order":["constructor","__proto__"]}
+
+# The names of members of Object.prototype are keys like any other
+add	{"a":"1"}	A
+add	{"__proto__":"p"}	P
+add	{"constructor":"c"}	C
+find	{"__proto__":"p","a":"1","constructor":"c"}	C
+find	{"__proto__":"p","a":"1"}	P
+collect	{"__proto__":"p","a":"1","constructor":"c"}	["C","P","A"]
+clear

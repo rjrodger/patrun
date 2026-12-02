@@ -92,10 +92,15 @@ func groupSections(ops []tsvOp) []tsvSection {
 			}
 			var opts Options
 			if op.extra != "" {
-				var raw map[string]bool
+				var raw struct {
+					Gex      bool     `json:"gex"`
+					Interval bool     `json:"interval"`
+					Order    []string `json:"order"`
+				}
 				if err := json.Unmarshal([]byte(op.extra), &raw); err == nil {
-					opts.Gex = raw["gex"]
-					opts.Interval = raw["interval"]
+					opts.Gex = raw.Gex
+					opts.Interval = raw.Interval
+					opts.Order = raw.Order
 				}
 			}
 			current = tsvSection{opts: opts}
@@ -1020,6 +1025,283 @@ func TestReadsAtOnce(t *testing.T) {
 
 	var wg sync.WaitGroup
 	for g := 0; g < 16; g++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := 0; i < 200; i++ {
+				if got := read(); got != want {
+					t.Errorf("a read at the same time as others gave %q, expected %q", got, want)
+					return
+				}
+			}
+		}()
+	}
+	wg.Wait()
+}
+
+// panicMessage returns what fn panics with, as text, or "" if it does not.
+func panicMessage(fn func()) (msg string) {
+	defer func() {
+		if r := recover(); r != nil {
+			msg = fmt.Sprint(r)
+		}
+	}()
+	fn()
+	return ""
+}
+
+// Options.Order names the keys that come first in a matcher's order of
+// keys. Shared cases for both ports are in data/order.tsv, and the rows
+// that the definition generates are in data/spec.tsv.
+func TestKeyOrder(t *testing.T) {
+	sp := func(v string) *string { return &v }
+
+	found := func(pm *Patrun, query map[string]string) string {
+		if res, ok := pm.Find(query); ok {
+			return *res
+		}
+		return ""
+	}
+
+	both := map[string]string{"cmd": "list", "srv": "user"}
+
+	// Two patterns with one pair each match the query. With no order the
+	// order of strings decides, and cmd comes before srv.
+	for name, opts := range map[string]Options{
+		"none":  {},
+		"nil":   {Order: nil},
+		"empty": {Order: []string{}},
+		"gex":   {Gex: true, Order: []string{}},
+	} {
+		pm := New(opts)
+		pm.Add(map[string]string{"cmd": "list"}, sp("CMD"))
+		pm.Add(map[string]string{"srv": "user"}, sp("SRV"))
+		if got := found(pm, both); got != "CMD" {
+			t.Errorf("no order (%s): expected CMD, got %q", name, got)
+		}
+		if pm.top.k != "cmd" {
+			t.Errorf("no order (%s): expected cmd as the first key of the tree, got %q", name, pm.top.k)
+		}
+	}
+
+	first := New(Options{Order: []string{"srv"}})
+	first.Add(map[string]string{"cmd": "list"}, sp("CMD"))
+	first.Add(map[string]string{"srv": "user"}, sp("SRV"))
+	if got := found(first, both); got != "SRV" {
+		t.Errorf("order srv: expected SRV, got %q", got)
+	}
+	if got := strings.Join(first.Collect(both), ","); got != "SRV,CMD" {
+		t.Errorf("order srv: Collect expected SRV,CMD, got %q", got)
+	}
+
+	// More pairs still come first, whatever their keys.
+	first.Add(map[string]string{"a": "1", "cmd": "list"}, sp("A-CMD"))
+	if got := found(first, map[string]string{"a": "1", "cmd": "list", "srv": "user"}); got != "A-CMD" {
+		t.Errorf("order srv: expected the pattern with more pairs, A-CMD, got %q", got)
+	}
+
+	// And the narrower of two patterns, whatever the order says of its keys.
+	narrow := New(Options{Order: []string{"z"}})
+	narrow.Add(map[string]string{"z": "1"}, sp("Z"))
+	narrow.Add(map[string]string{"a": "1", "z": "1"}, sp("A-Z"))
+	narrow.Add(map[string]string{"a": "1"}, sp("A"))
+	if got := found(narrow, map[string]string{"a": "1", "z": "1"}); got != "A-Z" {
+		t.Errorf("order z: expected the narrower pattern, A-Z, got %q", got)
+	}
+
+	// New panics for an order that cannot be meant.
+	refused := []struct {
+		order []string
+		want  string
+	}{
+		{[]string{""}, "patrun: New: Order must not name the empty string, which is not a key"},
+		{[]string{"a", ""}, "patrun: New: Order must not name the empty string, which is not a key"},
+		{[]string{"a", "a"}, `patrun: New: Order names the key "a" twice`},
+		{[]string{"srv", "role", "srv"}, `patrun: New: Order names the key "srv" twice`},
+		{[]string{`a"b`, `a"b`}, `patrun: New: Order names the key "a\"b" twice`},
+	}
+	for _, c := range refused {
+		if got := panicMessage(func() { New(Options{Order: c.order}) }); got != c.want {
+			t.Errorf("New with Order %q: expected the panic %q, got %q", c.order, c.want, got)
+		}
+	}
+
+	// Keys that differ are not the same key, however alike.
+	if got := panicMessage(func() {
+		New(Options{Order: []string{"a", "A", " a", "a ", "1", "01", "\u00e9", "e\u0301"}})
+	}); got != "" {
+		t.Errorf("New with keys that differ panicked: %s", got)
+	}
+
+	// The order is the one the matcher was made with. Changing the slice
+	// afterwards changes nothing.
+	order := []string{"srv"}
+	kept := New(Options{Order: order})
+	kept.Add(map[string]string{"cmd": "list"}, sp("CMD"))
+	order[0] = "cmd"
+	kept.Add(map[string]string{"srv": "user"}, sp("SRV"))
+	if got := found(kept, both); got != "SRV" {
+		t.Errorf("a change to the slice changed the order: expected SRV, got %q", got)
+	}
+
+	// The order is the order in which the keys of a pattern are laid out in
+	// the tree, so everything that shows the tree shows it.
+	tree := New(Options{Order: []string{"srv", "role"}})
+	tree.Add(map[string]string{"cmd": "list"}, sp("CMD"))
+	tree.Add(map[string]string{"srv": "user"}, sp("SRV"))
+	tree.Add(map[string]string{"cmd": "x", "srv": "user", "role": "r"}, sp("ALL"))
+	tree.Add(map[string]string{"a": "1", "role": "r"}, sp("AR"))
+
+	if tree.top.k != "srv" || tree.top.s.k != "role" || tree.top.s.s.k != "cmd" {
+		t.Errorf("order srv, role: expected the keys srv, role, cmd down the tree, got %q, %q, %q",
+			tree.top.k, tree.top.s.k, tree.top.s.s.k)
+	}
+
+	wantString := strings.Join([]string{
+		"srv=user -> <SRV>",
+		"srv=user, role=r, cmd=x -> <ALL>",
+		"role=r, a=1 -> <AR>",
+		"cmd=list -> <CMD>",
+	}, "\n")
+	if got := tree.String(); got != wantString {
+		t.Errorf("order srv, role: String expected\n%s\ngot\n%s", wantString, got)
+	}
+
+	wantJSON := `{"k":"srv","v":{"user":{"d":"SRV","k":"role","v":{"r":{"k":"cmd","v":{"x":{"d":"ALL"}}}}}},` +
+		`"s":{"k":"role","v":{"r":{"k":"a","v":{"1":{"d":"AR"}}}},"s":{"k":"cmd","v":{"list":{"d":"CMD"}}}}}`
+	var gotTree, wantTree any
+	if err := json.Unmarshal([]byte(tree.ToJSON()), &gotTree); err != nil {
+		t.Fatalf("ToJSON gave what is not JSON: %v", err)
+	}
+	if err := json.Unmarshal([]byte(wantJSON), &wantTree); err != nil {
+		t.Fatalf("the expected tree is not JSON: %v", err)
+	}
+	gb, _ := json.Marshal(gotTree)
+	wb, _ := json.Marshal(wantTree)
+	if string(gb) != string(wb) {
+		t.Errorf("order srv, role: ToJSON expected\n%s\ngot\n%s", wb, gb)
+	}
+
+	var listed []string
+	for _, e := range tree.List(nil) {
+		listed = append(listed, e.Data)
+	}
+	if got := strings.Join(listed, ","); got != "SRV,ALL,AR,CMD" {
+		t.Errorf("order srv, role: List expected SRV,ALL,AR,CMD, got %q", got)
+	}
+
+	// The same with gex and intervals on. At one key, an exact value still
+	// comes before a glob or an interval, and those before the star.
+	matchers := New(Options{Gex: true, Interval: true, Order: []string{"srv", "n"}})
+	matchers.Add(map[string]string{"cmd": "li*"}, sp("CMD-GLOB"))
+	matchers.Add(map[string]string{"srv": "us*"}, sp("SRV-GLOB"))
+	matchers.Add(map[string]string{"n": ">10"}, sp("N-OVER"))
+	matchers.Add(map[string]string{"srv": "user"}, sp("SRV"))
+	matchers.Add(map[string]string{"srv": "*"}, sp("SRV-STAR"))
+
+	all := map[string]string{"cmd": "list", "n": "11", "srv": "user"}
+	if got := strings.Join(matchers.Collect(all), ","); got != "SRV,SRV-GLOB,SRV-STAR,N-OVER,CMD-GLOB" {
+		t.Errorf("order srv, n with matchers: Collect got %q", got)
+	}
+	for _, c := range []struct {
+		query map[string]string
+		want  string
+	}{
+		{all, "SRV"},
+		{map[string]string{"cmd": "list", "n": "11", "srv": "usher"}, "SRV-GLOB"},
+		{map[string]string{"cmd": "list", "n": "11", "srv": "x"}, "SRV-STAR"},
+		{map[string]string{"cmd": "list", "n": "11"}, "N-OVER"},
+		{map[string]string{"cmd": "list", "n": "9"}, "CMD-GLOB"},
+	} {
+		if got := found(matchers, c.query); got != c.want {
+			t.Errorf("order srv, n with matchers: Find(%v) expected %s, got %q", c.query, c.want, got)
+		}
+	}
+
+	// Remove finds a pattern by its keys, in the matcher's order.
+	matchers.Add(map[string]string{"cmd": "li*", "srv": "us*"}, sp("BOTH"))
+	if got := found(matchers, both); got != "BOTH" {
+		t.Errorf("order srv, n with matchers: expected BOTH, got %q", got)
+	}
+	matchers.Remove(map[string]string{"srv": "us*", "cmd": "li*"})
+	if got := found(matchers, both); got != "SRV" {
+		t.Errorf("order srv, n with matchers: after Remove expected SRV, got %q", got)
+	}
+}
+
+// The tree depends on the patterns and the order of keys, and not on the
+// order in which the patterns were added.
+func TestKeyOrderAnyOrderOfAdding(t *testing.T) {
+	sp := func(v string) *string { return &v }
+
+	patterns := []map[string]string{
+		{"srv": "user"},
+		{"cmd": "list"},
+		{"cmd": "list", "srv": "user"},
+		{"srv": "user", "cmd": "*"},
+		{"srv": "*", "cmd": "list"},
+		{"role": "r", "a": "1"},
+		{"a": "1", "srv": "user", "role": "r"},
+		{},
+		{"z": "1", "role": "*", "srv": "user"},
+	}
+
+	rng := rand.New(rand.NewSource(20261202))
+
+	for _, order := range [][]string{nil, {"srv"}, {"role", "srv"}, {"z", "cmd", "a"}} {
+		var want string
+		for run := 0; run < 20; run++ {
+			pm := New(Options{Order: order})
+			for _, i := range rng.Perm(len(patterns)) {
+				pm.Add(patterns[i], sp(fmt.Sprintf("P%d", i)))
+			}
+			got := pm.ToJSON() + "\n" + pm.String()
+			if run == 0 {
+				want = got
+			} else if got != want {
+				t.Errorf("order %v: another order of adding gave another tree:\n%s\nexpected\n%s", order, got, want)
+			}
+		}
+	}
+}
+
+// A matcher with an order of keys is read by many goroutines at once, as
+// any other is: the order is only read after New.
+func TestKeyOrderReadsAtOnce(t *testing.T) {
+	sp := func(v string) *string { return &v }
+
+	pm := New(Options{Gex: true, Order: []string{"srv", "role"}})
+	pm.Add(map[string]string{"cmd": "list"}, sp("CMD"))
+	pm.Add(map[string]string{"srv": "user"}, sp("SRV"))
+	pm.Add(map[string]string{"role": "r", "a": "1"}, sp("AR"))
+	pm.Add(map[string]string{"cmd": "l*", "srv": "*"}, sp("GLOB"))
+
+	queries := []map[string]string{
+		{"cmd": "list", "srv": "user"},
+		{"a": "1", "role": "r", "cmd": "list"},
+		{"cmd": "list"},
+		{},
+	}
+
+	read := func() string {
+		var b strings.Builder
+		for _, q := range queries {
+			if res, ok := pm.Find(q); ok {
+				b.WriteString(*res)
+			}
+			b.WriteString("|" + strings.Join(pm.Collect(q), ",") + ";")
+		}
+		for _, e := range pm.List(map[string]string{"srv": "*"}) {
+			b.WriteString(e.Data + ",")
+		}
+		b.WriteString(pm.String())
+		return b.String()
+	}
+
+	want := read()
+
+	var wg sync.WaitGroup
+	for g := 0; g < 8; g++ {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()

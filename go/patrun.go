@@ -5,7 +5,8 @@
 // A pattern value of "*" takes any value: the query need only have the key.
 // When multiple patterns match, the most specific (most keys matched) wins.
 // Patterns that match equally many keys are ranked by their keys in
-// alphabetical order, and then an exact value ranks before "*".
+// alphabetical order, and then an exact value ranks before "*". Options.Order
+// names keys that come before the others in that order of keys.
 //
 // A pattern is a map that is not nil, and none of its keys is the empty
 // string. Add and Remove panic if given anything else. A query may be any
@@ -23,6 +24,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -56,6 +58,16 @@ type MatchValue interface {
 type Options struct {
 	Gex      bool
 	Interval bool
+
+	// Order names the keys that come first in the matcher's order of keys,
+	// in the order given. Every other key comes after them, in the order of
+	// strings. With none, the order of keys is the order of strings.
+	//
+	// This is the order in which a pattern's keys are laid out in the tree,
+	// so it is the order that decides between patterns with as many pairs:
+	// for Find, for Collect and for List. Each key is named once, and none
+	// is the empty string, or New panics.
+	Order []string
 }
 
 // ListEntry is one result from List.
@@ -86,9 +98,17 @@ type keymap struct {
 type Patrun struct {
 	top      *keymap
 	matchers []Matcher
+
+	// The place of each key that Options.Order names, or nil with none.
+	place map[string]int
 }
 
 // New creates a new Patrun instance with the given options.
+//
+// It panics if Options.Order names the empty string, which is not a key, or
+// names a key twice. An order of keys is written in the program, so one that
+// cannot be meant is a mistake in it, as a pattern that Add cannot take is.
+// The order is copied: a change to the slice afterwards changes nothing.
 func New(opts ...Options) *Patrun {
 	var o Options
 	if len(opts) > 0 {
@@ -106,7 +126,34 @@ func New(opts ...Options) *Patrun {
 		p.matchers = append(p.matchers, &IntervalMatcher{})
 	}
 
+	if len(o.Order) > 0 {
+		p.place = make(map[string]int, len(o.Order))
+		for i, key := range o.Order {
+			if key == "" {
+				panic("patrun: New: Order must not name the empty string, which is not a key")
+			}
+			if _, named := p.place[key]; named {
+				panic("patrun: New: Order names the key " + strconv.Quote(key) + " twice")
+			}
+			p.place[key] = i
+		}
+	}
+
 	return p
+}
+
+// keyLess reports whether key a comes before key b in the matcher's order
+// of keys: the keys that Options.Order names first, in its order, and then
+// every other key in the order of strings.
+func (p *Patrun) keyLess(a, b string) bool {
+	if p.place != nil {
+		pa, namedA := p.place[a]
+		pb, namedB := p.place[b]
+		if namedA || namedB {
+			return namedA && (!namedB || pa < pb)
+		}
+	}
+	return a < b
 }
 
 // Top returns the internal top-level keymap (for inspection).
@@ -125,13 +172,17 @@ func mustPattern(op string, pat map[string]string) {
 	}
 }
 
-// sortedKeys returns the keys of a pattern in order.
-func sortedKeys(pat map[string]string) []string {
+// sortedKeys returns the keys of a pattern in the matcher's order of keys.
+func (p *Patrun) sortedKeys(pat map[string]string) []string {
 	keys := make([]string, 0, len(pat))
 	for k := range pat {
 		keys = append(keys, k)
 	}
-	sort.Strings(keys)
+	if p.place == nil {
+		sort.Strings(keys)
+	} else {
+		sort.Slice(keys, func(i, j int) bool { return p.keyLess(keys[i], keys[j]) })
+	}
 	return keys
 }
 
@@ -156,8 +207,8 @@ func (p *Patrun) matchValue(key, fix string) MatchValue {
 func (p *Patrun) locate(pat map[string]string) *keymap {
 	km := p.top
 
-	for _, key := range sortedKeys(pat) {
-		for km != nil && km.v != nil && km.k < key {
+	for _, key := range p.sortedKeys(pat) {
+		for km != nil && km.v != nil && p.keyLess(km.k, key) {
 			km = km.s
 		}
 
@@ -205,7 +256,7 @@ func (p *Patrun) Add(pat map[string]string, data *string) *Patrun {
 		return p
 	}
 
-	keys := sortedKeys(pat)
+	keys := p.sortedKeys(pat)
 
 	km := p.top
 
@@ -241,7 +292,7 @@ func (p *Patrun) Add(pat map[string]string, data *string) *Patrun {
 				km = km.value(fix)
 			}
 			i++
-		} else if key < km.k {
+		} else if p.keyLess(key, km.k) {
 			// Insert before existing key
 			oldS := km.s
 			oldG := km.g
@@ -366,9 +417,10 @@ type pending struct {
 
 // find returns the data of the most specific pattern that matches the query:
 // the one with the most key/value pairs. Patterns with equally many pairs
-// are ranked by their keys in alphabetical order, then by an exact value
-// over a matcher, then by the order in which the matchers were added, then
-// by a matcher over the star.
+// are ranked by their keys in the matcher's order of keys, which is
+// alphabetical unless Options.Order names keys to come first, then by an
+// exact value over a matcher, then by the order in which the matchers were
+// added, then by a matcher over the star.
 //
 // Each step down the tree matches one more pair, so the depth of a node is
 // the number of pairs in its pattern. The search is depth first, in ranking

@@ -103,6 +103,9 @@ the patterns were added. It is decided by these three tests, in turn:
 Two different patterns that match the same subject always differ in
 one of the three, so there is never a tie.
 
+The order of keys is alphabetical unless you say which keys come
+first: see [Choose which keys come first](#choose-which-keys-come-first).
+
 The order always puts the narrower pattern first. One pattern is
 narrower than another when it has every pair of the other, or, where
 the other has a `'*'`, the key: every subject that matches it then
@@ -134,6 +137,64 @@ pm.find({ a: 1, b: 2 })              // → 'A-AND-B'
 
 Keys are compared by code point, so upper case comes before lower
 case: `Z` before `a`.
+
+### Choose which keys come first
+
+Test 2 above compares keys in alphabetical order. If some keys should
+decide before the others, name them with the `order` option. They come
+first, in the order you give, and every other key comes after them, in
+alphabetical order as before:
+
+```js
+const plain = patrun()
+  .add({ cmd: 'list' },  'CMD')
+  .add({ srv: 'user' },  'SRV')
+
+plain.find({ cmd: 'list', srv: 'user' })  // → 'CMD'  cmd comes before srv
+
+const pm = patrun({ order: ['srv'] })
+  .add({ cmd: 'list' },  'CMD')
+  .add({ srv: 'user' },  'SRV')
+
+pm.find({ cmd: 'list', srv: 'user' })     // → 'SRV'  srv comes first
+```
+
+With `{ order: ['srv', 'role'] }` the order of keys is `srv`, then
+`role`, then the rest alphabetically. So of two patterns with as many
+pairs, one that has `srv` comes before one that lacks it.
+
+The order of keys is all that the option changes. A pattern with more
+pairs still comes first, whatever its keys, and so does the narrower of
+two patterns:
+
+```js
+pm.add({ cmd: 'list', role: 'admin' }, 'CMD-ROLE')
+
+pm.find({ cmd: 'list', role: 'admin', srv: 'user' })
+// → 'CMD-ROLE'  two pairs beat one
+```
+
+Test 3 looks at the keys in the same order. Of two patterns with the
+same keys, the one with an exact value at the first key in the order
+comes first:
+
+```js
+const stars = patrun({ order: ['srv'] })
+  .add({ cmd: 'list', srv: '*' },   'ANY-SRV')
+  .add({ cmd: '*', srv: 'user' },   'ANY-CMD')
+
+stars.find({ cmd: 'list', srv: 'user' })  // → 'ANY-CMD'  exact at srv
+```
+
+With no order the first key is `cmd`, and the answer is `'ANY-SRV'`.
+
+A matcher keeps the order it was made with. It is the order in which
+collect and `list` give patterns, and the order of the keys that
+`toString` prints.
+
+The option is an array that names each key once. A key is a string
+that is not empty. `patrun` throws a `TypeError` for anything else. It
+may name keys that no pattern has, which changes nothing.
 
 ### Require all keys to match
 
@@ -328,10 +389,11 @@ only that a pattern has the key. It is not a glob. Omitted keys are
 filter on. The empty pattern `{}` has no pairs, so it is listed only
 when the partial pattern has none.
 
-Patterns are listed key by key, and the values of a key in this order:
-whole numbers first, in numeric order, then the other values as text,
-then `'*'`. A pattern comes before those that add pairs to it. The
-order never depends on the order of adding:
+Patterns are listed key by key, in the matcher's order of keys, and
+the values of a key in this order: whole numbers first, in numeric
+order, then the other values as text, then `'*'`. A pattern comes
+before those that add pairs to it. The order never depends on the
+order of adding:
 
 ```js
 const pm = patrun()
@@ -450,9 +512,16 @@ Create a new pattern matcher. `custom` may be:
   values such as `>10` or `[10,20]`. See
   [Match numbers by interval](#match-numbers-by-interval). Both options
   can be on at once.
+- `{ order: ['srv', 'role'] }` — the keys that come first in the
+  matcher's order of keys, in the order given. Every other key comes
+  after them, in alphabetical order. The option is an array of strings,
+  none empty and none twice, or `patrun` throws a `TypeError`. It goes
+  with the other options. See
+  [Choose which keys come first](#choose-which-keys-come-first).
 - a function — runs at every `add` to rewrite the pattern and
   optionally return a `find` transform / `remove` handler. See
-  [Customise stored data](#customise-stored-data).
+  [Customise stored data](#customise-stored-data). Set an option on the
+  function itself to have both: `custom.order = ['srv']`.
 
 ### `.add(pattern, data)`
 
@@ -546,6 +615,10 @@ Return the internal trie as JSON.
 Rule 2 is what makes the trie layout independent of how callers build
 their patterns. `add({a:1, b:2})` and `add({b:2, a:1})` produce the
 exact same internal structure.
+
+The `order` option puts the names you choose before the others in that
+order. Any one fixed order of names does what rule 2 needs. The option
+picks one where some names matter more than their spelling says.
 
 Together the rules put the patterns that match a subject in one
 order, with no ties, so `find` has one answer and it never depends on
