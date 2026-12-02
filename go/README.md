@@ -531,7 +531,13 @@ fmt.Println(pm.String())
 debugging. It uses the names that the JS version's `toJSON` gives, so
 the two trees can be compared: `k` is a node's key, `v` the node of
 each value of the key, `g` the matchers' values for it, `s` the skip
-path, and `d` the data.
+path, and `d` the data, written in that order.
+
+The values of a key are written in the order that `List` gives them,
+and the matchers' values in ranking order. So the text is the same for
+the same patterns and data, in whatever order they were added, and two
+matchers can be compared by it. An interval that was written in more
+than one way shows as it was last written.
 
 ---
 
@@ -569,7 +575,7 @@ order. See [Choose which keys come first](#choose-which-keys-come-first).
 | `List(pat map[string]string) []ListEntry`             | All registered patterns, optionally filtered by a partial pattern. `nil` lists them all. |
 | `Remove(pat map[string]string)`                       | Clear the data stored at exactly the given pattern. Panics as `Add` does. |
 | `String() string`                                     | Human-readable rendering of all registered patterns.                     |
-| `ToJSON() string`                                     | JSON of the internal trie (debugging).                                   |
+| `ToJSON() string`                                     | JSON of the internal trie (debugging). The same text for the same patterns and data, whatever the order of adding. |
 | `Top() *keymap`                                       | Internal trie root (debugging).                                          |
 
 ### `ListEntry`

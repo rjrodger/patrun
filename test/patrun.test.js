@@ -490,7 +490,9 @@ a:
 
     rt1.add({ p99: 'v99' }, 'r99')
 
-    assert.equal(rt1.toJSON(), '{"d":"r2","k":"p99","v":{"v99":{"d":"r99"}}}')
+    // The members of a node are written in one order: its key and their
+    // values, and then its data.
+    assert.equal(rt1.toJSON(), '{"k":"p99","v":{"v99":{"d":"r99"}},"d":"r2"}')
   })
 
   it('multi-star', async () => {

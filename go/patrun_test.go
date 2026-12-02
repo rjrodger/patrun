@@ -969,10 +969,104 @@ func TestToJSON(t *testing.T) {
 			`{"kind":"interval","fix":"[1,3]","meta":{"jo":"and","o0":"gte","n0":1,"o1":"lte","n1":3},"keymap":{"d":"IN"}},`+
 			`{"kind":"interval","fix":">10","meta":{"jo":"and","o0":"gt","n0":10,"o1":"lte","n1":null},"keymap":{"d":"OVER"}}]}}}`)
 
+	// The text depends on the patterns alone. A key's values are written in
+	// the order of List: whole numbers, then the others as text, then the
+	// star. The TypeScript port writes the same text for these.
+	wantText := `{"k":"a","v":{"9":{"d":"9"},"10":{"d":"10"},"100":{"d":"100"},` +
+		`"-1":{"d":"-1"},"b":{"d":"b"},"x":{"d":"x"},"*":{"d":"*"}}}`
+	for _, order := range [][]string{
+		{"x", "*", "10", "9", "b", "100", "-1"},
+		{"-1", "100", "b", "9", "10", "*", "x"},
+	} {
+		ordered := New()
+		for _, val := range order {
+			ordered.Add(map[string]string{"a": val}, sp(val))
+		}
+		if got := ordered.ToJSON(); got != wantText {
+			t.Errorf("ToJSON after adding %v expected\n%s\ngot\n%s", order, wantText, got)
+		}
+	}
+
 	// A pattern that is removed leaves its nodes, with no data.
 	plain.Remove(map[string]string{"a": "1", "b": "2"})
 	if got := plain.ToJSON(); strings.Contains(got, `"AB"`) || !strings.Contains(got, `"k":"b","v":{"2":{}}`) {
 		t.Errorf("ToJSON after Remove expected the node without its data, got %s", got)
+	}
+}
+
+// The same patterns, added in another order, give the same text: over
+// random sets of patterns with exact values, globs, intervals and stars,
+// with and without a key order.
+func TestToJSONAnyOrderOfAdding(t *testing.T) {
+	keys := []string{"a", "b", "c", "srv", "role", "cmd"}
+	vals := []string{
+		"x", "y", "xy", "z", "1", "2", "9", "10", "*", "x*", "?y", "x?", "*y*",
+		">1", "[1,5]", "<=2", "1.0", "=2", "(0,10)",
+	}
+	optsets := []Options{
+		{},
+		{Gex: true},
+		{Interval: true},
+		{Gex: true, Interval: true},
+		{Gex: true, Interval: true, Order: []string{"srv", "role"}},
+		{Order: []string{"cmd"}},
+	}
+
+	type added struct {
+		pat  map[string]string
+		data string
+	}
+
+	rng := rand.New(rand.NewSource(7))
+	build := func(opts Options, adds []added) string {
+		p := New(opts)
+		for _, a := range adds {
+			data := a.data
+			p.Add(a.pat, &data)
+		}
+		return p.ToJSON()
+	}
+
+	matchers := 0
+	for round := 0; round < 2000; round++ {
+		opts := optsets[rng.Intn(len(optsets))]
+
+		// Each pattern once, so that the last to be added does not count.
+		seen := map[string]bool{}
+		var adds []added
+		for i, n := 0, 1+rng.Intn(16); i < n; i++ {
+			pat := map[string]string{}
+			for j, pairs := 0, rng.Intn(4); j < pairs; j++ {
+				pat[keys[rng.Intn(len(keys))]] = vals[rng.Intn(len(vals))]
+			}
+			var id []string
+			for k, v := range pat {
+				id = append(id, k+"="+v)
+			}
+			sort.Strings(id)
+			if name := strings.Join(id, ","); !seen[name] {
+				seen[name] = true
+				adds = append(adds, added{pat, fmt.Sprintf("D%d", i)})
+			}
+		}
+
+		want := build(opts, adds)
+		if !json.Valid([]byte(want)) {
+			t.Fatalf("round %d: ToJSON gave what is not JSON: %s", round, want)
+		}
+
+		for again := 0; again < 2; again++ {
+			other := append([]added(nil), adds...)
+			rng.Shuffle(len(other), func(i, j int) { other[i], other[j] = other[j], other[i] })
+			if got := build(opts, other); got != want {
+				t.Fatalf("round %d, options %+v: the text depends on the order of adding\n%s\n%s", round, opts, want, got)
+			}
+		}
+		matchers++
+	}
+
+	if matchers != 2000 {
+		t.Fatalf("expected 2000 matchers, got %d", matchers)
 	}
 }
 

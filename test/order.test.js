@@ -348,12 +348,7 @@ describe('order', function () {
           })
           pm.add(pat, entry[1])
         })
-        trees.push([
-          JSON.parse(pm.toJSON()),
-          pm.toString(),
-          pm.toString(true),
-          pm.list(),
-        ])
+        trees.push([pm.toJSON(), pm.toString(), pm.toString(true), pm.list()])
       }
       trees.forEach(function (tree) {
         assert.deepStrictEqual(tree, trees[0])

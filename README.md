@@ -568,7 +568,8 @@ console.log(salestax.toString(f => f.name + ':' + f.val))
 ```
 
 `toJSON(indent)` returns the raw internal trie as JSON, useful for
-debugging.
+debugging. The text is the same for the same patterns and data, in
+whatever order they were added, so two matchers can be compared by it.
 
 ---
 
@@ -669,7 +670,18 @@ Render the decision tree.
 
 ### `.toJSON(indent?)`
 
-Return the internal trie as JSON.
+Return the internal trie as JSON text, indented as `JSON.stringify`
+would with `indent`. A node has, in this order, `k`, its key; `v`, the
+node of each exact value of the key and of the `*`; `g`, the matchers'
+values for the key, each with its own node as `keymap`; `s`, the skip
+path, to the patterns that do not have the key; and `d`, the data. A
+member that a node does not have is left out.
+
+The values of a key are written in the order that `list` gives them,
+and the matchers' values in ranking order. So the text depends only on
+the patterns and their data, and not on the order of adding. An
+interval that was written in more than one way shows as it was last
+written. A function is written as `"[Function]"`.
 
 ---
 

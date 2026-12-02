@@ -893,8 +893,53 @@ function Patrun(custom?: any) {
   self.inspect = self.toString
 
   self.toJSON = function (indent: any) {
+    // A node as it is written. Its data is written as it is. Like the
+    // tree, what is written is held in maps with no prototype, so that a
+    // value such as __proto__ is a member like any other.
+    function shown(node: any): any {
+      var out: any = strmap()
+
+      if (void 0 !== node.k) out.k = node.k
+
+      if (node.v) {
+        out.v = strmap()
+        var vals = Object.keys(node.v).sort(valcmp)
+        for (var vi = 0; vi < vals.length; vi++) {
+          out.v[vals[vi]] = shown(node.v[vals[vi]])
+        }
+      }
+
+      // A node can be left with a map for matchers' values that has none
+      // in it, when a key was added before its own. That depends on the
+      // order of adding, and is not written.
+      var keys = node.g ? Object.keys(node.g).sort(codecmp) : []
+
+      if (0 < keys.length) {
+        out.g = strmap()
+        for (var ki = 0; ki < keys.length; ki++) {
+          out.g[keys[ki]] = node.g[keys[ki]].map(function (mv: any) {
+            var members = Object.keys(mv)
+            var value: any = strmap()
+            for (var mi = 0; mi < members.length; mi++) {
+              value[members[mi]] =
+                'keymap' === members[mi] ? shown(mv.keymap) : mv[members[mi]]
+            }
+            return value
+          })
+        }
+      }
+
+      if (node.s) out.s = shown(node.s)
+
+      if (void 0 !== node.d) out.d = node.d
+      if (void 0 !== node.f) out.f = node.f
+      if (void 0 !== node.r) out.r = node.r
+
+      return out
+    }
+
     return JSON.stringify(
-      top,
+      shown(top),
       function (_key: any, val: any) {
         if ('function' === typeof val) return '[Function]'
         return val

@@ -555,6 +555,169 @@ describe('rulings', function () {
     assert.equal(pm.find({ a: 12 }), 'SECOND')
     assert.deepStrictEqual(pm.find({ a: 12 }, false, true), ['SECOND'])
   })
+  it('tojson-text', async () => {
+    // The text of toJSON depends on the patterns alone. Before, a key's
+    // values, and the members of a node, were written in the order they
+    // were made, so the same patterns added in another order gave other
+    // text for the same tree.
+    var entries = [
+      [{}, 'ROOT'],
+      [{ a: 'x' }, 'X'],
+      [{ a: '*' }, 'STAR'],
+      [{ a: 10 }, 'TEN'],
+      [{ a: 9 }, 'NINE'],
+      [{ a: 'x', b: 1 }, 'XB'],
+      [{ b: 2 }, 'B'],
+      [JSON.parse('{"a":"__proto__"}'), 'PROTO'],
+      [JSON.parse('{"__proto__":"y"}'), 'KEY'],
+      [{ a: 'constructor' }, 'CONSTRUCTOR'],
+      [{ a: 'x*' }, 'GLOB'],
+      [{ a: '>5' }, 'OVER'],
+      [{ a: '[1,2]' }, 'RANGE'],
+    ]
+
+    ;[
+      void 0,
+      { gex: true },
+      { interval: true },
+      { gex: true, interval: true },
+    ].forEach(function (opts) {
+      var texts = []
+
+      ;[
+        entries,
+        entries.slice().reverse(),
+        entries.slice(5).concat(entries.slice(0, 5)),
+      ].forEach(function (order) {
+        var pm = Patrun(opts)
+        order.forEach((entry) => pm.add(entry[0], entry[1]))
+
+        // Leaving a pattern with no data and adding it again changes
+        // nothing either.
+        pm.remove({ a: 'x' })
+        pm.add({ a: 'x' }, 'X')
+
+        texts.push(pm.toJSON(), pm.toJSON(2))
+      })
+
+      assert.equal(texts[2], texts[0])
+      assert.equal(texts[4], texts[0])
+      assert.equal(texts[3], texts[1])
+      assert.equal(texts[5], texts[1])
+
+      // It is the tree: every value is there, also one named __proto__.
+      var tree = JSON.parse(texts[0])
+      assert.equal(tree.d, 'ROOT')
+      assert.equal(tree.k, '__proto__')
+      assert.deepStrictEqual(Object.keys(tree), ['k', 'v', 's', 'd'])
+      assert.ok(Object.prototype.hasOwnProperty.call(tree.s.v, '__proto__'))
+      assert.equal(
+        Object.getOwnPropertyDescriptor(tree.s.v, '__proto__').value.d,
+        'PROTO',
+      )
+    })
+
+    // A key's values are written in the order of list: whole numbers,
+    // then the others as text, then the star.
+    var plain = Patrun()
+    ;['x', '*', 10, 9, 'b', '100', '-1'].forEach((val) =>
+      plain.add({ a: val }, val),
+    )
+    assert.equal(
+      plain.toJSON(),
+      '{"k":"a","v":{"9":{"d":9},"10":{"d":10},"100":{"d":"100"},' +
+        '"-1":{"d":"-1"},"b":{"d":"b"},"x":{"d":"x"},"*":{"d":"*"}}}',
+    )
+    assert.deepStrictEqual(
+      Object.keys(JSON.parse(plain.toJSON()).v),
+      plain.list().map((found) => found.match.a),
+    )
+
+    // A customizer's functions are written as before.
+    var custom = Patrun(function () {
+      return { find: (subject, data) => data, remove: () => true }
+    })
+    custom.add({ a: 1 }, 'A')
+    assert.equal(
+      custom.toJSON(),
+      '{"k":"a","v":{"1":{"d":"A","f":"[Function]","r":"[Function]"}}}',
+    )
+  })
+
+  it('tojson-any-order', async () => {
+    // Over random sets of patterns, with exact values, globs, intervals
+    // and stars, and with and without a key order: the same patterns
+    // added in another order give the same text.
+    var seed = 987
+    function rnd(n) {
+      seed = (seed + 0x6d2b79f5) | 0
+      var t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+      return ((t ^ (t >>> 14)) >>> 0) % n
+    }
+
+    function shuffle(list) {
+      list = list.slice()
+      for (var i = list.length - 1; 0 < i; i--) {
+        var j = rnd(i + 1)
+        var held = list[i]
+        list[i] = list[j]
+        list[j] = held
+      }
+      return list
+    }
+
+    var keys = ['a', 'b', 'c', 'srv', 'role', 'cmd', 'toString', '__proto__']
+    var vals = ['x', 'y', 'xy', 'z', '1', '2', '9', '10', '*', 'x*', '?y']
+      .concat(['x?', '*y*', '>1', '[1,5]', '<=2', '1.0', '=2', '(0,10)'])
+      .concat(['constructor', '__proto__'])
+    var optsets = [
+      {},
+      { gex: true },
+      { interval: true },
+      { gex: true, interval: true },
+      { gex: true, interval: true, order: ['srv', 'role'] },
+      { order: ['cmd'] },
+    ]
+
+    function build(opts, adds) {
+      var pm = Patrun(opts)
+      adds.forEach((entry) => pm.add(entry[0], entry[1]))
+      return pm
+    }
+
+    for (var round = 0; round < 1000; round++) {
+      var opts = optsets[rnd(optsets.length)]
+
+      // Each pattern once, so that the last to be added does not count.
+      var seen = Object.create(null)
+      var adds = []
+      for (var i = 0, n = 1 + rnd(16); i < n; i++) {
+        var pat = Object.create(null)
+        for (var j = 0, pairs = rnd(4); j < pairs; j++) {
+          pat[keys[rnd(keys.length)]] = vals[rnd(vals.length)]
+        }
+
+        var name = JSON.stringify(
+          Object.keys(pat)
+            .sort()
+            .map((key) => [key, pat[key]]),
+        )
+        if (!seen[name]) {
+          seen[name] = true
+          adds.push([pat, 'D' + i])
+        }
+      }
+
+      var want = build(opts, adds).toJSON()
+      assert.equal(build(opts, shuffle(adds)).toJSON(), want)
+      assert.equal(
+        JSON.stringify(JSON.parse(build(opts, shuffle(adds)).toJSON(1))),
+        want,
+      )
+    }
+  })
+
   it('interval-or-exact', async () => {
     // A value that gives no working interval is an exact value. Before,
     // a value with a dot and no operator, such as 1.0, became an interval

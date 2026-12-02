@@ -888,7 +888,9 @@ func (p *Patrun) walk(n *keymap, vs []string, str *[]string) {
 // ToJSON returns the internal tree as JSON, with the names that the
 // TypeScript port's toJSON gives: for each node k, its key, v, the node of
 // each of the key's values, g, the matchers' values for the key, s, the
-// skip path, and d, its data. A matcher's value is written as its kind,
+// skip path, and d, its data. They are written in that order, and the
+// values of a key in the order in which List gives them, so the text
+// depends on the patterns alone. A matcher's value is written as its kind,
 // its fix, which is the pattern's text, its meta and its keymap, the node
 // it leads to.
 func (p *Patrun) ToJSON() string {
@@ -924,7 +926,29 @@ func (km *keymap) MarshalJSON() ([]byte, error) {
 		if err := field("k", km.k); err != nil {
 			return nil, err
 		}
-		if err := field("v", km.v); err != nil {
+
+		// The values of the key, in the order in which List gives them, as
+		// the TypeScript port writes them.
+		var v bytes.Buffer
+		v.WriteByte('{')
+		for i, val := range listedValues(km.v) {
+			name, err := json.Marshal(val)
+			if err != nil {
+				return nil, err
+			}
+			node, err := json.Marshal(km.v[val])
+			if err != nil {
+				return nil, err
+			}
+			if i > 0 {
+				v.WriteByte(',')
+			}
+			v.Write(name)
+			v.WriteByte(':')
+			v.Write(node)
+		}
+		v.WriteByte('}')
+		if err := field("v", json.RawMessage(v.Bytes())); err != nil {
 			return nil, err
 		}
 		if len(km.g) > 0 {
