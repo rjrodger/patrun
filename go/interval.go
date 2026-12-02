@@ -195,7 +195,11 @@ func (m *IntervalMatcher) Make(key, fix string) (MatchValue, bool) {
 			case strings.Contains(os1, ">"):
 				o0 = "gte"
 			case strings.Contains(os1, "="):
+				// Two tests for equality with one number are one such
+				// test, however they were joined: left joined by "and"
+				// to a side that is not there, it could never be true.
 				o0 = "eq"
+				jo = "or"
 			default:
 				o0 = "err"
 			}

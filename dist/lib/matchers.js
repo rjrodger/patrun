@@ -159,7 +159,11 @@ class IntervalMatcher {
                             o0 = __classPrivateFieldGet(this, _IntervalMatcher_mgte, "f");
                         }
                         else if (os1.includes('=')) {
+                            // Two tests for equality with one number are one such
+                            // test, however they were joined: left joined by "and" to
+                            // a side that is not there, it could never be true.
                             o0 = __classPrivateFieldGet(this, _IntervalMatcher_meq, "f");
+                            jo = __classPrivateFieldGet(this, _IntervalMatcher_or, "f");
                         }
                         else {
                             o0 = __classPrivateFieldGet(this, _IntervalMatcher_err, "f");

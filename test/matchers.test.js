@@ -318,12 +318,19 @@ describe('matchers', function () {
     assert.equal(m25.o1, 'lte')
     assert.equal(m25.n1, Infinity)
 
+    // two tests for equality with one number are one such test: before,
+    // joined by and, they made an interval that no value could match
     var m26 = im.make('k', '=10&=10').meta
-    assert.equal(m26.jo, 'and')
+    assert.equal(m26.jo, 'or')
     assert.equal(m26.o0, 'eq')
     assert.equal(m26.n0, 10)
     assert.equal(m26.o1, 'nil')
     assert.ok(isNaN(m26.n1))
+    assert.equal(im.make('k', '=10&=10').match(10), true)
+    assert.equal(im.make('k', '=10,=10').match(10), true)
+    assert.equal(im.make('k', '=10&=10').match(11), false)
+    assert.equal(im.make('k', '=10&=10').same(im.make('k', '=10')), true)
+    assert.equal(im.make('k', '=10&=20').match(10), false)
 
     // a value that gives no working interval is not an interval: it is
     // left to be an exact value

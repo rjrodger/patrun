@@ -185,4 +185,13 @@ find	{"a":"12"}	SECOND
 collect	{"a":"12"}	["SECOND"]
 remove	{"a":"=12"}
 find	{"a":"12"}	null
+clear	{}		{"interval":true}
+
+# Two tests for equality with one number are one such test
+add	{"a":"=10&=10"}	TEN
+find	{"a":"10"}	TEN
+find	{"a":"11"}	null
+add	{"a":"=10"}	TEN-AGAIN
+find	{"a":"10"}	TEN-AGAIN
+collect	{"a":"10"}	["TEN-AGAIN"]
 clear

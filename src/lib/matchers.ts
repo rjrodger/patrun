@@ -222,7 +222,11 @@ export class IntervalMatcher implements Matcher {
               o0 = this.#mgte
             }
             else if (os1.includes('=')) {
+              // Two tests for equality with one number are one such
+              // test, however they were joined: left joined by "and" to
+              // a side that is not there, it could never be true.
               o0 = this.#meq
+              jo = this.#or
             }
             else {
               o0 = this.#err
