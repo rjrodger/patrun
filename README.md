@@ -898,6 +898,11 @@ Actions tab. It publishes the npm package with npm trusted publishing
 module. The comments at the top of the workflow say how to run it and
 what npmjs.com must be told once.
 
+What each release changed is in [CHANGELOG.md](CHANGELOG.md) for the
+npm package and [go/CHANGELOG.md](go/CHANGELOG.md) for the Go module.
+The workflow gives each GitHub release what its changelog says under
+the heading of the version, so write that section before releasing.
+
 ## License
 
 Copyright (c) 2013-2025, Richard Rodger and other contributors.

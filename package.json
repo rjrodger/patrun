@@ -32,7 +32,8 @@
   "files": [
     "src",
     "dist",
-    "LICENSE"
+    "LICENSE",
+    "CHANGELOG.md"
   ],
   "contributors": [
     "Adrien Becchis (https://github.com/AdrieanKhisbe)"
