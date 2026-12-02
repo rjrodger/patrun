@@ -5,11 +5,13 @@ name: Publish
 #
 # npm needs no token: the job publishes with OpenID Connect trusted
 # publishing, so npmjs.com must list this repository and workflow as a
-# trusted publisher of the `patrun` package (package settings, Trusted
-# Publisher: GitHub Actions, user `rjrodger`, repository `patrun`, workflow
-# `publish.yml`, no environment). npm attaches provenance to a package
-# published this way. The Go module is published by pushing its tag;
-# proxy.golang.org picks it up from there.
+# trusted publisher of the `patrun` package. That is set once, on npmjs.com
+# (package settings, Trusted Publisher: GitHub Actions, user `rjrodger`,
+# repository `patrun`, workflow `publish.yml`, no environment) or with
+# `npm trust github patrun --file publish.yml --repository rjrodger/patrun
+# --allow-publish`. npm attaches provenance to a package published this
+# way. The Go module is published by pushing its tag; proxy.golang.org
+# picks it up from there.
 #
 # Each input is a version bump (`patch`, `minor`, `major`), an explicit
 # `x.y.z`, `current` to publish the version already in the tree, or `skip`.

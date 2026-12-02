@@ -39,6 +39,8 @@ callers that you do not trust.
   matcher keeps inherits from `Object.prototype`. In 7.3.0 a member
   that other code added to `Object.prototype` could turn an option on
   for every matcher, or be read as part of the tree.
+- With `gex` on, matching a glob takes time in proportion to the length
+  of the value, whatever the glob. This comes with gex 4.1.3.
 
 ### Changed: which pattern `find` picks
 
@@ -164,5 +166,5 @@ callers that you do not trust.
 
 - A lookup of exact values takes about as long as in 7.3.0: within a
   tenth, measured on Node 24.
-- `gex` is at 4.1.2, as in 7.3.0.
+- `gex` is at 4.1.3, where 7.3.0 had 4.1.2.
 - Issues closed: #30, #31, #32, #34, #40, #41, #43 to #49, and #52.
