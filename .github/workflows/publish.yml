@@ -19,7 +19,8 @@ name: Publish
 # already released.
 #
 # With `dry-run`, the run builds, tests and reports what it would release,
-# and publishes, tags and pushes nothing.
+# and publishes, tags and pushes nothing. It also checks that the job may
+# push, with a push that sends nothing.
 #
 # Each GitHub release says what CHANGELOG.md (npm) or go/CHANGELOG.md (Go)
 # says under the heading of its version, `## x.y.z`. Write that section
@@ -74,16 +75,18 @@ jobs:
           echo "publish runs on master only, not $GITHUB_REF; use dry-run to try another branch" >&2
           exit 1
 
-      - uses: actions/checkout@v4
+      # The credentials are kept, as the release is pushed from here.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24.x
           registry-url: https://registry.npmjs.org
+          package-manager-cache: false
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go/go.mod
           cache: false
@@ -170,6 +173,12 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      # A dry run pushes nothing, but it can find out whether this job may
+      # push, which a release does last, after the package is published.
+      - name: Check that a release could be pushed
+        if: inputs.dry-run
+        run: git push --dry-run origin HEAD:refs/heads/publish-dry-run
 
       - name: Publish npm
         if: inputs.npm != 'skip'
