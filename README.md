@@ -735,11 +735,13 @@ For TypeScript. Each is exported by name:
 `find` with `collect` given as `true` answers `Data[]`, and otherwise
 `Found | null`.
 
-The types are narrower than what the functions take when they run.
-`find` answers `null` for a subject that is not a map, and `list`
-answers `[]` for a partial pattern that is not one, but neither
-compiles. An instance of a class with no methods compiles as a pattern,
-and `add` throws a `TypeError` for it: see [Maps only](#maps-only).
+What compiles is not in every case what a function takes when it
+runs. A subject may be any object to the types, so an array or an
+instance of a class compiles, and matches nothing. A string compiles
+neither as a subject nor as a pattern, though `find` would answer
+`null` for it, and `list` `[]`. An instance of a class with no methods
+compiles as a pattern, and `add` throws a `TypeError` for it: see
+[Maps only](#maps-only).
 
 ---
 

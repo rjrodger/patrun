@@ -161,6 +161,21 @@ numbers.remove({ a: 1 })
 // @ts-expect-error remove takes a pattern
 numbers.remove()
 
+// What compiles is not in every case what a function takes when it runs.
+// To the types a subject is any object, so an array or an instance of a
+// class compiles, and matches nothing. An instance of a class with no
+// methods compiles as a pattern, and add throws a TypeError for it.
+class Fields {
+  role = 'math'
+}
+numbers.find([1, 2])
+numbers.find(new Fields())
+numbers.add(new Fields(), 1)
+// @ts-expect-error a partial pattern is not a string
+numbers.list('a:1')
+// @ts-expect-error a partial pattern is not an array
+numbers.list(['a'])
+
 // list gives each pattern with its values as strings, and its data.
 const entries: PatrunEntry<number>[] = numbers.list()
 const partial: PatrunPattern = { a: 1, b: '*' }
