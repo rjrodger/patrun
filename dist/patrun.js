@@ -449,7 +449,11 @@ function Patrun(custom) {
         if (!ismap(pat))
             return collect ? [] : null;
         var patlen = exact ? paircount(pat) : 0;
-        var collection = [];
+        // The data of every match, for collect. Like the list of untried
+        // alternatives below, it is made only when there is something to put
+        // in it: most finds need neither, and making the two took a tenth of
+        // the time of a find.
+        var collection = collect ? [] : null;
         // The most specific match so far. A branch is followed only while it
         // could match more than `beat` pairs, going by the reach that add noted
         // on its nodes: more than the best match so far has or, for an exact
@@ -459,13 +463,14 @@ function Patrun(custom) {
         var keymap = null;
         var alt = 0; // next alternative at keymap: the exact value, matchers, the star
         var depth = 0; // pairs matched on the current path
-        var pending = []; // untried alternatives: keymap, alt, depth
+        var pending = null; // untried alternatives: keymap, alt, depth
         var node = top; // the node just reached; the root matches any subject
         while (true) {
             if (node) {
                 if (void 0 !== node.d) {
                     if (collect) {
                         if (!exact || depth === patlen) {
+                            ;
                             collection.push(node.d);
                         }
                     }
@@ -514,10 +519,12 @@ function Patrun(custom) {
                         // the star, and then the patterns that do not have this key
                         // (the skip trail).
                         if (alt <= galen || (alt === galen + 1 && any)) {
-                            pending.push(keymap, alt, depth);
+                            ;
+                            (pending || (pending = [])).push(keymap, alt, depth);
                         }
                         else if (keymap.s && !exact) {
-                            pending.push(keymap.s, 0, depth);
+                            ;
+                            (pending || (pending = [])).push(keymap.s, 0, depth);
                         }
                         break;
                     }
@@ -535,7 +542,7 @@ function Patrun(custom) {
                 continue;
             }
             // Dead end: go back to the latest untried alternative.
-            if (0 === pending.length)
+            if (null === pending || 0 === pending.length)
                 break;
             depth = pending.pop();
             alt = pending.pop();
