@@ -25,7 +25,7 @@ when it stores them, and the Go port takes strings. -/
 abbrev Val := String
 
 /-- The star: the pattern value that takes any value. A pair with it asks
-only that the subject has a value for the key. No pattern can ask for the
+only that the query has a value for the key. No pattern can ask for the
 star's own text as an exact value. -/
 def star : Val := "*"
 
@@ -92,21 +92,21 @@ def Pattern.Canonical (o : KeyOrder) (p : Pattern) : Prop :=
 def Pattern.keys (p : Pattern) : List Key :=
   p.map (·.1)
 
-/-- What find is asked about: the value a subject has for each key, if
+/-- What find is asked about: the value a query has for each key, if
 any. The README says which of a JavaScript object's properties give
-values. A subject may have a value for the empty string. No pattern has
+values. A query may have a value for the empty string. No pattern has
 that key, so find never asks for it (`Find.congr`), and findexact, which
-needs a pattern with every key of the subject, finds nothing
+needs a pattern with every key of the query, finds nothing
 (`FindExact.none_of_empty_key`). -/
-abbrev Subject := Key → Option Val
+abbrev Query := Key → Option Val
 
-/-- A pattern matches a subject when the subject has a value for the key
+/-- A pattern matches a query when the query has a value for the key
 of every pair of the pattern, and that value is the pair's unless the
 pair's is the star. So a star matches any value, the empty string too,
-but not a subject with no value for the key. Keys of the subject that the
+but not a query with no value for the key. Keys of the query that the
 pattern lacks make no difference. -/
-def Matches (p : Pattern) (s : Subject) : Prop :=
-  ∀ kv ∈ p, ∃ v, s kv.1 = some v ∧ (kv.2 = star ∨ kv.2 = v)
+def Matches (p : Pattern) (q : Query) : Prop :=
+  ∀ kv ∈ p, ∃ v, q kv.1 = some v ∧ (kv.2 = star ∨ kv.2 = v)
 
 /-- Where a pattern comes among patterns with as many pairs: its pairs in
 order, each as the label of its key and then `0` for an exact value or
@@ -120,11 +120,11 @@ def Pattern.rank (o : KeyOrder) (p : Pattern) : List String :=
 /-- The order in which find prefers patterns. More pairs come first, and
 a pair with the star counts as a pair. Patterns with as many pairs come
 in the order of `rank`, which is where the matcher's key order counts.
-Two distinct patterns that match the same subject always come in one
+Two distinct patterns that match the same query always come in one
 order or the other, as `Before.total` shows, so no order of adding is
 needed to break a tie. -/
-def Before (o : KeyOrder) (p q : Pattern) : Prop :=
-  q.length < p.length ∨ (p.length = q.length ∧ p.rank o < q.rank o)
+def Before (o : KeyOrder) (p p' : Pattern) : Prop :=
+  p'.length < p.length ∨ (p.length = p'.length ∧ p.rank o < p'.rank o)
 
 /-- The state of a matcher: the data, if any, held at each pattern. -/
 abbrev Table (α : Type) := Pattern → Option α
@@ -137,52 +137,52 @@ variable {α : Type}
 TypeScript or `nil` in Go, leaves the pattern holding nothing, which is
 also what `remove` does. -/
 def Table.add (t : Table α) (p : Pattern) (d : Option α) : Table α :=
-  fun q => if q = p then d else t q
+  fun p' => if p' = p then d else t p'
 
-/-- A canonical pattern that holds data and matches the subject. -/
-def Candidate (o : KeyOrder) (t : Table α) (s : Subject) (p : Pattern) (d : α) : Prop :=
-  p.Canonical o ∧ t p = some d ∧ Matches p s
+/-- A canonical pattern that holds data and matches the query. -/
+def Candidate (o : KeyOrder) (t : Table α) (q : Query) (p : Pattern) (d : α) : Prop :=
+  p.Canonical o ∧ t p = some d ∧ Matches p q
 
 /-- What find answers: the data of the candidate that comes before every
 other candidate, or nothing when there is no candidate. -/
-def Find (o : KeyOrder) (t : Table α) (s : Subject) : Option α → Prop
-  | some d => ∃ p, Candidate o t s p d ∧
-      ∀ q e, Candidate o t s q e → q ≠ p → Before o p q
-  | none => ∀ q e, ¬ Candidate o t s q e
+def Find (o : KeyOrder) (t : Table α) (q : Query) : Option α → Prop
+  | some d => ∃ p, Candidate o t q p d ∧
+      ∀ p' e, Candidate o t q p' e → p' ≠ p → Before o p p'
+  | none => ∀ p' e, ¬ Candidate o t q p' e
 
-/-- A pattern covers a subject when it has every key the subject has a
+/-- A pattern covers a query when it has every key the query has a
 value for. -/
-def Covers (p : Pattern) (s : Subject) : Prop :=
-  ∀ k v, s k = some v → k ∈ p.keys
+def Covers (p : Pattern) (q : Query) : Prop :=
+  ∀ k v, q k = some v → k ∈ p.keys
 
 /-- What findexact answers: the data of the candidate that covers the
-subject, so that its keys are exactly the subject's, and that comes
+query, so that its keys are exactly the query's, and that comes
 before every other such candidate, or nothing when there is none. The
 others can differ from it only in where they have the star. -/
-def FindExact (o : KeyOrder) (t : Table α) (s : Subject) : Option α → Prop
-  | some d => ∃ p, Candidate o t s p d ∧ Covers p s ∧
-      ∀ q e, Candidate o t s q e → Covers q s → q ≠ p → Before o p q
-  | none => ∀ q e, Candidate o t s q e → ¬ Covers q s
+def FindExact (o : KeyOrder) (t : Table α) (q : Query) : Option α → Prop
+  | some d => ∃ p, Candidate o t q p d ∧ Covers p q ∧
+      ∀ p' e, Candidate o t q p' e → Covers p' q → p' ≠ p → Before o p p'
+  | none => ∀ p' e, Candidate o t q p' e → ¬ Covers p' q
 
 /-- What find answers with `collect` and without `exact`: the data of
 every candidate, in the order of `rank`, where a pattern whose pairs
 begin another's comes first. This is the order in which both ports walk
 their trees, which they build in the matcher's key order. -/
-def Collect (o : KeyOrder) (t : Table α) (s : Subject) (ds : List α) : Prop :=
+def Collect (o : KeyOrder) (t : Table α) (q : Query) (ds : List α) : Prop :=
   ∃ ps : List (Pattern × α),
     ps.map (·.2) = ds ∧
-    (∀ p d, (p, d) ∈ ps ↔ Candidate o t s p d) ∧
+    (∀ p d, (p, d) ∈ ps ↔ Candidate o t q p d) ∧
     ps.Pairwise (fun a b => a.1.rank o < b.1.rank o)
 
 /-- What find answers with both `exact` and `collect`: the data of every
-candidate that covers the subject, in the order of `rank`. These are the
+candidate that covers the query, in the order of `rank`. These are the
 patterns among which findexact picks the first. They have the same keys,
-the subject's, and so as many pairs, so that for them the order of `rank`
+the query's, and so as many pairs, so that for them the order of `rank`
 is the order of find, as `Before.iff_rank_lt` shows. -/
-def CollectExact (o : KeyOrder) (t : Table α) (s : Subject) (ds : List α) : Prop :=
+def CollectExact (o : KeyOrder) (t : Table α) (q : Query) (ds : List α) : Prop :=
   ∃ ps : List (Pattern × α),
     ps.map (·.2) = ds ∧
-    (∀ p d, (p, d) ∈ ps ↔ Candidate o t s p d ∧ Covers p s) ∧
+    (∀ p d, (p, d) ∈ ps ↔ Candidate o t q p d ∧ Covers p q) ∧
     ps.Pairwise (fun a b => a.1.rank o < b.1.rank o)
 
 /-- A pattern contains a partial pattern when it has every pair of it. A
@@ -224,7 +224,7 @@ def Listing (o : KeyOrder) (t : Table α) (part : Pattern) (es : List (Pattern �
 
 /-- What get answers for a pattern: the data that the pattern itself
 holds, and nothing when it holds none. Only that very pattern counts. A
-pattern that matches its pairs, as find would match a subject with them,
+pattern that matches its pairs, as find would match a query with them,
 does not, nor does one that contains them, as list would give. So a
 star, here, is the star: get asks for the pattern that has it, and not
 for one with any value at that key. -/

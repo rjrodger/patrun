@@ -45,7 +45,7 @@ function refusal(custom) {
 
 describe('order', function () {
   it('the-key-named-first-decides', async () => {
-    // Two patterns with one pair each match the subject. With no order the
+    // Two patterns with one pair each match the query. With no order the
     // order of strings decides, and cmd comes before srv.
     var plain = Patrun()
     plain.add({ cmd: 'list' }, 'CMD').add({ srv: 'user' }, 'SRV')
@@ -400,7 +400,7 @@ describe('order', function () {
   it('order-with-customizer', async () => {
     // A customizer that is a function can have the options as members.
     function custom(pat, data) {
-      return function (subject, found) {
+      return function (query, found) {
         return '<' + found + '>'
       }
     }
@@ -458,9 +458,9 @@ describe('order', function () {
         pm.add({ cmd: 'list' }, 'CMD').add({ srv: 'user' }, 'SRV')
           .add({ constructor: 'c' }, 'C').add({ toString: 't' }, 'T')
           .add({ __proto__: null, ['__proto__']: 'p' }, 'P')
-        var subject = { cmd: 'list', srv: 'user', constructor: 'c', toString: 't' }
-        Object.defineProperty(subject, '__proto__', { value: 'p', enumerable: true })
-        return [pm.top().k, pm.find(subject), pm.find(subject, false, true)]
+        var query = { cmd: 'list', srv: 'user', constructor: 'c', toString: 't' }
+        Object.defineProperty(query, '__proto__', { value: 'p', enumerable: true })
+        return [pm.top().k, pm.find(query), pm.find(query, false, true)]
       }
       var customs = [
         void 0, {}, { gex: true },
@@ -564,33 +564,33 @@ describe('order', function () {
           if (0 !== d) return d
           d = ('*' === p[i][1] ? 1 : 0) - ('*' === q[i][1] ? 1 : 0)
           if (0 !== d) return d
-          // Two patterns that match one subject have the same exact value.
+          // Two patterns that match one query have the same exact value.
         }
         return p.length - q.length
       }
-      function matches(p, subject) {
+      function matches(p, query) {
         return p.every(function (pair) {
           return (
-            Object.prototype.hasOwnProperty.call(subject, pair[0]) &&
-            ('*' === pair[1] || pair[1] === subject[pair[0]])
+            Object.prototype.hasOwnProperty.call(query, pair[0]) &&
+            ('*' === pair[1] || pair[1] === query[pair[0]])
           )
         })
       }
       return {
-        collect: function (entries, subject) {
+        collect: function (entries, query) {
           return entries
             .map(function (entry) {
               return [pairs(entry[0]), entry[1]]
             })
             .filter(function (entry) {
-              return matches(entry[0], subject)
+              return matches(entry[0], query)
             })
             .sort(function (a, b) {
               return rankcmp(a[0], b[0])
             })
         },
-        find: function (entries, subject) {
-          var found = this.collect(entries, subject).sort(function (a, b) {
+        find: function (entries, query) {
+          var found = this.collect(entries, query).sort(function (a, b) {
             return b[0].length - a[0].length || rankcmp(a[0], b[0])
           })
           return 0 < found.length ? found[0][1] : null
@@ -655,23 +655,23 @@ describe('order', function () {
         // The base, which every pattern matches, at times without some
         // of its pairs or with another value.
         var whole = 0 === below(2)
-        var subject = Object.create(null)
+        var query = Object.create(null)
         basekeys.forEach(function (key) {
           if (whole || 0 !== below(4)) {
-            subject[key] = !whole && 0 === below(6) ? pick(values) : base[key]
+            query[key] = !whole && 0 === below(6) ? pick(values) : base[key]
           }
         })
 
-        var want = rule.find(entries, subject)
-        assert.equal(pm.find(subject), want)
+        var want = rule.find(entries, query)
+        assert.equal(pm.find(query), want)
         assert.deepStrictEqual(
-          pm.find(subject, false, true),
-          rule.collect(entries, subject).map(function (entry) {
+          pm.find(query, false, true),
+          rule.collect(entries, query).map(function (entry) {
             return entry[1]
           }),
         )
         checked++
-        if (plain.find(subject) !== want) decided++
+        if (plain.find(query) !== want) decided++
       }
     }
 

@@ -1,4 +1,4 @@
-# The star: a pattern value of * takes any value. A subject matches it if it
+# The star: a pattern value of * takes any value. A query matches it if it
 # has a value for the key, whatever the value, and does not if it has none.
 # It is the same with or without gex, which does not treat a lone * as a glob.
 # Columns: operation	pattern (JSON)	data	expected	options (JSON, optional)
@@ -83,7 +83,7 @@ find	{"c":"1"}	CS
 collect	{"a":"1","b":"1","c":"1"}	["AS","B1","CS"]
 clear
 
-# The star as a subject's value is a value like any other
+# The star as a query's value is a value like any other
 add	{"a":"1"}	A1
 add	{"a":"*"}	AS
 add	{"b":"*","c":"1"}	BSC1

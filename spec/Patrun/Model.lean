@@ -192,40 +192,40 @@ theorem canon_canonical {o : KeyOrder} {pairs : List (Key × Val)}
 
 /-! ## Matching -/
 
-/-- Whether a pattern matches a subject, computed: the subject has a
+/-- Whether a pattern matches a query, computed: the query has a
 value for each of its keys, and the value is the pair's unless the pair's
 is the star. -/
-def isMatch (p : Pattern) (s : Subject) : Bool :=
+def isMatch (p : Pattern) (q : Query) : Bool :=
   p.all (fun kv =>
-    match s kv.1 with
+    match q kv.1 with
     | some v => kv.2 == star || kv.2 == v
     | none => false)
 
-theorem isMatch_iff {p : Pattern} {s : Subject} : isMatch p s = true ↔ Matches p s := by
+theorem isMatch_iff {p : Pattern} {q : Query} : isMatch p q = true ↔ Matches p q := by
   simp only [isMatch, Matches, List.all_eq_true]
   constructor
   · intro h kv hkv
     have hkv' := h kv hkv
-    cases hs : s kv.1 with
-    | none => simp [hs] at hkv'
+    cases hq : q kv.1 with
+    | none => simp [hq] at hkv'
     | some v =>
-      simp only [hs, Bool.or_eq_true, beq_iff_eq] at hkv'
+      simp only [hq, Bool.or_eq_true, beq_iff_eq] at hkv'
       exact ⟨v, rfl, hkv'⟩
   · intro h kv hkv
     obtain ⟨v, hv, hor⟩ := h kv hkv
     simp only [hv, Bool.or_eq_true, beq_iff_eq]
     exact hor
 
-/-- A finite subject, from its pairs. -/
-def subjectOf (pairs : List (Key × Val)) : Subject :=
+/-- A finite query, from its pairs. -/
+def queryOf (pairs : List (Key × Val)) : Query :=
   fun k => pairs.lookup k
 
-/-- Whether a pattern has every key of a finite subject, computed. -/
+/-- Whether a pattern has every key of a finite query, computed. -/
 def covers (p : Pattern) (pairs : List (Key × Val)) : Bool :=
   pairs.all (fun kv => kv.1 ∈ p.keys)
 
 theorem covers_iff {p : Pattern} {pairs : List (Key × Val)} :
-    covers p pairs = true ↔ Covers p (subjectOf pairs) := by
+    covers p pairs = true ↔ Covers p (queryOf pairs) := by
   simp only [covers, List.all_eq_true, decide_eq_true_eq]
   constructor
   · intro h k v hkv
@@ -314,15 +314,15 @@ pairs that can make a pattern. -/
 theorem table_add (r : Router α) {pairs : List (Key × Val)} (d : Option α)
     (hk : keyed pairs = true) :
     (r.add pairs d).table = r.table.add (canon r.order pairs) d := by
-  funext q
+  funext p'
   simp only [table, add, hk, ↓reduceIte, Table.add, List.lookup_append]
-  by_cases hq : q = canon r.order pairs
-  · subst hq
+  by_cases hp' : p' = canon r.order pairs
+  · subst hp'
     simp only [lookup_filter_self, Option.none_or, ↓reduceIte]
     cases d <;> simp
-  · rw [lookup_filter_ne hq, if_neg hq]
-    have hq' : (q == canon r.order pairs) = false := by simp [hq]
-    cases h : r.entries.lookup q <;> cases d <;> simp [List.lookup, hq']
+  · rw [lookup_filter_ne hp', if_neg hp']
+    have hp'' : (p' == canon r.order pairs) = false := by simp [hp']
+    cases h : r.entries.lookup p' <;> cases d <;> simp [List.lookup, hp'']
 
 /-! ## find -/
 
@@ -360,14 +360,14 @@ theorem best_eq_none {o : KeyOrder} : ∀ {l : List (Pattern × α)}, best o l =
       simp only [best, hb] at h
       split at h <;> simp at h
 
-theorem best_first {o : KeyOrder} {s : Subject} :
+theorem best_first {o : KeyOrder} {q : Query} :
     ∀ {l : List (Pattern × α)} {b : Pattern × α},
-    (∀ e ∈ l, Matches e.1 s) → (l.map (·.1)).Nodup → best o l = some b →
+    (∀ e ∈ l, Matches e.1 q) → (l.map (·.1)).Nodup → best o l = some b →
     ∀ e ∈ l, e.1 = b.1 ∨ Before o b.1 e.1
   | [], _, _, _, h => by simp [best] at h
   | e :: es, b, hm, hn, h => by
     simp only [List.map_cons, List.nodup_cons] at hn
-    have hm' : ∀ x ∈ es, Matches x.1 s := fun x hx => hm x (List.mem_cons_of_mem _ hx)
+    have hm' : ∀ x ∈ es, Matches x.1 q := fun x hx => hm x (List.mem_cons_of_mem _ hx)
     cases hb : best o es with
     | none =>
       have hnil := best_eq_none hb
@@ -408,89 +408,89 @@ theorem best_first {o : KeyOrder} {s : Subject} :
         · exact ih x hx
 
 /-- find: the data of the matching pattern that comes first. -/
-def find (r : Router α) (s : Subject) : Option α :=
-  (best r.order (r.entries.filter (fun e => isMatch e.1 s))).map (·.2)
+def find (r : Router α) (q : Query) : Option α :=
+  (best r.order (r.entries.filter (fun e => isMatch e.1 q))).map (·.2)
 
-theorem find_spec {r : Router α} (hr : r.Valid) (s : Subject) :
-    Find r.order r.table s (r.find s) := by
+theorem find_spec {r : Router α} (hr : r.Valid) (q : Query) :
+    Find r.order r.table q (r.find q) := by
   unfold find
-  have hnd : ((r.entries.filter (fun e => isMatch e.1 s)).map (·.1)).Nodup :=
+  have hnd : ((r.entries.filter (fun e => isMatch e.1 q)).map (·.1)).Nodup :=
     hr.2.sublist (List.filter_sublist.map _)
-  have hall : ∀ e ∈ r.entries.filter (fun e => isMatch e.1 s), Matches e.1 s :=
+  have hall : ∀ e ∈ r.entries.filter (fun e => isMatch e.1 q), Matches e.1 q :=
     fun e he => isMatch_iff.mp (List.mem_filter.mp he).2
-  cases hb : best r.order (r.entries.filter (fun e => isMatch e.1 s)) with
+  cases hb : best r.order (r.entries.filter (fun e => isMatch e.1 q)) with
   | none =>
     have hnil := best_eq_none hb
-    show ∀ q e, ¬ Candidate r.order r.table s q e
-    intro q e ⟨_, hq, hm⟩
-    have hin : (q, e) ∈ r.entries.filter (fun e => isMatch e.1 s) :=
-      List.mem_filter.mpr ⟨lookup_mem hq, isMatch_iff.mpr hm⟩
+    show ∀ p' e, ¬ Candidate r.order r.table q p' e
+    intro p' e ⟨_, hp', hm⟩
+    have hin : (p', e) ∈ r.entries.filter (fun e => isMatch e.1 q) :=
+      List.mem_filter.mpr ⟨lookup_mem hp', isMatch_iff.mpr hm⟩
     rw [hnil] at hin
     simp at hin
   | some b =>
     have hbm := List.mem_filter.mp (best_mem hb)
-    show ∃ p, Candidate r.order r.table s p b.2 ∧
-      ∀ q e, Candidate r.order r.table s q e → q ≠ p → Before r.order p q
+    show ∃ p, Candidate r.order r.table q p b.2 ∧
+      ∀ p' e, Candidate r.order r.table q p' e → p' ≠ p → Before r.order p p'
     refine ⟨b.1, ⟨hr.1 b hbm.1, lookup_of_mem hr.2 hbm.1, isMatch_iff.mp hbm.2⟩, ?_⟩
-    intro q e ⟨_, hq, hm⟩ hne
-    have hin : (q, e) ∈ r.entries.filter (fun e => isMatch e.1 s) :=
-      List.mem_filter.mpr ⟨lookup_mem hq, isMatch_iff.mpr hm⟩
-    rcases best_first hall hnd hb (q, e) hin with h | h
+    intro p' e ⟨_, hp', hm⟩ hne
+    have hin : (p', e) ∈ r.entries.filter (fun e => isMatch e.1 q) :=
+      List.mem_filter.mpr ⟨lookup_mem hp', isMatch_iff.mpr hm⟩
+    rcases best_first hall hnd hb (p', e) hin with h | h
     · exact absurd h hne
     · exact h
 
 /-- find answers alike for two routers with the same key order that hold
 the same table, however their patterns were added. -/
 theorem find_eq_of_table_eq {r r' : Router α} (hr : r.Valid) (hr' : r'.Valid)
-    (ho : r.order = r'.order) (h : r.table = r'.table) (s : Subject) :
-    r.find s = r'.find s :=
-  Find.unique (find_spec hr s) (by rw [ho, h]; exact find_spec hr' s)
+    (ho : r.order = r'.order) (h : r.table = r'.table) (q : Query) :
+    r.find q = r'.find q :=
+  Find.unique (find_spec hr q) (by rw [ho, h]; exact find_spec hr' q)
 
 /-! ## findexact -/
 
-/-- findexact, for a finite subject: the data of the first, in the order
-of find, of the matching patterns that have every key of the subject. -/
+/-- findexact, for a finite query: the data of the first, in the order
+of find, of the matching patterns that have every key of the query. -/
 def findExact (r : Router α) (pairs : List (Key × Val)) : Option α :=
   (best r.order (r.entries.filter
-    (fun e => isMatch e.1 (subjectOf pairs) && covers e.1 pairs))).map (·.2)
+    (fun e => isMatch e.1 (queryOf pairs) && covers e.1 pairs))).map (·.2)
 
 theorem findExact_spec {r : Router α} (hr : r.Valid) (pairs : List (Key × Val)) :
-    FindExact r.order r.table (subjectOf pairs) (r.findExact pairs) := by
+    FindExact r.order r.table (queryOf pairs) (r.findExact pairs) := by
   unfold findExact
   have hnd : ((r.entries.filter
-      (fun e => isMatch e.1 (subjectOf pairs) && covers e.1 pairs)).map (·.1)).Nodup :=
+      (fun e => isMatch e.1 (queryOf pairs) && covers e.1 pairs)).map (·.1)).Nodup :=
     hr.2.sublist (List.filter_sublist.map _)
   have hall : ∀ e ∈ r.entries.filter
-      (fun e => isMatch e.1 (subjectOf pairs) && covers e.1 pairs),
-      Matches e.1 (subjectOf pairs) := fun e he =>
+      (fun e => isMatch e.1 (queryOf pairs) && covers e.1 pairs),
+      Matches e.1 (queryOf pairs) := fun e he =>
     isMatch_iff.mp (Bool.and_eq_true_iff.mp (List.mem_filter.mp he).2).1
-  have hin : ∀ q e, Candidate r.order r.table (subjectOf pairs) q e →
-      Covers q (subjectOf pairs) →
-      (q, e) ∈ r.entries.filter
-        (fun e => isMatch e.1 (subjectOf pairs) && covers e.1 pairs) :=
-    fun q e ⟨_, hq, hm⟩ hc => List.mem_filter.mpr
-      ⟨lookup_mem hq, Bool.and_eq_true_iff.mpr ⟨isMatch_iff.mpr hm, covers_iff.mpr hc⟩⟩
+  have hin : ∀ p' e, Candidate r.order r.table (queryOf pairs) p' e →
+      Covers p' (queryOf pairs) →
+      (p', e) ∈ r.entries.filter
+        (fun e => isMatch e.1 (queryOf pairs) && covers e.1 pairs) :=
+    fun p' e ⟨_, hp', hm⟩ hc => List.mem_filter.mpr
+      ⟨lookup_mem hp', Bool.and_eq_true_iff.mpr ⟨isMatch_iff.mpr hm, covers_iff.mpr hc⟩⟩
   cases hb : best r.order (r.entries.filter
-      (fun e => isMatch e.1 (subjectOf pairs) && covers e.1 pairs)) with
+      (fun e => isMatch e.1 (queryOf pairs) && covers e.1 pairs)) with
   | none =>
     have hnil := best_eq_none hb
-    show ∀ q e, Candidate r.order r.table (subjectOf pairs) q e →
-      ¬ Covers q (subjectOf pairs)
-    intro q e hq hc
-    have := hin q e hq hc
+    show ∀ p' e, Candidate r.order r.table (queryOf pairs) p' e →
+      ¬ Covers p' (queryOf pairs)
+    intro p' e hp' hc
+    have := hin p' e hp' hc
     rw [hnil] at this
     simp at this
   | some b =>
     have hbm := List.mem_filter.mp (best_mem hb)
     have hbk := Bool.and_eq_true_iff.mp hbm.2
-    show ∃ p, Candidate r.order r.table (subjectOf pairs) p b.2 ∧
-      Covers p (subjectOf pairs) ∧
-      ∀ q e, Candidate r.order r.table (subjectOf pairs) q e → Covers q (subjectOf pairs) →
-        q ≠ p → Before r.order p q
+    show ∃ p, Candidate r.order r.table (queryOf pairs) p b.2 ∧
+      Covers p (queryOf pairs) ∧
+      ∀ p' e, Candidate r.order r.table (queryOf pairs) p' e → Covers p' (queryOf pairs) →
+        p' ≠ p → Before r.order p p'
     refine ⟨b.1, ⟨hr.1 b hbm.1, lookup_of_mem hr.2 hbm.1, isMatch_iff.mp hbk.1⟩,
       covers_iff.mp hbk.2, ?_⟩
-    intro q e hq hc hne
-    rcases best_first hall hnd hb (q, e) (hin q e hq hc) with h | h
+    intro p' e hp' hc hne
+    rcases best_first hall hnd hb (p', e) (hin p' e hp' hc) with h | h
     · exact absurd h hne
     · exact h
 
@@ -502,14 +502,14 @@ def rankLe (o : KeyOrder) (a b : Pattern × α) : Bool :=
 
 /-- find with collect and without exact: the data of every matching
 pattern, in the order of `rank`. -/
-def collect (r : Router α) (s : Subject) : List α :=
-  ((r.entries.filter (fun e => isMatch e.1 s)).mergeSort (rankLe r.order)).map (·.2)
+def collect (r : Router α) (q : Query) : List α :=
+  ((r.entries.filter (fun e => isMatch e.1 q)).mergeSort (rankLe r.order)).map (·.2)
 
-theorem collect_spec {r : Router α} (hr : r.Valid) (s : Subject) :
-    Collect r.order r.table s (r.collect s) := by
-  have hperm := List.mergeSort_perm (r.entries.filter (fun e => isMatch e.1 s))
+theorem collect_spec {r : Router α} (hr : r.Valid) (q : Query) :
+    Collect r.order r.table q (r.collect q) := by
+  have hperm := List.mergeSort_perm (r.entries.filter (fun e => isMatch e.1 q))
     (rankLe r.order)
-  refine ⟨(r.entries.filter (fun e => isMatch e.1 s)).mergeSort (rankLe r.order),
+  refine ⟨(r.entries.filter (fun e => isMatch e.1 q)).mergeSort (rankLe r.order),
     rfl, ?_, ?_⟩
   · intro p d
     rw [hperm.mem_iff, List.mem_filter]
@@ -525,8 +525,8 @@ theorem collect_spec {r : Router α} (hr : r.Valid) (s : Subject) :
       (fun a b => by
         simp only [rankLe, Bool.or_eq_true, decide_eq_true_eq]
         exact List.le_total _ _)
-      (r.entries.filter (fun e => isMatch e.1 s))
-    have hnd : (((r.entries.filter (fun e => isMatch e.1 s)).mergeSort
+      (r.entries.filter (fun e => isMatch e.1 q))
+    have hnd : (((r.entries.filter (fun e => isMatch e.1 q)).mergeSort
         (rankLe r.order)).map (·.1)).Nodup :=
       (hperm.map _).nodup_iff.mpr (hr.2.sublist (List.filter_sublist.map _))
     rw [List.Nodup, List.pairwise_map] at hnd
@@ -541,20 +541,20 @@ theorem collect_spec {r : Router α} (hr : r.Valid) (s : Subject) :
     · exact h
     · exact absurd h hk
 
-/-- find with both exact and collect, for a finite subject: the data of
-every matching pattern that has every key of the subject, in the order
+/-- find with both exact and collect, for a finite query: the data of
+every matching pattern that has every key of the query, in the order
 of `rank`. -/
 def collectExact (r : Router α) (pairs : List (Key × Val)) : List α :=
   ((r.entries.filter
-    (fun e => isMatch e.1 (subjectOf pairs) && covers e.1 pairs)).mergeSort
+    (fun e => isMatch e.1 (queryOf pairs) && covers e.1 pairs)).mergeSort
       (rankLe r.order)).map (·.2)
 
 theorem collectExact_spec {r : Router α} (hr : r.Valid) (pairs : List (Key × Val)) :
-    CollectExact r.order r.table (subjectOf pairs) (r.collectExact pairs) := by
+    CollectExact r.order r.table (queryOf pairs) (r.collectExact pairs) := by
   have hperm := List.mergeSort_perm (r.entries.filter
-    (fun e => isMatch e.1 (subjectOf pairs) && covers e.1 pairs)) (rankLe r.order)
+    (fun e => isMatch e.1 (queryOf pairs) && covers e.1 pairs)) (rankLe r.order)
   refine ⟨(r.entries.filter
-    (fun e => isMatch e.1 (subjectOf pairs) && covers e.1 pairs)).mergeSort
+    (fun e => isMatch e.1 (queryOf pairs) && covers e.1 pairs)).mergeSort
       (rankLe r.order), rfl, ?_, ?_⟩
   · intro p d
     rw [hperm.mem_iff, List.mem_filter]
@@ -573,9 +573,9 @@ theorem collectExact_spec {r : Router α} (hr : r.Valid) (pairs : List (Key × V
       (fun a b => by
         simp only [rankLe, Bool.or_eq_true, decide_eq_true_eq]
         exact List.le_total _ _)
-      (r.entries.filter (fun e => isMatch e.1 (subjectOf pairs) && covers e.1 pairs))
+      (r.entries.filter (fun e => isMatch e.1 (queryOf pairs) && covers e.1 pairs))
     have hnd : (((r.entries.filter
-        (fun e => isMatch e.1 (subjectOf pairs) && covers e.1 pairs)).mergeSort
+        (fun e => isMatch e.1 (queryOf pairs) && covers e.1 pairs)).mergeSort
         (rankLe r.order)).map (·.1)).Nodup :=
       (hperm.map _).nodup_iff.mpr (hr.2.sublist (List.filter_sublist.map _))
     rw [List.Nodup, List.pairwise_map] at hnd
@@ -636,8 +636,8 @@ theorem valueKey_eq (v : Val) : ∃ c l, valueKey v = [c, l, v] := by
     · exact ⟨_, _, rfl⟩
     · exact ⟨_, _, rfl⟩
 
-theorem listKey_inj {o : KeyOrder} : ∀ {p q : Pattern},
-    p.listKey o = q.listKey o → p = q
+theorem listKey_inj {o : KeyOrder} : ∀ {p p' : Pattern},
+    p.listKey o = p'.listKey o → p = p'
   | [], [], _ => rfl
   | [], b :: _, h => by
     obtain ⟨c, l, hb⟩ := valueKey_eq b.2
@@ -645,7 +645,7 @@ theorem listKey_inj {o : KeyOrder} : ∀ {p q : Pattern},
   | a :: _, [], h => by
     obtain ⟨c, l, ha⟩ := valueKey_eq a.2
     simp [Pattern.listKey, ha] at h
-  | a :: p, b :: q, h => by
+  | a :: p, b :: p', h => by
     obtain ⟨ca, la, ha⟩ := valueKey_eq a.2
     obtain ⟨cb, lb, hb⟩ := valueKey_eq b.2
     simp only [Pattern.listKey, List.flatMap_cons, ha, hb, List.cons_append,

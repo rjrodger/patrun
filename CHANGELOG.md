@@ -3,6 +3,24 @@
 What each release of the npm package changed. The Go module has its
 own list in [go/CHANGELOG.md](go/CHANGELOG.md).
 
+## Unreleased
+
+One name for what `find` is asked about: a query. No answer changes.
+
+### Changed
+
+- What `find` is asked about is called a **query**: in the README, in
+  the types, and in
+  [`spec/`](https://github.com/rjrodger/patrun/tree/master/spec), where
+  `Subject` is now `Query`. It was called a subject here, while the Go
+  module's documents called it a query. The type is `PatrunQuery`, and
+  the entries below say subject as they did when they were written.
+
+### Deprecated
+
+- `PatrunSubject` is the earlier name of `PatrunQuery`. It stays as an
+  alias, so code that names it still compiles.
+
 ## 8.1.0
 
 A new method, `get`, and a `list` that looks up the exact values it is

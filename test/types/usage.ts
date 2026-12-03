@@ -11,6 +11,7 @@ import type {
   PatrunOptions,
   PatrunEntry,
   PatrunPattern,
+  PatrunQuery,
   PatrunSubject,
   PatrunValue,
   PatrunCustomizer,
@@ -151,14 +152,14 @@ void either
 void notone
 void notknown
 
-// A subject is any map.
+// A query is any map.
 numbers.find({ a: 1, b: { c: [1, 2] }, d: null })
 numbers.findexact({ a: 1, b: { c: [1, 2] }, d: null })
-// @ts-expect-error a subject is a map
+// @ts-expect-error a query is a map
 numbers.find('a:1')
-// @ts-expect-error a subject is a map
+// @ts-expect-error a query is a map
 numbers.findexact(1)
-// @ts-expect-error find is asked about a subject
+// @ts-expect-error find is asked about a query
 numbers.find()
 
 numbers.remove({ a: 1 })
@@ -179,7 +180,7 @@ numbers.get('a:1')
 numbers.get({ a: ['x'] })
 
 // What compiles is not in every case what a function takes when it runs.
-// To the types a subject is any object, so an array or an instance of a
+// To the types a query is any object, so an array or an instance of a
 // class compiles, and matches nothing. An instance of a class with no
 // methods compiles as a pattern, and add throws a TypeError for it.
 class Fields {
@@ -242,10 +243,10 @@ make<string>(function (pattern, data) {
 const shouting = make<string, { shout: string }>(function (pattern, data) {
   void pattern
   void data
-  return function (subject, held) {
+  return function (query, held) {
     const self: PatrunRouter<string, { shout: string }> = this
     void self
-    void subject
+    void query
     return { shout: held.toUpperCase() }
   }
 })
@@ -265,7 +266,7 @@ void shouted
 
 const keeping = make<string[]>(function () {
   return {
-    find: (subject, held) => held,
+    find: (query, held) => held,
     remove: (pattern, held) => 0 === held.length,
   }
 })
@@ -281,7 +282,11 @@ make(custom)
 // The types by name.
 const maker: PatrunMaker = Patrun
 const value: PatrunValue = 1
-const subject: PatrunSubject = { a: [1] }
+const query: PatrunQuery = { a: [1] }
+// The earlier name of PatrunQuery is the same type.
+const earlier: PatrunSubject = query
+const later: PatrunQuery = earlier
+void later
 const finder: PatrunFind<string, number> = function (asked, held) {
   void asked
   return held.length
@@ -291,7 +296,7 @@ const counting = maker<string, number>(() => ({
   find: finder,
   remove: remover,
 }))
-const count: number | null = counting.add({ a: value }, 'x').find(subject)
+const count: number | null = counting.add({ a: value }, 'x').find(query)
 void count
 
 // A matcher of no stated kind of data holds anything.

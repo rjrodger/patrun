@@ -6,7 +6,7 @@
 
 A fast pattern matcher on JavaScript object properties. Builds a
 decision tree so you can pick out the most-specific match for a given
-subject without writing chains of `if` statements. Used by the
+query without writing chains of `if` statements. Used by the
 [Seneca](http://senecajs.org) framework to dispatch actions.
 
 A Go port is also available — see [`go/README.md`](./go/README.md).
@@ -87,7 +87,7 @@ pm.find({ a: 1, b: 2 })        // → 'A'   (only {a:1} matches)
 
 ### Know which pattern wins when several match
 
-For any subject, the patterns that match it come in one order, and
+For any query, the patterns that match it come in one order, and
 `find` gives the first. The order does not depend on the order in which
 the patterns were added. It is decided by these three tests, in turn:
 
@@ -97,7 +97,7 @@ the patterns were added. It is decided by these three tests, in turn:
 3. Of patterns with the same keys, the one with an exact value at the
    first key where the other has a `'*'`.
 
-Two different patterns that match the same subject always differ in
+Two different patterns that match the same query always differ in
 one of the three, so there is never a tie.
 
 With `gex` or `interval` on, test 3 has more steps. At the first key
@@ -111,7 +111,7 @@ first: see [Choose which keys come first](#choose-which-keys-come-first).
 
 The order always puts the narrower pattern first. One pattern is
 narrower than another when it has every pair of the other, or, where
-the other has a `'*'`, the key: every subject that matches it then
+the other has a `'*'`, the key: every query that matches it then
 matches the other too. So `{ a: 1, b: 2 }` comes before `{ a: 1 }`, and
 `{ a: 1, b: 2 }` before `{ a: 1, b: '*' }`. The tests only ever choose
 between patterns of which neither is the narrower, and that holds for
@@ -129,7 +129,7 @@ pm.find({ a: 1, b: 2, c: 3, d: 4 })  // → 'AD'  a, d comes before b, c
 ```
 
 The order between two unrelated patterns is fixed, but it is only
-alphabetical. If a subject that matches both should get something
+alphabetical. If a query that matches both should get something
 else, say so with a pattern for the two together. It has more pairs,
 so it wins:
 
@@ -202,7 +202,7 @@ may name keys that no pattern has, which changes nothing.
 ### Require all keys to match
 
 Pass `true` as the second argument to `find` for exact matching. The
-pattern must then have every key that the subject has a value for:
+pattern must then have every key that the query has a value for:
 
 ```js
 const pm = patrun()
@@ -217,7 +217,7 @@ pm.find({ a: 0, z: 9 })        // → 'A'   (without it, z is ignored)
 
 ### Require a key, whatever its value
 
-A pattern value of `'*'` takes any value. The subject must have a
+A pattern value of `'*'` takes any value. The query must have a
 value for the key, and it does not matter what the value is:
 
 ```js
@@ -253,7 +253,7 @@ pm.find({ a: 1, b: 1 }, false, true)
 ```
 
 With `exact` as well, you get only the patterns that have every key of
-the subject, in the order `find` would pick them. The first is what
+the query, in the order `find` would pick them. The first is what
 `findexact` returns:
 
 ```js
@@ -349,7 +349,7 @@ A value needs an operator or a range to be an interval. A number on
 its own, such as `10` or `1.0`, is an exact value, and is matched as
 text: write `=10` to match the number.
 
-A subject's value matches an interval when it is a number in it. It is
+A query's value matches an interval when it is a number in it. It is
 a number only when the whole of it is a decimal number: an optional
 sign, digits with an optional fraction, and an optional exponent, as
 in `15`, `-1.5` or `2e3`. A value with spaces, or with anything after
@@ -488,7 +488,7 @@ asked for is left.
 
 ### Get the data of one pattern
 
-`find` answers for a subject: it gives the data of the pattern that
+`find` answers for a query: it gives the data of the pattern that
 matches best. To ask what one pattern itself holds, use `get`:
 
 ```js
@@ -691,27 +691,27 @@ throws a `TypeError` and changes nothing: see
 with either, `add` leaves the pattern holding nothing, as `remove`
 does.
 
-### `.find(subject, exact?, collect?)`
+### `.find(query, exact?, collect?)`
 
-Look up the most-specific match for `subject`. Unknown keys in
-`subject` are ignored. Only string, number and boolean values in
-`subject` can match: see [Strings everywhere](#strings-everywhere).
-Nothing matches a `subject` that is not a map: see
+Look up the most-specific match for `query`. Unknown keys in
+`query` are ignored. Only string, number and boolean values in
+`query` can match: see [Strings everywhere](#strings-everywhere).
+Nothing matches a `query` that is not a map: see
 [Maps only](#maps-only).
 
 - `exact` *(boolean, default `false`)* — require the pattern to have
-  every key that `subject` has a value for.
+  every key that `query` has a value for.
 - `collect` *(boolean, default `false`)* — return an array with the
   data of every pattern that matches, instead of the data of the most
   specific one. With `exact` as well, of every pattern that matches
-  and has every key that `subject` has a value for.
+  and has every key that `query` has a value for.
 
 Returns the data, or `null` if no pattern matched. With `collect`,
 returns an array, which is empty if no pattern matched.
 
-### `.findexact(subject)`
+### `.findexact(query)`
 
-Shorthand for `.find(subject, true)`.
+Shorthand for `.find(query, true)`.
 
 ### `.get(pattern)`
 
@@ -789,7 +789,8 @@ For TypeScript. Each is exported by name:
 | `PatrunPattern` | A pattern: a map of keys to values. |
 | `PatrunValue` | A value of a pattern: a string, a number or a boolean. `null` and `undefined` are in the type too, as a key with either is left out. |
 | `PatrunPatternOf<P>` | What an object of type `P` must be for `add`, `remove`, `get` and `list` to take it: each of its members a `PatrunValue`. |
-| `PatrunSubject` | What `find` is asked about: any map. |
+| `PatrunQuery` | What `find` is asked about: any map. |
+| `PatrunSubject` | The earlier name of `PatrunQuery`, kept so that code that names it still compiles. Deprecated. |
 | `PatrunEntry<Data, Found>` | One of the patterns that `list` gives: `match`, the pattern with its values as strings, `data`, and `find`, the customizer's function if there is one. |
 | `PatrunCustomizer<Data, Found>` | A customizer: the function that `add` calls with each pattern and its data. The data is `null` or `undefined` when `add` is given none. |
 | `PatrunFind<Data, Found>`, `PatrunRemove<Data>` | The two functions that a customizer may give for a pattern. |
@@ -799,9 +800,9 @@ For TypeScript. Each is exported by name:
 `Found | null`. `get` answers `Data | null`.
 
 What compiles is not in every case what a function takes when it
-runs. A subject may be any object to the types, so an array or an
+runs. A query may be any object to the types, so an array or an
 instance of a class compiles, and matches nothing. A string compiles
-neither as a subject nor as a pattern, though `find` would answer
+neither as a query nor as a pattern, though `find` would answer
 `null` for it, and `list` `[]`. An instance of a class with no methods
 compiles as a pattern, and `add` throws a `TypeError` for it: see
 [Maps only](#maps-only).
@@ -829,7 +830,7 @@ The `order` option puts the names you choose before the others in that
 order. Any one fixed order of names does what rule 2 needs. The option
 picks one where some names matter more than their spelling says.
 
-Together the rules put the patterns that match a subject in one
+Together the rules put the patterns that match a query in one
 order, with no ties, so `find` has one answer and it never depends on
 the order of adding. [`spec/`](spec/) proves this for exact values and
 the `*`. See
@@ -838,10 +839,10 @@ the `*`. See
 ### Why a trie?
 
 A linear scan of N patterns is O(N) per lookup. In the trie, `find`
-follows only the branches that the subject matches. When one pattern
-accounts for all of the subject's keys, that is O(K) in the number of
+follows only the branches that the query matches. When one pattern
+accounts for all of the query's keys, that is O(K) in the number of
 *distinct* keys in that pattern. When several patterns match the same
-subject, `find` visits each of them to compare their sizes, and stops
+query, `find` visits each of them to compare their sizes, and stops
 as soon as no remaining branch could match more pairs. For workloads
 with many patterns sharing a common prefix — Seneca's plugin actions
 are the canonical example — this is a significant win.
@@ -870,20 +871,20 @@ keeps the matching logic simple and avoids surprises around `==` vs
 turn on the interval matcher: see
 [Match numbers by interval](#match-numbers-by-interval).
 
-Only a string, a number or a boolean in a subject can match. A number
+Only a string, a number or a boolean in a query can match. A number
 or a boolean matches as the string it converts to, so `{ a: 1 }`
 matches the pattern `{ a: '1' }`. Any other value, such as `null`, an
 object or an array, matches nothing, not even a `*`: for matching, the
-subject has no value there.
+query has no value there.
 
 Keys and values that name members of `Object.prototype`, such as
 `__proto__`, `constructor` or `toString`, are strings like any other.
 They are stored inside the matcher only, so adding them cannot change
-other objects. A subject has such a key only if it sets it.
+other objects. A query has such a key only if it sets it.
 
 ### Maps only
 
-A pattern is a map, and so is a subject. In JavaScript that is an
+A pattern is a map, and so is a query. In JavaScript that is an
 object written as a literal, such as `{ a: 1 }` or what `JSON.parse`
 returns, or an object with no prototype, made with
 `Object.create(null)`. Nothing else is one: not `null`, not an array,
@@ -891,7 +892,7 @@ a string, a number or a function, and not an instance of a class, a
 `Map` among them.
 
 Only what a map holds itself is part of it. A pattern's pairs are the
-keys that `Object.keys` lists. A subject has a value for a key when the
+keys that `Object.keys` lists. A query has a value for a key when the
 key is its own, and the value is a string, a number or a boolean.
 Nothing that an object inherits counts.
 
@@ -903,18 +904,18 @@ What happens to anything else depends on what was asked:
   and change nothing. They do the same for a pattern with a value that
   is not a string, a number or a boolean.
 - `find` and `findexact` answer `null`, and collect answers `[]`.
-  Nothing matches a subject that is not a map, not even the empty
+  Nothing matches a query that is not a map, not even the empty
   pattern `{}`.
 - `list` answers `[]`, as no pattern has the pairs of such a partial
   pattern. `list()` and `list(null)` still list everything: there is
   no partial pattern then.
 - `get` answers `null`: what cannot be a pattern holds nothing.
 
-A subject may have the empty string as a key. No pattern asks for it,
+A query may have the empty string as a key. No pattern asks for it,
 so `find` passes over it, and `findexact` finds nothing, as no pattern
-has every key of that subject.
+has every key of that query.
 
-A subject must give the same value each time one of its keys is read.
+A query must give the same value each time one of its keys is read.
 `find` may read a key more than once, so a getter, or a `Proxy`, that
 answers differently each time has no defined match.
 

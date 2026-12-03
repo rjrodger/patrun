@@ -11,7 +11,7 @@ var Patrun = require('..')
 
 describe('star', function () {
   it('value-types', async () => {
-    // A subject has a value for a key when it has a string, a number or a
+    // A query has a value for a key when it has a string, a number or a
     // boolean there. Anything else is no value, to the star as well.
     ;[
       {},
@@ -58,7 +58,7 @@ describe('star', function () {
     })
   })
 
-  it('subject-keys', async () => {
+  it('query-keys', async () => {
     var pm = Patrun()
     pm.add({ toString: '*' }, 'T')
     pm.add({ constructor: '*', x: 1 }, 'CX')
@@ -70,8 +70,8 @@ describe('star', function () {
     assert.equal(pm.find({ toString: 'y' }), 'T')
     assert.equal(pm.find({ constructor: 'y', x: 1 }), 'CX')
 
-    // Nor is anything else that a subject inherits: only a map is a
-    // subject, and only its own keys are its pairs.
+    // Nor is anything else that a query inherits: only a map is a
+    // query, and only its own keys are its pairs.
     function Msg() {}
     Msg.prototype.toString = 'msg'
     assert.equal(pm.find(new Msg()), null)

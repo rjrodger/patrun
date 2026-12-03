@@ -468,7 +468,7 @@ func TestMatchersAnyOrderOfAdding(t *testing.T) {
 		"a", "*", "=1", "[1,1]", ">0", ">=0", "<5", "[0,2]", "(0,2)", "0..3",
 		"<0||>1", "<1||>0", "1", "1.5", ">1e0", "1*", "?.5",
 	}
-	subjects := []string{"a", "ab", "abc", "ba", "b", "1", "1.5", "2", "0", "-1", "*", "?", "", "10", "2.5"}
+	queries := []string{"a", "ab", "abc", "ba", "b", "1", "1.5", "2", "0", "-1", "*", "?", "", "10", "2.5"}
 
 	answers := func(pm *Patrun) string {
 		var b strings.Builder
@@ -476,7 +476,7 @@ func TestMatchersAnyOrderOfAdding(t *testing.T) {
 		for _, e := range pm.List(nil) {
 			b.WriteString(e.Match["a"] + "," + e.Match["b"] + "=" + e.Data + ";")
 		}
-		for _, val := range subjects {
+		for _, val := range queries {
 			if res, ok := pm.Find(map[string]string{"a": val}); ok {
 				b.WriteString(*res)
 			}

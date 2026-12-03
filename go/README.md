@@ -607,10 +607,10 @@ order. See [Choose which keys come first](#choose-which-keys-come-first).
 | Method                                                | Description                                                              |
 | ----------------------------------------------------- | ------------------------------------------------------------------------ |
 | `Add(pat map[string]string, data *string) *Patrun`    | Register a pattern. Returns the receiver for chaining. With `nil` data, clears the pattern as `Remove` does. Panics if the pattern is `nil` or has the empty string as a key. |
-| `Find(pat map[string]string) (*string, bool)`         | Most-specific match; falls back to wider matches. Unknown keys ignored. Nothing matches a `nil` query. |
-| `FindExact(pat map[string]string) (*string, bool)`    | Exact match — the pattern must have every key of the query.              |
-| `Collect(pat map[string]string) []string`             | The data of every pattern that matches, a pattern before those that add pairs to it. |
-| `CollectExact(pat map[string]string) []string`        | The data of every pattern that matches and has every key of the query, in the order of `Find`. |
+| `Find(query map[string]string) (*string, bool)`       | Most-specific match; falls back to wider matches. Unknown keys ignored. Nothing matches a `nil` query. |
+| `FindExact(query map[string]string) (*string, bool)`  | Exact match — the pattern must have every key of the query.              |
+| `Collect(query map[string]string) []string`           | The data of every pattern that matches, a pattern before those that add pairs to it. |
+| `CollectExact(query map[string]string) []string`      | The data of every pattern that matches and has every key of the query, in the order of `Find`. |
 | `Get(pat map[string]string) (*string, bool)`          | The data stored at exactly the given pattern, and whether it holds any. Does not panic: `nil`, and a map with the empty string as a key, hold nothing. |
 | `List(pat map[string]string) []ListEntry`             | All registered patterns, optionally filtered by a partial pattern. `nil` lists them all. |
 | `Remove(pat map[string]string)`                       | Clear the data stored at exactly the given pattern. Panics as `Add` does. |

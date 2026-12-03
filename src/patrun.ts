@@ -35,7 +35,12 @@ type PatrunPatternOf<P> = {
 // What find is asked about: a map. Its pairs are its own keys that have a
 // string, a number or a boolean for a value, and any other value is no
 // value.
-type PatrunSubject = { [key: string]: any }
+type PatrunQuery = { [key: string]: any }
+
+// The earlier name of PatrunQuery, kept so that code that names it still
+// compiles.
+/** @deprecated Use `PatrunQuery`. */
+type PatrunSubject = PatrunQuery
 
 // The options of a matcher.
 interface PatrunOptions {
@@ -51,11 +56,11 @@ interface PatrunOptions {
 }
 
 // What a customizer may give for a pattern: a function that find calls
-// with the subject and the pattern's data, and whose result find answers,
+// with the query and the pattern's data, and whose result find answers,
 // and a function that remove asks whether the data is to go.
 type PatrunFind<Data = any, Found = Data> = (
   this: PatrunRouter<Data, Found>,
-  subject: PatrunSubject,
+  query: PatrunQuery,
   data: Data,
 ) => Found
 
@@ -96,28 +101,28 @@ interface PatrunRouter<Data = any, Found = Data> {
     data?: Data | null,
   ): this
 
-  // The data of the most specific pattern that matches the subject, or
-  // null. With exact, the pattern must have every pair of the subject.
+  // The data of the most specific pattern that matches the query, or
+  // null. With exact, the pattern must have every pair of the query.
   find(
-    subject: PatrunSubject,
+    query: PatrunQuery,
     exact?: boolean | null,
     collect?: false | null,
   ): Found | null
 
   // With collect, the data of every pattern that matches.
   find(
-    subject: PatrunSubject,
+    query: PatrunQuery,
     exact: boolean | null | undefined,
     collect: true,
   ): Data[]
 
   find(
-    subject: PatrunSubject,
+    query: PatrunQuery,
     exact: boolean | null | undefined,
     collect: boolean,
   ): Found | null | Data[]
 
-  findexact(subject: PatrunSubject): Found | null
+  findexact(query: PatrunQuery): Found | null
 
   // Leave a pattern holding nothing.
   remove<P extends object & PatrunPatternOf<P>>(pattern: P): void
@@ -163,7 +168,7 @@ const protoOf = Object.getPrototypeOf
 const objproto: any = Object.prototype
 const funcproto: any = Function.prototype
 
-// The pattern value that takes any value: a subject matches it if it has a
+// The pattern value that takes any value: a query matches it if it has a
 // value for the key, whatever the value, and does not if it has none. It
 // is stored in the tree as a value like any other, and is never a
 // matcher's, so it means the same with or without gex.
@@ -190,14 +195,14 @@ function newnode(): any {
   return Object.create(nodeproto)
 }
 
-// A pattern or a subject is a map: an object written as a literal, or one
+// A pattern or a query is a map: an object written as a literal, or one
 // with no prototype. null is not a map, nor is an array, a function, a
 // string, or an instance of a class. An object literal of another realm,
 // whose prototype has none itself, is a map too.
 //
 // Only a map's own properties are its pairs, never what it inherits. A
 // pattern's keys are the enumerable ones, those that Object.keys lists. A
-// subject is asked for one key at a time, and has a pair for a key that is
+// query is asked for one key at a time, and has a pair for a key that is
 // its own, enumerable or not. Asking that costs find nothing, where asking
 // whether the key is also enumerable makes find a fifth slower.
 function ismap(val: any): boolean {
@@ -226,7 +231,7 @@ function kind(val: any, object: string): string {
 // order, and each value as a string. The keys are its own enumerable ones.
 //
 // A value is a string, a number or a boolean, a number or boolean as the
-// string it converts to, which is all that a subject's value can match.
+// string it converts to, which is all that a query's value can match.
 // null and undefined are no value, and their keys are left out. What
 // cannot be a pattern is refused: a value that is not a map, a map with the
 // empty string as a key, which is not a key, and any other kind of value.
@@ -384,10 +389,10 @@ function member(obj: any, key: string): any {
   }
 }
 
-// The text that a subject's value is matched by. Only a string, a number or
+// The text that a query's value is matched by. Only a string, a number or
 // a boolean can match, a number or boolean as the string it converts to.
 // Any other value, such as null, an object or an array, matches nothing,
-// not even the star: the subject has no pair for that key.
+// not even the star: the query has no pair for that key.
 function text(val: any): string | undefined {
   var type = typeof val
   return 'string' === type
@@ -397,13 +402,13 @@ function text(val: any): string | undefined {
       : void 0
 }
 
-// How many pairs a subject has: its own keys with a value that can match.
+// How many pairs a query has: its own keys with a value that can match.
 // An exact find must match them all.
-function paircount(subject: any): number {
-  var keys = Object.getOwnPropertyNames(subject)
+function paircount(query: any): number {
+  var keys = Object.getOwnPropertyNames(query)
   var count = 0
   for (var i = 0; i < keys.length; i++) {
-    if (void 0 !== text(subject[keys[i]])) count++
+    if (void 0 !== text(query[keys[i]])) count++
   }
   return count
 }
@@ -763,11 +768,11 @@ function Patrun(custom?: any) {
     return self
   }
 
-  self.findexact = function (pat: any) {
-    return self.find(pat, true)
+  self.findexact = function (query: any) {
+    return self.find(query, true)
   }
 
-  // Find the data of the most specific pattern that matches the subject:
+  // Find the data of the most specific pattern that matches the query:
   // the one with the most key/value pairs. Patterns with equally many pairs
   // are ranked by their keys in the matcher's order of keys, which is
   // alphabetical unless the order option names keys to come first, then by
@@ -775,24 +780,24 @@ function Patrun(custom?: any) {
   // their own order, a glob before an interval and the narrower of two
   // globs or two intervals first, then by a matcher's value over the star.
   //
-  // The subject is a map, and its pairs are its own keys that have a
-  // string, a number or a boolean for a value. Nothing matches a subject
+  // The query is a map, and its pairs are its own keys that have a
+  // string, a number or a boolean for a value. Nothing matches a query
   // that is not a map, not even the empty pattern.
   //
   // Each step down the tree matches one more pair, so the depth of a node is
   // the number of pairs in its pattern. The search is depth first, in ranking
   // order, and keeps the first of the deepest nodes that hold data. Every
-  // branch that the subject matches is a candidate, not only the first.
+  // branch that the query matches is a candidate, not only the first.
   //
-  // With exact, a pattern must also have every pair of the subject. With
+  // With exact, a pattern must also have every pair of the query. With
   // collect, the answer is the data of every pattern that matches, in the
   // order of the search, and with both, of every pattern that matches
   // exactly: they have the same keys, and differ in where they have a
   // matcher's value or the star.
-  self.find = function (pat: any, exact: any, collect: any) {
-    if (!ismap(pat)) return collect ? [] : null
+  self.find = function (query: any, exact: any, collect: any) {
+    if (!ismap(query)) return collect ? [] : null
 
-    var patlen = exact ? paircount(pat) : 0
+    var querylen = exact ? paircount(query) : 0
 
     // The data of every match, for collect. Like the list of untried
     // alternatives below, it is made only when there is something to put
@@ -803,24 +808,24 @@ function Patrun(custom?: any) {
     // The most specific match so far. A branch is followed only while it
     // could match more than `beat` pairs, going by the reach that add noted
     // on its nodes: more than the best match so far has or, for an exact
-    // find, all of the subject's. Collect follows every such branch.
+    // find, all of the query's. Collect follows every such branch.
     var best: any = null
-    var beat = exact ? patlen - 1 : -1
+    var beat = exact ? querylen - 1 : -1
 
     var keymap: any = null
     var alt = 0 // next alternative at keymap: the exact value, matchers, the star
     var depth = 0 // pairs matched on the current path
     var pending: any[] | null = null // untried alternatives: keymap, alt, depth
-    var node: any = top // the node just reached; the root matches any subject
+    var node: any = top // the node just reached; the root matches any query
 
     while (true) {
       if (node) {
         if (void 0 !== node.d) {
           if (collect) {
-            if (!exact || depth === patlen) {
+            if (!exact || depth === querylen) {
               ;(collection as any[]).push(node.d)
             }
-          } else if (exact ? depth === patlen : beat < depth) {
+          } else if (exact ? depth === querylen : beat < depth) {
             best = node
             beat = depth
 
@@ -837,11 +842,11 @@ function Patrun(custom?: any) {
       // unless nothing from here on could beat the best match.
       while (keymap && keymap.v && !(depth + keymap.m <= beat)) {
         var key = keymap.k
-        var txt = text(pat[key])
+        var txt = text(query[key])
 
-        // The subject has a pair for this key: a value that can match, at
+        // The query has a pair for this key: a value that can match, at
         // a key of its own.
-        if (void 0 !== txt && hasOwn.call(pat, key)) {
+        if (void 0 !== txt && hasOwn.call(query, key)) {
           var ga = keymap.g && keymap.g[key]
           var galen = ga ? ga.length : 0
 
@@ -880,7 +885,7 @@ function Patrun(custom?: any) {
             break
           }
 
-          // Nothing here matches the subject's pair. An exact find must
+          // Nothing here matches the query's pair. An exact find must
           // match every pair, and the patterns further along the skip
           // trail do not have this key, so it fails here.
           if (exact) break
@@ -908,7 +913,7 @@ function Patrun(custom?: any) {
     var data = null == best ? null : best.d
 
     if (null != best && best.f) {
-      data = best.f.call(self, pat, data)
+      data = best.f.call(self, query, data)
     }
 
     return data
@@ -932,7 +937,7 @@ function Patrun(custom?: any) {
   // tests of other values, and an interval by any of its spellings.
   //
   // The data is given as it was added. A customizer's find function, which
-  // answers for a subject, is not called. What cannot be a pattern holds
+  // answers for a query, is not called. What cannot be a pattern holds
   // nothing, so the answer for it is null, where add throws.
   //
   // An exact value is looked up, however many values its key has. The
@@ -1436,6 +1441,7 @@ export type {
   PatrunCustomizer,
   PatrunPattern,
   PatrunPatternOf,
+  PatrunQuery,
   PatrunSubject,
   PatrunValue,
   PatrunEntry,

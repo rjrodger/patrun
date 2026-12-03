@@ -21,7 +21,7 @@ definition says, against the rows that both ports share.
   `test/data/spec.tsv`, which both ports then run as they run every file
   there. Every other section runs with gex on, where the star must mean
   the same. The later sections take their patterns from the pairs of one
-  subject, so that many patterns match it and the order of find must
+  query, so that many patterns match it and the order of find must
   choose between them, and most of them run with a key order.
 -/
 
@@ -188,7 +188,7 @@ def checkSection (file : String) (order : KeyOrder) (rows : List Row) :
       r := r.add pairs (addData row)
     | "find" =>
       checked := checked + 1
-      let got := showData (r.find (subjectOf pairs))
+      let got := showData (r.find (queryOf pairs))
       let want := row.data.getD "null"
       if got != want then bad := bad ++ [s!"{at_}: expected {want}, definition {got}"]
     | "findexact" =>
@@ -198,7 +198,7 @@ def checkSection (file : String) (order : KeyOrder) (rows : List Row) :
       if got != want then bad := bad ++ [s!"{at_}: expected {want}, definition {got}"]
     | "collect" =>
       checked := checked + 1
-      let got := r.collect (subjectOf pairs)
+      let got := r.collect (queryOf pairs)
       match expectedCollect (row.data.getD "[]") with
       | .ok want =>
         if got != want then
@@ -278,13 +278,13 @@ def pick {β} [Inhabited β] (xs : List β) : Gen β := do
 are strings like any other. The keys sort as they are listed. The values
 have two whole numbers that come in one order as numbers and in the other
 as text, 2 and 10. A pattern's value is the star one time in three. A
-subject's is now and then the star's own text, which is a value like any
-other there. A subject, and a partial pattern, may have the empty string
+query's is now and then the star's own text, which is a value like any
+other there. A query, and a partial pattern, may have the empty string
 as a key, which no pattern has. -/
 def keys : List Key := ["a", "b", "c", "constructor", "d"]
 def subKeys : List Key := keys ++ ["z", ""]
 /-- The keys that a section's key order may name: those of the patterns,
-and one that only subjects have. The later a key comes in the order of
+and one that only queries have. The later a key comes in the order of
 text, the more often it is drawn, as naming it first changes more. -/
 def orderKeys : List Key := ["a", "b", "c", "constructor", "d", "z", "b", "c", "constructor", "d"]
 def partKeys : List Key := keys ++ keys ++ [""]
@@ -302,7 +302,7 @@ def somePairs (ks : List Key) (vs : List Val) (n : Nat) : Gen (List (Key × Val)
       out := out ++ [(k, ← pick vs)]
   return out
 
-/-- A subject's pairs from a pattern's: a value in place of each star. -/
+/-- A query's pairs from a pattern's: a value in place of each star. -/
 def instance_ (p : Pattern) : Gen (List (Key × Val)) :=
   p.mapM fun (k, v) => do
     if v == star then return (k, ← pick subVals) else return (k, v)
@@ -310,11 +310,11 @@ def instance_ (p : Pattern) : Gen (List (Key × Val)) :=
 def row (op : String) (p : Pattern) (data : String) : String :=
   s!"{op}\t{(patternJson p).compress}\t{data}"
 
-/-- A subject: often one that a pattern holding data matches, with or
+/-- A query: often one that a pattern holding data matches, with or
 without one more pair, so that findexact finds something, and otherwise
-drawn at random, with keys no pattern has. A subject's pairs come in no
+drawn at random, with keys no pattern has. A query's pairs come in no
 order, and are written in the order of their keys' text. -/
-def someSubject (pats : List Pattern) : Gen (List (Key × Val)) := do
+def someQuery (pats : List Pattern) : Gen (List (Key × Val)) := do
   match ← below 3 with
   | 0 => return ← instance_ (← pick pats)
   | 1 => return canon [] ((← instance_ (← pick pats)) ++ (← somePairs subKeys subVals 1))
@@ -330,9 +330,9 @@ def someOrder : Gen KeyOrder := do
   return out
 
 /-! Patterns that compete. A section whose patterns are drawn at random
-seldom has two patterns with as many pairs that match one subject, which
+seldom has two patterns with as many pairs that match one query, which
 is where the order of keys counts. So the later sections take every
-pattern from the pairs of one subject, the base, which then matches them
+pattern from the pairs of one query, the base, which then matches them
 all. -/
 
 /-- A base: an exact value for each key. -/
@@ -378,11 +378,11 @@ def clearRow (gex : Bool) (order : KeyOrder) : String :=
     (if order.isEmpty then [] else [("order", Json.arr (order.map Json.str).toArray)])
   if opts.isEmpty then "clear" else s!"clear\t\{}\t\t{(Json.mkObj opts).compress}"
 
-/-- A subject for a section whose patterns compete: the base, or the base
+/-- A query for a section whose patterns compete: the base, or the base
 without one pair, or with another value for one key, or only its pairs
-for the keys of one pattern, which findexact can then find, or a subject
+for the keys of one pattern, which findexact can then find, or a query
 as any other section has. -/
-def competingSubject (base : List (Key × Val)) (pats : List Pattern) :
+def competingQuery (base : List (Key × Val)) (pats : List Pattern) :
     Gen (List (Key × Val)) := do
   match ← below 6 with
   | 0 => return base
@@ -394,7 +394,7 @@ def competingSubject (base : List (Key × Val)) (pats : List Pattern) :
   | 3 | 4 =>
     let p ← pick pats
     return base.filter fun (k, _) => p.keys.contains k
-  | _ => someSubject pats
+  | _ => someQuery pats
 
 /-- The rows of one section, which runs with the key order `order`. With
 `compete`, its patterns are taken from one base. -/
@@ -402,8 +402,8 @@ def genSection (id : Nat) (order : KeyOrder) (compete : Bool) : Gen (List String
   let canon := Patrun.canon order
   let base ← if compete then someBase else pure []
   let width ← if compete then pure (1 + (← below 3)) else pure 0
-  let subject := fun (pats : List Pattern) =>
-    if compete then competingSubject base pats else someSubject pats
+  let query := fun (pats : List Pattern) =>
+    if compete then competingQuery base pats else someQuery pats
   -- Patterns are added in the order they are drawn: no answer depends on
   -- the order of adding.
   let mut pats : List Pattern := []
@@ -428,22 +428,22 @@ def genSection (id : Nat) (order : KeyOrder) (compete : Bool) : Gen (List String
     if r.entries == before then
       out := out ++ [row "refuse" p s!"S{id}X"]
   for _ in List.range 8 do
-    let s ← subject pats
-    out := out ++ [row "find" (canon s) (showData (r.find (subjectOf s))),
-      row "findexact" (canon s) (showData (r.findExact s)),
-      row "collect" (canon s) (collectJson (r.collect (subjectOf s))),
-      row "collectexact" (canon s) (collectJson (r.collectExact s)),
+    let q ← query pats
+    out := out ++ [row "find" (canon q) (showData (r.find (queryOf q))),
+      row "findexact" (canon q) (showData (r.findExact q)),
+      row "collect" (canon q) (collectJson (r.collect (queryOf q))),
+      row "collectexact" (canon q) (collectJson (r.collectExact q)),
       -- The same pairs as a pattern: get asks for that pattern itself,
       -- and a star among them for the pattern that has the star.
-      row "get" (canon s) (showData (r.get s))]
+      row "get" (canon q) (showData (r.get q))]
   -- Where several patterns have the same keys, findexact must choose
   -- among them for the base's pairs at those keys.
   if compete then
     for ks in (pats.map (·.keys)).eraseDups do
       if (pats.filter (·.keys == ks)).length > 1 then
-        let s := base.filter fun (k, _) => ks.contains k
-        out := out ++ [row "findexact" (canon s) (showData (r.findExact s)),
-          row "collectexact" (canon s) (collectJson (r.collectExact s))]
+        let q := base.filter fun (k, _) => ks.contains k
+        out := out ++ [row "findexact" (canon q) (showData (r.findExact q)),
+          row "collectexact" (canon q) (collectJson (r.collectExact q))]
   for _ in List.range 3 do
     let part ← match ← below 2 with
       | 0 => somePairs partKeys patVals (← below 3)
@@ -464,9 +464,9 @@ def genSection (id : Nat) (order : KeyOrder) (compete : Bool) : Gen (List String
     else
       out := out ++ [row "add" p "null"]
   for _ in List.range 4 do
-    let s ← subject pats
-    out := out ++ [row "find" (canon s) (showData (r.find (subjectOf s))),
-      row "collect" (canon s) (collectJson (r.collect (subjectOf s)))]
+    let q ← query pats
+    out := out ++ [row "find" (canon q) (showData (r.find (queryOf q))),
+      row "collect" (canon q) (collectJson (r.collect (queryOf q)))]
   out := out ++ [row "list" [] (listJson (r.list []))]
   -- Every pattern that was added, now that some hold nothing. These rows
   -- draw nothing, so the rows before and after them are as they were.
@@ -486,7 +486,7 @@ def rows : IO UInt32 := do
   IO.println "# star. Every other section runs with gex on, where the star"
   IO.println "# must mean the same. A refuse row is an add that must be refused."
   IO.println s!"# Sections {plainSections + 1} to {allSections} take their patterns from the pairs of one"
-  IO.println "# subject, so that many patterns match it and the order of find must"
+  IO.println "# query, so that many patterns match it and the order of find must"
   IO.println "# choose. Most of them run with a key order, which is among the"
   IO.println "# options on the clear row before the section."
   IO.println "# Columns: operation\tpattern (JSON)\tdata\texpected\toptions (JSON, optional)"

@@ -6,15 +6,17 @@ type PatrunPattern = {
 type PatrunPatternOf<P> = {
     [K in keyof P as Exclude<K, symbol>]?: PatrunValue;
 };
-type PatrunSubject = {
+type PatrunQuery = {
     [key: string]: any;
 };
+/** @deprecated Use `PatrunQuery`. */
+type PatrunSubject = PatrunQuery;
 interface PatrunOptions {
     gex?: boolean;
     interval?: boolean;
     order?: readonly string[];
 }
-type PatrunFind<Data = any, Found = Data> = (this: PatrunRouter<Data, Found>, subject: PatrunSubject, data: Data) => Found;
+type PatrunFind<Data = any, Found = Data> = (this: PatrunRouter<Data, Found>, query: PatrunQuery, data: Data) => Found;
 type PatrunRemove<Data = any> = (pattern: PatrunPattern, data: Data) => boolean | void;
 type PatrunCustomizer<Data = any, Found = Data> = ((this: PatrunRouter<Data, Found>, pattern: {
     [key: string]: any;
@@ -31,10 +33,10 @@ interface PatrunEntry<Data = any, Found = Data> {
 }
 interface PatrunRouter<Data = any, Found = Data> {
     add<P extends object & PatrunPatternOf<P>>(pattern: P, data?: Data | null): this;
-    find(subject: PatrunSubject, exact?: boolean | null, collect?: false | null): Found | null;
-    find(subject: PatrunSubject, exact: boolean | null | undefined, collect: true): Data[];
-    find(subject: PatrunSubject, exact: boolean | null | undefined, collect: boolean): Found | null | Data[];
-    findexact(subject: PatrunSubject): Found | null;
+    find(query: PatrunQuery, exact?: boolean | null, collect?: false | null): Found | null;
+    find(query: PatrunQuery, exact: boolean | null | undefined, collect: true): Data[];
+    find(query: PatrunQuery, exact: boolean | null | undefined, collect: boolean): Found | null | Data[];
+    findexact(query: PatrunQuery): Found | null;
     remove<P extends object & PatrunPatternOf<P>>(pattern: P): void;
     get<P extends object & PatrunPatternOf<P>>(pattern: P): Data | null;
     list<P extends object & PatrunPatternOf<P>>(partial?: P | null, exact?: boolean): PatrunEntry<Data, Found>[];
@@ -53,4 +55,4 @@ declare const TypedMake: PatrunMaker;
 declare const TypedPatrun: PatrunMaker;
 export default TypedMake;
 export { TypedPatrun as Patrun, Gex };
-export type { PatrunRouter, PatrunMaker, PatrunOptions, PatrunCustomizer, PatrunPattern, PatrunPatternOf, PatrunSubject, PatrunValue, PatrunEntry, PatrunFind, PatrunRemove, };
+export type { PatrunRouter, PatrunMaker, PatrunOptions, PatrunCustomizer, PatrunPattern, PatrunPatternOf, PatrunQuery, PatrunSubject, PatrunValue, PatrunEntry, PatrunFind, PatrunRemove, };

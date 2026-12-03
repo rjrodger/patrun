@@ -489,8 +489,8 @@ func globRank(fix string) []float64 {
 
 // Find looks up a pattern. Returns the data string and whether it was found.
 // Nothing matches a nil query, not even the empty pattern.
-func (p *Patrun) Find(pat map[string]string) (*string, bool) {
-	result, _ := p.find(pat, false, false)
+func (p *Patrun) Find(query map[string]string) (*string, bool) {
+	result, _ := p.find(query, false, false)
 	if result == nil {
 		return nil, false
 	}
@@ -498,8 +498,8 @@ func (p *Patrun) Find(pat map[string]string) (*string, bool) {
 }
 
 // FindExact looks up a pattern with exact matching (all keys must match).
-func (p *Patrun) FindExact(pat map[string]string) (*string, bool) {
-	result, _ := p.find(pat, true, false)
+func (p *Patrun) FindExact(query map[string]string) (*string, bool) {
+	result, _ := p.find(query, true, false)
 	if result == nil {
 		return nil, false
 	}
@@ -507,16 +507,16 @@ func (p *Patrun) FindExact(pat map[string]string) (*string, bool) {
 }
 
 // Collect returns all matching data from wider to narrower patterns.
-func (p *Patrun) Collect(pat map[string]string) []string {
-	_, collection := p.find(pat, false, true)
+func (p *Patrun) Collect(query map[string]string) []string {
+	_, collection := p.find(query, false, true)
 	return collection
 }
 
 // CollectExact returns the data of every pattern that matches the query and
 // has every key of it, in the order of Find. Such patterns have the same
 // keys, and differ in where they have a matcher's value or the star.
-func (p *Patrun) CollectExact(pat map[string]string) []string {
-	_, collection := p.find(pat, true, true)
+func (p *Patrun) CollectExact(query map[string]string) []string {
+	_, collection := p.find(query, true, true)
 	return collection
 }
 
@@ -539,12 +539,12 @@ type pending struct {
 // the number of pairs in its pattern. The search is depth first, in ranking
 // order, and keeps the first of the deepest nodes that hold data. Every
 // branch that the query matches is a candidate, not only the first.
-func (p *Patrun) find(pat map[string]string, exact bool, collect bool) (*string, []string) {
-	if pat == nil {
+func (p *Patrun) find(query map[string]string, exact bool, collect bool) (*string, []string) {
+	if query == nil {
 		return nil, nil
 	}
 
-	patlen := len(pat)
+	querylen := len(query)
 	var collection []string
 
 	// The most specific match so far. A branch is followed only while it
@@ -554,7 +554,7 @@ func (p *Patrun) find(pat map[string]string, exact bool, collect bool) (*string,
 	var best *keymap
 	beat := -1
 	if exact {
-		beat = patlen - 1
+		beat = querylen - 1
 	}
 
 	var km *keymap
@@ -567,10 +567,10 @@ func (p *Patrun) find(pat map[string]string, exact bool, collect bool) (*string,
 		if node != nil {
 			if node.d != nil {
 				if collect {
-					if !exact || depth == patlen {
+					if !exact || depth == querylen {
 						collection = append(collection, *node.d)
 					}
-				} else if (exact && depth == patlen) || (!exact && beat < depth) {
+				} else if (exact && depth == querylen) || (!exact && beat < depth) {
 					best = node
 					beat = depth
 
@@ -590,7 +590,7 @@ func (p *Patrun) find(pat map[string]string, exact bool, collect bool) (*string,
 		for km != nil && km.v != nil && depth+km.m > beat {
 			key := km.k
 
-			if val, has := pat[key]; has {
+			if val, has := query[key]; has {
 				var ga []MatchValue
 				if km.g != nil {
 					ga = km.g[key]

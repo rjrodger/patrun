@@ -26,8 +26,8 @@ find	{"":"1","a":"1"}	A
 list	{}	[{"match":{"a":"1"},"data":"A"}]
 clear
 
-# A subject may have the empty string as a key. No pattern asks for it, so
-# find passes over it. No pattern has every key of such a subject, so
+# A query may have the empty string as a key. No pattern asks for it, so
+# find passes over it. No pattern has every key of such a query, so
 # findexact finds nothing.
 add	{}	R
 add	{"a":"1"}	A

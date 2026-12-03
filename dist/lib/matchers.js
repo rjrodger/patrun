@@ -48,7 +48,7 @@ function codecmp(a, b) {
     }
     return a.length - b.length;
 }
-// A number, as the interval matcher reads one, in a subject's value and in
+// A number, as the interval matcher reads one, in a query's value and in
 // a pattern alike: the whole text is a decimal number, with an optional
 // sign, digits with an optional fraction, and an optional exponent. There
 // are no spaces and nothing after it, and Infinity, NaN, hexadecimal and
@@ -65,7 +65,7 @@ function decimal(text) {
     return isFinite(n) ? n : NaN;
 }
 // The order of the matchers' values for one key. It is the order in which
-// find tries them, so of two that match a subject's value the one that
+// find tries them, so of two that match a query's value the one that
 // comes first wins. Every glob comes before every interval. Two globs,
 // and two intervals, come the narrower first: if every value that one
 // takes the other takes too, the one comes first. The order is fixed by
@@ -394,7 +394,7 @@ class IntervalMatcher {
                                             '>=' === os0 ? __classPrivateFieldGet(this, _IntervalMatcher_mgte, "f") :
                                                 '[' === os0 ? __classPrivateFieldGet(this, _IntervalMatcher_mgte, "f") :
                                                     __classPrivateFieldGet(this, _IntervalMatcher_err, "f");
-                // A number in a pattern is read as a subject's value is. One that
+                // A number in a pattern is read as a query's value is. One that
                 // is not a decimal number, such as 0x10, leaves the value no
                 // interval, which is seen below.
                 let n0 = decimal(m[2]);
@@ -499,7 +499,7 @@ class IntervalMatcher {
                 let o1f = o1(n1);
                 let check = jo(o0f, o1f);
                 meta = bare({ jo: check.name, o0: o0f.name, n0, o1: o1f.name, n1 });
-                // A subject's value is a number only if the whole of it is one.
+                // A query's value is a number only if the whole of it is one.
                 match = (val) => {
                     let res = false;
                     let n = decimal(val);

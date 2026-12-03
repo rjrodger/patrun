@@ -3,6 +3,18 @@
 What each release of the Go module changed. The npm package has its
 own list in [CHANGELOG.md](../CHANGELOG.md).
 
+## Unreleased
+
+One name for what `Find` is asked about: a query. No answer changes.
+
+### Changed
+
+- `Find`, `FindExact`, `Collect` and `CollectExact` name their parameter
+  `query`, as these documents call it. It was `pat`, though it is no
+  pattern. No call changes. The npm package and
+  [`spec/`](https://github.com/rjrodger/patrun/tree/master/spec), which
+  said subject, now say query too.
+
 ## 0.3.0
 
 A new method, `Get`, and a `List` that looks up the exact values it is

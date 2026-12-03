@@ -18,8 +18,8 @@ seconds.
 
 | File | What it holds |
 | --- | --- |
-| `Patrun/Basic.lean` | The definition: patterns, key orders, subjects, matching, the order of `find`, and what `find`, `findexact`, collect, exact collect, `list` and `get` answer |
-| `Patrun/Order.lean` | That a key order is a strict order of all keys, that the order of `find` is strict and total on the patterns that match a subject, so `find` and `findexact` each have one answer, that it puts the narrower of two patterns first, and what a key order decides |
+| `Patrun/Basic.lean` | The definition: patterns, key orders, queries, matching, the order of `find`, and what `find`, `findexact`, collect, exact collect, `list` and `get` answer |
+| `Patrun/Order.lean` | That a key order is a strict order of all keys, that the order of `find` is strict and total on the patterns that match a query, so `find` and `findexact` each have one answer, that it puts the narrower of two patterns first, and what a key order decides |
 | `Patrun/Model.lean` | The model, a key order and a list of the patterns that hold data, with a proof for each operation |
 | `Oracle.lean` | `oracle check DIR` and `oracle rows` |
 
@@ -38,16 +38,16 @@ stored in that form. The empty string is not a key: pairs that have it
 make no pattern, and adding them changes nothing. Both ports refuse them
 with an error.
 
-A **subject** gives each key a value or none. A pattern **matches** a
-subject when the subject has a value for the key of every pair of the
+A **query** gives each key a value or none. A pattern **matches** a
+query when the query has a value for the key of every pair of the
 pattern, and that value is the pair's, unless the pair's value is the
-star. A subject may have a value for the empty string. As no pattern has
+star. A query may have a value for the empty string. As no pattern has
 that key, the value makes no difference to `find`, and `findexact` finds
-nothing for such a subject.
+nothing for such a query.
 
 The **star** is the pattern value `*`. A pair with it asks only that
-the subject has a value for the key. Any value will do, the empty string
-too, but a subject with no value for the key does not match. It is
+the query has a value for the key. Any value will do, the empty string
+too, but a query with no value for the key does not match. It is
 always on: it is no matcher's, and means the same when gex is on.
 
 A matcher is a **table**: the data, if any, at each pattern. `add` sets a
@@ -59,22 +59,22 @@ this order: more pairs first, where a pair with the star counts as a
 pair. Among patterns with as many pairs, the one whose keys come first
 in the key order, compared key by key. Among patterns with the same
 keys, the one with an exact value at the first key where the other has
-the star. Two distinct patterns that match one subject always come in
-one order or the other, since the subject fixes their exact values, so
+the star. Two distinct patterns that match one query always come in
+one order or the other, since the query fixes their exact values, so
 no tie is left to break.
 
 **`findexact`** answers the data of the matching pattern that has every
-key of the subject. If several do, they differ only in where they have
+key of the query. If several do, they differ only in where they have
 the star, and the first of them in the order of `find` is the answer.
 
-**collect**, `find(subject, false, true)`, answers the data of every
+**collect**, `find(query, false, true)`, answers the data of every
 matching pattern, ordered by their keys compared key by key, then an
 exact value before the star, where a pattern whose pairs begin another's
 comes first.
 
-**exact collect**, `find(subject, true, true)` or Go's `CollectExact`,
+**exact collect**, `find(query, true, true)` or Go's `CollectExact`,
 answers the data of every matching pattern that has every key of the
-subject, in the same order. Those patterns have the same keys, so for
+query, in the same order. Those patterns have the same keys, so for
 them it is the order of `find`, and the first is what `findexact`
 answers.
 
@@ -90,7 +90,7 @@ zero.
 
 **`get(pattern)`** answers the data that the pattern itself holds, or
 nothing. Only that very pattern counts: not one that matches its pairs,
-as `find` would match a subject with them, nor one that has them among
+as `find` would match a query with them, nor one that has them among
 others, as `list` would give. So a star is asked for as the star: the
 answer is the data of the pattern that has it. Pairs that cannot make a
 pattern, as one has the empty string for its key, hold nothing.
@@ -116,11 +116,11 @@ Each of these holds for every key order.
   of their labels, and no two keys share a label.
 - `Before.irrefl`, `Before.trans`, `Before.asymm`: the order of `find` is
   strict.
-- `Before.total`: two distinct patterns that match one subject come in
+- `Before.total`: two distinct patterns that match one query come in
   one order or the other.
 - `Before.of_contains`: a pattern comes before every other pattern that
   it contains, which is one that has each of its pairs or, for a pair
-  with the star, its key. `Matches.of_contains`: every subject that
+  with the star, its key. `Matches.of_contains`: every query that
   matches the first matches the second. So the narrower of two patterns
   always comes first, and the order only chooses between patterns of
   which neither is the narrower.
@@ -133,9 +133,9 @@ Each of these holds for every key order.
   has the key that the key order names first comes before one that
   lacks it.
 - `Find.unique`, `FindExact.unique`: each has one answer.
-- `Find.congr`: the value a subject has for the empty string makes no
+- `Find.congr`: the value a query has for the empty string makes no
   difference to `find`.
-- `FindExact.none_of_empty_key`: `findexact` finds nothing for a subject
+- `FindExact.none_of_empty_key`: `findexact` finds nothing for a query
   that has a value for the empty string.
 - `Router.find_spec`, `findExact_spec`, `collect_spec`,
   `collectExact_spec`, `list_spec`, `get_spec`: the model answers as
@@ -167,7 +167,7 @@ string it converts to, leaves out a key whose value is `null` or
 Data `null` or `undefined` in TypeScript, or `nil` in Go, is no data: an
 `add` with it leaves the pattern holding nothing, as `remove` does.
 
-A pattern or a subject is a map. In Go that is a `map[string]string`.
+A pattern or a query is a map. In Go that is a `map[string]string`.
 In TypeScript it is an object written as a literal, or one with no
 prototype, and a pattern's keys are those that `Object.keys` lists.
 
@@ -180,11 +180,11 @@ key orders a matcher can be made with. The definition gives every list
 of keys a meaning, the first place of a key counting, and nothing that
 is proved needs more.
 
-For a subject, Go's `map[string]string` is the definition's subject. In
-TypeScript, a key has a value when it is the subject's own, enumerable
+For a query, Go's `map[string]string` is the definition's query. In
+TypeScript, a key has a value when it is the query's own, enumerable
 or not, and holds a string, a number or a boolean. A number or boolean
 is matched as the string it converts to. Any other value, such as
-`null`, an object or an array, is no value, and nothing that the subject
+`null`, an object or an array, is no value, and nothing that the query
 inherits is one.
 
 The definition has only maps, so it does not say what a port does with
@@ -192,7 +192,7 @@ anything else. Both ports treat it by what was asked. `add` and `remove`
 refuse a pattern that is no map, `null` or `nil` among them, with the
 error they give for the empty string as a key: a `TypeError` in
 TypeScript, a panic in Go. `find`, `findexact` and collect match nothing
-for a subject that is no map. `list` takes `null` or `nil` as no partial
+for a query that is no map. `list` takes `null` or `nil` as no partial
 pattern, and lists nothing for any other value that is no map.
 
 ## Running it
@@ -223,23 +223,23 @@ no matcher can be made with is reported. All 496 of the hand-written
 rows it covers agree.
 
 `oracle rows` writes `test/data/spec.tsv`: 100 sections of patterns and
-subjects, 5,705 rows to check, with the answers the definition gives. A
+queries, 5,705 rows to check, with the answers the definition gives. A
 pattern's value is the star one time in three, and keys and values such
-as `constructor` and `toString` are among the rest. Subjects and partial
+as `constructor` and `toString` are among the rest. Queries and partial
 patterns now and then have the empty string as a key, and some sections
 try to add a pattern that has it, which must be refused. The values 2
 and 10 are among the rest, which come in one order as numbers and in the
 other as text. Patterns are added in the order they are drawn, and are
 left holding nothing both by `remove` and by an `add` with no data, some
 of them patterns that were never added. Every other section runs with
-gex on, where the star must mean the same. The pairs of each subject are
+gex on, where the star must mean the same. The pairs of each query are
 also asked for as a pattern, with `get`, and so is every pattern that
 was added, once some of them have been left holding nothing.
 
 The first 60 sections draw their patterns at random and have no key
 order. They seldom have two patterns with as many pairs that match one
-subject, which is where the order of keys counts. So the other 40 take
-every pattern from the pairs of one subject, which then matches them
+query, which is where the order of keys counts. So the other 40 take
+every pattern from the pairs of one query, which then matches them
 all: most of a section's patterns have as many pairs, and some have the
 same keys and differ in where they have the star. 26 of the 40 run with
 a key order of up to three keys, and 193 of their rows have another

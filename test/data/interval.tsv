@@ -196,7 +196,7 @@ find	{"a":"10"}	TEN-AGAIN
 collect	{"a":"10"}	["TEN-AGAIN"]
 clear	{}		{"interval":true}
 
-# A subject's value is a number only when the whole of it is a decimal
+# A query's value is a number only when the whole of it is a decimal
 # number: an optional sign, digits with an optional fraction, and an
 # optional exponent
 add	{"n":">10"}	OVER

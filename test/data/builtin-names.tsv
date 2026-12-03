@@ -1,5 +1,5 @@
 # Keys and values that name members of Object.prototype, such as __proto__,
-# constructor and toString, are strings like any other. A subject has such a
+# constructor and toString, are strings like any other. A query has such a
 # key only if it sets it.
 # Columns: operation	pattern (JSON)	data	expected	options (JSON, optional)
 
@@ -82,7 +82,7 @@ list	{}	[{"match":{"__proto__":"1"},"data":"P"},{"match":{"constructor":"1"},"da
 list	{"x":"1"}	[{"match":{"toString":"1","x":"1"},"data":"TX"},{"match":{"x":"1"},"data":"X"}]
 clear	{}		{"gex":true}
 
-# gex: a glob on such a key matches only a subject that sets the key
+# gex: a glob on such a key matches only a query that sets the key
 add	{"__proto__":"*"}	P
 add	{"constructor":"x*"}	C
 add	{"toString":"?"}	T

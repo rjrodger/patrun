@@ -489,7 +489,7 @@ describe('rank', function () {
       '1*',
       '?.5',
     ]
-    var subjects = [
+    var queries = [
       'a',
       'ab',
       'abc',
@@ -510,7 +510,7 @@ describe('rank', function () {
     function answers(pm) {
       var out = [pm.toString(), pm.toString(true), pm.toJSON()]
       out.push(pm.list().map((found) => [found.match, found.data]))
-      subjects.forEach(function (val) {
+      queries.forEach(function (val) {
         out.push(pm.find({ a: val }), pm.findexact({ a: val }))
         out.push(
           pm.find({ a: val }, false, true),
@@ -559,7 +559,7 @@ describe('rank', function () {
 
   it('find-takes-the-first-in-order', async () => {
     // Over random sets of globs and intervals for one key: find gives the
-    // first, in the order of the values, of those that take the subject's
+    // first, in the order of the values, of those that take the query's
     // value, and collect gives them all in that order.
     var pool = [
       'a*',
@@ -589,7 +589,7 @@ describe('rank', function () {
       '[10,10]',
       '10..12',
     ]
-    var subjects = [
+    var queries = [
       'a',
       'ab',
       'abb',
@@ -615,7 +615,7 @@ describe('rank', function () {
         .map((val) => gm.make('k', val) || im.make('k', val))
         .sort(Matchers.mvcmp)
 
-      subjects.forEach(function (val) {
+      queries.forEach(function (val) {
         var want = mvs.filter((mv) => mv.match(val)).map((mv) => mv.fix)
 
         assert.deepStrictEqual(pm.find({ k: val }, false, true), want, val)

@@ -123,7 +123,7 @@ describe('rulings', function () {
   })
 
   it('pattern-values', async () => {
-    // A pattern's value is a string, a number or a boolean, as a subject's
+    // A pattern's value is a string, a number or a boolean, as a query's
     // must be to match. A number or a boolean is stored as its text.
     var pm = Patrun()
     pm.add({ s: 'x', n: 1, b: true, f: 1.5, z: 0, e: '' }, 'OK')
@@ -202,7 +202,7 @@ describe('rulings', function () {
 
   it('exact-collect', async () => {
     // find with both exact and collect gives the data of every pattern that
-    // matches the subject and has every key of it, in the order of find.
+    // matches the query and has every key of it, in the order of find.
     var pm = Patrun()
     pm.add({}, 'ROOT')
     pm.add({ a: 1 }, 'A')
@@ -227,17 +227,17 @@ describe('rulings', function () {
 
     // Its first is what findexact gives.
     ;[{ a: 1, b: 2 }, { a: 1 }, { a: 7 }, {}, { b: 2 }, { c: 3 }].forEach(
-      function (subject) {
-        var all = pm.find(subject, true, true)
+      function (query) {
+        var all = pm.find(query, true, true)
         assert.equal(
-          pm.findexact(subject),
+          pm.findexact(query),
           0 < all.length ? all[0] : null,
-          JSON.stringify(subject),
+          JSON.stringify(query),
         )
       },
     )
 
-    // A key of the subject with no value is no pair of it.
+    // A key of the query with no value is no pair of it.
     assert.deepStrictEqual(pm.find({ a: 1, b: void 0 }, true, true), [
       'A',
       'AS',
@@ -635,7 +635,7 @@ describe('rulings', function () {
 
     // A customizer's functions are written as before.
     var custom = Patrun(function () {
-      return { find: (subject, data) => data, remove: () => true }
+      return { find: (query, data) => data, remove: () => true }
     })
     custom.add({ a: 1 }, 'A')
     assert.equal(

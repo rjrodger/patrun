@@ -58,7 +58,7 @@ describe('get', function () {
       .add({ a: 'x**' }, 'ESCAPED')
       .add({ a: 'xy' }, 'XY')
 
-    // find answers for a subject, and get for a pattern.
+    // find answers for a query, and get for a pattern.
     assert.equal(pm.find({ a: 'xy' }), 'XY')
     assert.equal(pm.find({ a: 'xz' }), 'ONE')
     assert.equal(pm.find({ a: 'x*' }), 'ESCAPED')
@@ -99,10 +99,10 @@ describe('get', function () {
   })
 
   it('the-data-as-it-was-added', async () => {
-    // A customizer's find function answers for a subject. get gives the
+    // A customizer's find function answers for a query. get gives the
     // data itself.
     var pm = Patrun(function (pat, data) {
-      return function (subject, found) {
+      return function (query, found) {
         return 'FOUND:' + found
       }
     })
@@ -462,7 +462,7 @@ describe('list-cost', function () {
     assert.doesNotThrow(() => pm.remove({ a: long }))
     assert.doesNotThrow(() => pm.add({ a: long }, null))
 
-    // A subject's value is text to the globs that are held.
+    // A query's value is text to the globs that are held.
     assert.equal(pm.find({ a: long }), 'GLOB')
     assert.equal(pm.list().length, 2)
   })

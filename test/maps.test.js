@@ -1,7 +1,7 @@
 /* Copyright (c) 2026 Richard Rodger and other contributors, MIT License */
 'use strict'
 
-// What may be a pattern or a subject: only a map, never null, and no key of
+// What may be a pattern or a query: only a map, never null, and no key of
 // a pattern is the empty string. And what the matcher keeps for itself has
 // no Object.prototype behind it. Shared cases for both ports are in
 // data/keys.tsv; these need JavaScript.
@@ -121,7 +121,7 @@ describe('maps', function () {
     })
 
     // Before, null and some others added the empty pattern, which matches
-    // every subject.
+    // every query.
     assert.throws(() => Patrun().add(null, 'X'), TypeError)
     assert.throws(() => Patrun().add(5, 'X'), TypeError)
     assert.throws(() => Patrun().add(new Map([['a', 1]]), 'X'), TypeError)
@@ -129,7 +129,7 @@ describe('maps', function () {
     assert.throws(() => Patrun().remove(), TypeError)
   })
 
-  it('a-subject-is-a-map', async () => {
+  it('a-query-is-a-map', async () => {
     ;[void 0, { gex: true }, { interval: true }].forEach(function (opts) {
       var pm = Patrun(opts)
       pm.add({}, 'ROOT')
@@ -171,7 +171,7 @@ describe('maps', function () {
   it('maps', async () => {
     // An object literal, an object with no prototype, parsed JSON, and an
     // object literal of another realm are all maps, as patterns and as
-    // subjects.
+    // queries.
     var bare = Object.create(null)
     bare.a = 1
     bare.b = 2
@@ -192,13 +192,13 @@ describe('maps', function () {
       pm.add(pattern, 'AB')
       assert.equal(pm.toString(), 'a=1, b=2 -> <AB>', 'pattern ' + pi)
 
-      maps.forEach(function (subject, si) {
-        var what = 'pattern ' + pi + ', subject ' + si
-        assert.equal(pm.find(subject), 'AB', what)
-        assert.equal(pm.findexact(subject), 'AB', what)
-        assert.deepStrictEqual(pm.find(subject, false, true), ['AB'], what)
+      maps.forEach(function (query, si) {
+        var what = 'pattern ' + pi + ', query ' + si
+        assert.equal(pm.find(query), 'AB', what)
+        assert.equal(pm.findexact(query), 'AB', what)
+        assert.deepStrictEqual(pm.find(query, false, true), ['AB'], what)
         assert.deepStrictEqual(
-          pm.list(subject).map((x) => x.data),
+          pm.list(query).map((x) => x.data),
           ['AB'],
           what,
         )
@@ -273,8 +273,8 @@ describe('maps', function () {
       })
       assert.equal(pm.toJSON(), before)
 
-      // A subject may have it. No pattern asks for it, so find passes over
-      // it. No pattern has every key of such a subject, so findexact finds
+      // A query may have it. No pattern asks for it, so find passes over
+      // it. No pattern has every key of such a query, so findexact finds
       // nothing.
       assert.equal(pm.find({ '': 1 }), 'ROOT')
       assert.equal(pm.find({ '': 1, a: 1 }), 'A')
@@ -345,12 +345,12 @@ describe('maps', function () {
     assert.equal(bare.foo, void 0)
   })
 
-  it('subject-pairs', async () => {
+  it('query-pairs', async () => {
     var pm = Patrun()
     pm.add({ a: 1 }, 'A')
     pm.add({ a: 1, b: 2 }, 'AB')
 
-    // findexact needs every pair of the subject to be matched, and a pair
+    // findexact needs every pair of the query to be matched, and a pair
     // is a key with a string, a number or a boolean. Before, it counted
     // every key that Object.keys lists.
     assert.equal(pm.findexact({ a: 1 }), 'A')
@@ -366,7 +366,7 @@ describe('maps', function () {
     assert.equal(pm.findexact({ a: 1, [Symbol('s')]: 1 }), 'A')
     assert.equal(pm.find({ a: 1, b: {} }), 'A')
 
-    // find and findexact see the same pairs: the subject's own.
+    // find and findexact see the same pairs: the query's own.
     var hidden = Object.defineProperty({ a: 1 }, 'b', { value: 2 })
     assert.equal(pm.find(hidden), 'AB')
     assert.equal(pm.findexact(hidden), 'AB')
@@ -467,8 +467,8 @@ describe('maps', function () {
       '\uDC00',
     ]
 
-    var subject = {}
-    keys.forEach((key) => (subject[key] = 1))
+    var query = {}
+    keys.forEach((key) => (query[key] = 1))
 
     var seed = 20261201
     var random = () =>
@@ -488,8 +488,8 @@ describe('maps', function () {
       order.forEach((key) => pm.add({ [key]: 1 }, key))
 
       // collect gives the patterns in the order of their keys.
-      assert.deepStrictEqual(pm.find(subject, false, true), sorted)
-      assert.equal(pm.find(subject), 'Z')
+      assert.deepStrictEqual(pm.find(query, false, true), sorted)
+      assert.equal(pm.find(query), 'Z')
 
       first = first || pm.toJSON()
       assert.equal(pm.toJSON(), first)
@@ -601,12 +601,12 @@ describe('maps', function () {
       }
 
       function answers(pm) {
-        var subjects = [
+        var queries = [
           {}, { a: 1 }, { a: 2 }, { a: 1, b: 2 }, { b: 2 }, { b: 3 },
           { a: 'xy', c: 3 }, { c: 11 }, { c: 3 }, { d: 4 }, { d: 4, e: 5 },
           { k: 1 }, { z: 1 }, { a: 1, b: 2, c: 11, d: 4, e: 5 },
         ]
-        var out = subjects.map(function (s) {
+        var out = queries.map(function (s) {
           return [pm.find(s), pm.findexact(s), pm.find(s, false, true),
             pm.find(s, true, true)]
         })
@@ -644,11 +644,11 @@ describe('maps', function () {
         { interval: true },
         { gex: true, interval: true },
         function (pat, data) {
-          return function (subject, found) { return '<' + found + '>' }
+          return function (query, found) { return '<' + found + '>' }
         },
         function (pat, data) {
           return {
-            find: function (subject, found) { return '[' + found + ']' },
+            find: function (query, found) { return '[' + found + ']' },
             remove: function () { return 2 === Object.keys(pat).length },
           }
         },

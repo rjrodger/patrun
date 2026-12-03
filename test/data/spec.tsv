@@ -4,7 +4,7 @@
 # star. Every other section runs with gex on, where the star
 # must mean the same. A refuse row is an add that must be refused.
 # Sections 61 to 100 take their patterns from the pairs of one
-# subject, so that many patterns match it and the order of find must
+# query, so that many patterns match it and the order of find must
 # choose. Most of them run with a key order, which is among the
 # options on the clear row before the section.
 # Columns: operation	pattern (JSON)	data	expected	options (JSON, optional)
