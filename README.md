@@ -1,11 +1,8 @@
 # patrun
 
-[![npm version][npm-badge]][npm-url]
-[![Build Status][travis-badge]][travis-url]
-[![Coverage Status][coveralls-badge]][coveralls-url]
-[![Dependency Status][david-badge]][david-url]
-[![DeepScan grade](https://deepscan.io/api/teams/5016/projects/13789/branches/241950/badge/grade.svg)](https://deepscan.io/dashboard#view=project&tid=5016&pid=13789&bid=241950)
-[![Maintainability](https://api.codeclimate.com/v1/badges/9d08de0c9c30f0197bcd/maintainability)](https://codeclimate.com/github/rjrodger/patrun/maintainability)
+[![npm](https://img.shields.io/npm/v/patrun)](https://www.npmjs.com/package/patrun)
+[![CI](https://github.com/rjrodger/patrun/actions/workflows/build.yml/badge.svg)](https://github.com/rjrodger/patrun/actions/workflows/build.yml)
+[![go](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fproxy.golang.org%2Fgithub.com%2Frjrodger%2Fpatrun%2Fgo%2F%40latest&query=%24.Version&label=go)](https://pkg.go.dev/github.com/rjrodger/patrun/go)
 
 A fast pattern matcher on JavaScript object properties. Builds a
 decision tree so you can pick out the most-specific match for a given
@@ -976,13 +973,3 @@ the heading of the version, so write that section before releasing.
 
 Copyright (c) 2013-2025, Richard Rodger and other contributors.
 Licensed under [MIT](./LICENSE).
-
-
-[npm-badge]: https://badge.fury.io/js/patrun.svg
-[npm-url]: https://badge.fury.io/js/patrun
-[travis-badge]: https://api.travis-ci.org/rjrodger/patrun.svg
-[travis-url]: https://travis-ci.org/rjrodger/patrun
-[coveralls-badge]: https://coveralls.io/repos/rjrodger/patrun/badge.svg?branch=master&service=github
-[coveralls-url]: https://coveralls.io/github/rjrodger/patrun?branch=master
-[david-badge]: https://david-dm.org/rjrodger/patrun.svg
-[david-url]: https://david-dm.org/rjrodger/patrun
