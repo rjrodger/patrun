@@ -1,5 +1,6 @@
 export interface Matcher {
     make(key: string, fix: any): MatchValue | undefined;
+    ask?(key: string, fix: any): MatchValue | undefined;
     scan(mvs: MatchValue[], opts?: any): ScanResult;
 }
 export interface ScanResult {
@@ -35,6 +36,7 @@ export declare function intervalplace(meta: any): Place;
 export declare class GexMatcher implements Matcher {
     constructor();
     make(key: string, fix: any): MatchValue | undefined;
+    ask(key: string, fix: any): MatchValue | undefined;
     scan(mvs: MatchValue[], opts?: any): ScanResult;
 }
 export declare class IntervalMatcher implements Matcher {

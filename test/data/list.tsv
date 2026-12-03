@@ -93,3 +93,110 @@ list	{"a":"x*"}	[{"match":{"a":"x*"},"data":"AXSTAR"}]
 list	{"a":"x?"}	[]
 list	{"a":"*"}	[{"match":{"a":"1"},"data":"A1"},{"match":{"a":"x*"},"data":"AXSTAR"},{"match":{"a":"x1"},"data":"AX1"}]
 clear
+
+# A key is gone through from its first value, whatever came before it,
+# and a key that was left for one of its values is taken up again where
+# it was left, the star still to come
+add	{"a":"1","b":"1"}	A1B1
+add	{"a":"1","b":"2"}	A1B2
+add	{"a":"2","b":"1"}	A2B1
+add	{"a":"2","b":"2"}	A2B2
+add	{"a":"*","b":"1"}	ASB1
+add	{"a":"*","b":"*"}	ASBS
+add	{"a":"3"}	A3
+add	{"b":"2","c":"1"}	B2C1
+list	{}	[{"match":{"a":"1","b":"1"},"data":"A1B1"},{"match":{"a":"1","b":"2"},"data":"A1B2"},{"match":{"a":"2","b":"1"},"data":"A2B1"},{"match":{"a":"2","b":"2"},"data":"A2B2"},{"match":{"a":"3"},"data":"A3"},{"match":{"a":"*","b":"1"},"data":"ASB1"},{"match":{"a":"*","b":"*"},"data":"ASBS"},{"match":{"b":"2","c":"1"},"data":"B2C1"}]
+list	{"b":"2"}	[{"match":{"a":"1","b":"2"},"data":"A1B2"},{"match":{"a":"2","b":"2"},"data":"A2B2"},{"match":{"b":"2","c":"1"},"data":"B2C1"}]
+list	{"b":"*"}	[{"match":{"a":"1","b":"1"},"data":"A1B1"},{"match":{"a":"1","b":"2"},"data":"A1B2"},{"match":{"a":"2","b":"1"},"data":"A2B1"},{"match":{"a":"2","b":"2"},"data":"A2B2"},{"match":{"a":"*","b":"1"},"data":"ASB1"},{"match":{"a":"*","b":"*"},"data":"ASBS"},{"match":{"b":"2","c":"1"},"data":"B2C1"}]
+list	{"a":"*","b":"1"}	[{"match":{"a":"1","b":"1"},"data":"A1B1"},{"match":{"a":"2","b":"1"},"data":"A2B1"},{"match":{"a":"*","b":"1"},"data":"ASB1"}]
+list	{"a":"2"}	[{"match":{"a":"2","b":"1"},"data":"A2B1"},{"match":{"a":"2","b":"2"},"data":"A2B2"}]
+list	{"c":"1"}	[{"match":{"b":"2","c":"1"},"data":"B2C1"}]
+list	{"a":"*","b":"*"}	[{"match":{"a":"1","b":"1"},"data":"A1B1"},{"match":{"a":"1","b":"2"},"data":"A1B2"},{"match":{"a":"2","b":"1"},"data":"A2B1"},{"match":{"a":"2","b":"2"},"data":"A2B2"},{"match":{"a":"*","b":"1"},"data":"ASB1"},{"match":{"a":"*","b":"*"},"data":"ASBS"}]
+clear	{}		{"gex":true}
+
+# A glob that one key was asked for is not asked of the next key
+add	{"a":"1","c":"x*"}	A1
+add	{"a":"2","b":"q*","c":"x*"}	A2
+list	{"c":"x*"}	[{"match":{"a":"1","c":"x*"},"data":"A1"},{"match":{"a":"2","b":"q*","c":"x*"},"data":"A2"}]
+list	{"b":"q*"}	[{"match":{"a":"2","b":"q*","c":"x*"},"data":"A2"}]
+list	{}	[{"match":{"a":"1","c":"x*"},"data":"A1"},{"match":{"a":"2","b":"q*","c":"x*"},"data":"A2"}]
+clear	{}		{"gex":true}
+
+# Each key is gone through from its first glob
+add	{"a":"1","b":"x*"}	X
+add	{"a":"2","b":"y*"}	Y
+add	{"a":"3","b":"x*"}	X3
+list	{}	[{"match":{"a":"1","b":"x*"},"data":"X"},{"match":{"a":"2","b":"y*"},"data":"Y"},{"match":{"a":"3","b":"x*"},"data":"X3"}]
+list	{"b":"x*"}	[{"match":{"a":"1","b":"x*"},"data":"X"},{"match":{"a":"3","b":"x*"},"data":"X3"}]
+list	{"b":"y*"}	[{"match":{"a":"2","b":"y*"},"data":"Y"}]
+clear	{}		{"gex":true}
+
+# A key that was left for one of its globs is taken up again with the
+# glob that was asked for, and with its other globs and the star still to
+# come
+add	{"a":"x*"}	X
+add	{"a":"x*","b":"1"}	XB
+add	{"a":"y*","b":"1"}	YB
+add	{"a":"*","b":"1"}	SB
+add	{"a":"k","b":"1"}	KB
+add	{"a":"w*","b":"2"}	WB
+list	{"a":"x*"}	[{"match":{"a":"x*"},"data":"X"},{"match":{"a":"x*","b":"1"},"data":"XB"}]
+list	{}	[{"match":{"a":"k","b":"1"},"data":"KB"},{"match":{"a":"w*","b":"2"},"data":"WB"},{"match":{"a":"x*"},"data":"X"},{"match":{"a":"x*","b":"1"},"data":"XB"},{"match":{"a":"y*","b":"1"},"data":"YB"},{"match":{"a":"*","b":"1"},"data":"SB"}]
+list	{"b":"1"}	[{"match":{"a":"k","b":"1"},"data":"KB"},{"match":{"a":"x*","b":"1"},"data":"XB"},{"match":{"a":"y*","b":"1"},"data":"YB"},{"match":{"a":"*","b":"1"},"data":"SB"}]
+list	{"a":"*"}	[{"match":{"a":"k","b":"1"},"data":"KB"},{"match":{"a":"w*","b":"2"},"data":"WB"},{"match":{"a":"x*"},"data":"X"},{"match":{"a":"x*","b":"1"},"data":"XB"},{"match":{"a":"y*","b":"1"},"data":"YB"},{"match":{"a":"*","b":"1"},"data":"SB"}]
+list	{"a":"y*"}	[{"match":{"a":"y*","b":"1"},"data":"YB"}]
+list	{"a":"x*","b":"1"}	[{"match":{"a":"x*","b":"1"},"data":"XB"}]
+clear	{}		{"gex":true,"interval":true}
+
+# Exact values, then globs, then intervals, then the star, each with
+# patterns that add pairs to it
+add	{"n":"5","z":"1"}	N5
+add	{"n":"g*","z":"1"}	NG
+add	{"n":">5","z":"1"}	NI
+add	{"n":"*","z":"1"}	NS
+add	{"n":">5"}	I
+add	{"n":"<3","z":"2"}	NL
+list	{}	[{"match":{"n":"5","z":"1"},"data":"N5"},{"match":{"n":"g*","z":"1"},"data":"NG"},{"match":{"n":">5"},"data":"I"},{"match":{"n":">5","z":"1"},"data":"NI"},{"match":{"n":"<3","z":"2"},"data":"NL"},{"match":{"n":"*","z":"1"},"data":"NS"}]
+list	{"n":">5"}	[{"match":{"n":">5"},"data":"I"},{"match":{"n":">5","z":"1"},"data":"NI"}]
+list	{"n":"> 5"}	[{"match":{"n":">5"},"data":"I"},{"match":{"n":">5","z":"1"},"data":"NI"}]
+list	{"z":"1"}	[{"match":{"n":"5","z":"1"},"data":"N5"},{"match":{"n":"g*","z":"1"},"data":"NG"},{"match":{"n":">5","z":"1"},"data":"NI"},{"match":{"n":"*","z":"1"},"data":"NS"}]
+list	{"n":"g*"}	[{"match":{"n":"g*","z":"1"},"data":"NG"}]
+list	{"n":"*","z":"1"}	[{"match":{"n":"5","z":"1"},"data":"N5"},{"match":{"n":"g*","z":"1"},"data":"NG"},{"match":{"n":">5","z":"1"},"data":"NI"},{"match":{"n":"*","z":"1"},"data":"NS"}]
+list	{"n":"5"}	[{"match":{"n":"5","z":"1"},"data":"N5"}]
+clear
+
+# A key that is left is taken up again with as many pairs still asked for
+# as it was come to with, and then the keys after it
+add	{"a":"1","b":"1","c":"1"}	ABC
+add	{"b":"1","c":"1","d":"1"}	BCD
+add	{"b":"1","d":"2"}	BD
+add	{"b":"2","d":"2"}	B2D
+list	{"b":"1"}	[{"match":{"a":"1","b":"1","c":"1"},"data":"ABC"},{"match":{"b":"1","c":"1","d":"1"},"data":"BCD"},{"match":{"b":"1","d":"2"},"data":"BD"}]
+list	{"b":"1","d":"*"}	[{"match":{"b":"1","c":"1","d":"1"},"data":"BCD"},{"match":{"b":"1","d":"2"},"data":"BD"}]
+list	{"d":"2"}	[{"match":{"b":"1","d":"2"},"data":"BD"},{"match":{"b":"2","d":"2"},"data":"B2D"}]
+list	{}	[{"match":{"a":"1","b":"1","c":"1"},"data":"ABC"},{"match":{"b":"1","c":"1","d":"1"},"data":"BCD"},{"match":{"b":"1","d":"2"},"data":"BD"},{"match":{"b":"2","d":"2"},"data":"B2D"}]
+clear	{}		{"gex":true}
+
+# A key that is left is taken up again with its own globs, whichever key
+# was left before it
+add	{"a":"1","z":"1"}	A1Z
+add	{"a":"p*"}	AP
+add	{"b":"1","z":"1"}	B1Z
+add	{"b":"q*"}	BQ
+add	{"b":"r*"}	BR
+list	{}	[{"match":{"a":"1","z":"1"},"data":"A1Z"},{"match":{"a":"p*"},"data":"AP"},{"match":{"b":"1","z":"1"},"data":"B1Z"},{"match":{"b":"q*"},"data":"BQ"},{"match":{"b":"r*"},"data":"BR"}]
+list	{"b":"*"}	[{"match":{"b":"1","z":"1"},"data":"B1Z"},{"match":{"b":"q*"},"data":"BQ"},{"match":{"b":"r*"},"data":"BR"}]
+list	{"z":"1"}	[{"match":{"a":"1","z":"1"},"data":"A1Z"},{"match":{"b":"1","z":"1"},"data":"B1Z"}]
+clear	{}		{"gex":true}
+
+# A key that is not asked for is taken up again with every one of its
+# globs, though a key that was left before it was asked for one
+add	{"a":"1","b":"x*","c":"1"}	A1
+add	{"a":"2","aa":"1","b":"x*"}	A2
+add	{"a":"2","aa":"q*","b":"x*"}	A2Q
+add	{"a":"2","aa":"r*","b":"y*"}	A2R
+list	{"b":"x*"}	[{"match":{"a":"1","b":"x*","c":"1"},"data":"A1"},{"match":{"a":"2","aa":"1","b":"x*"},"data":"A2"},{"match":{"a":"2","aa":"q*","b":"x*"},"data":"A2Q"}]
+list	{"b":"y*"}	[{"match":{"a":"2","aa":"r*","b":"y*"},"data":"A2R"}]
+list	{"a":"2","b":"x*"}	[{"match":{"a":"2","aa":"1","b":"x*"},"data":"A2"},{"match":{"a":"2","aa":"q*","b":"x*"},"data":"A2Q"}]
+list	{}	[{"match":{"a":"1","b":"x*","c":"1"},"data":"A1"},{"match":{"a":"2","aa":"1","b":"x*"},"data":"A2"},{"match":{"a":"2","aa":"q*","b":"x*"},"data":"A2Q"},{"match":{"a":"2","aa":"r*","b":"y*"},"data":"A2R"}]
+clear

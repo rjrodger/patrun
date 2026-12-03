@@ -1,0 +1,202 @@
+# Get tests
+# Columns: operation	pattern (JSON)	data	expected
+# get gives the data held at exactly a pattern, or null. Only that very
+# pattern counts: not one that find would settle for, nor one that list
+# would give for it.
+
+# The pattern itself
+add	{"a":"1"}	A1
+add	{"a":"1","b":"2"}	A1B2
+add	{"b":"2"}	B2
+get	{"a":"1"}	A1
+get	{"a":"1","b":"2"}	A1B2
+get	{"b":"2","a":"1"}	A1B2
+get	{"b":"2"}	B2
+clear
+
+# Not a pattern with fewer pairs, which find gives
+add	{"a":"1"}	A1
+find	{"a":"1","b":"2"}	A1
+get	{"a":"1","b":"2"}	null
+get	{"a":"1","z":"9"}	null
+clear
+
+# Not a pattern with more pairs, which list gives
+add	{"a":"1","b":"2"}	A1B2
+list	{"a":"1"}	[{"match":{"a":"1","b":"2"},"data":"A1B2"}]
+get	{"a":"1"}	null
+get	{"b":"2"}	null
+get	{}	null
+clear
+
+# Not a pattern with another value, nor one with another key
+add	{"a":"1"}	A1
+get	{"a":"2"}	null
+get	{"a":"11"}	null
+get	{"a":""}	null
+get	{"b":"1"}	null
+clear
+
+# The empty pattern
+get	{}	null
+add	{}	ROOT
+add	{"a":"1"}	A1
+get	{}	ROOT
+get	{"a":"1"}	A1
+get	{"a":"2"}	null
+remove	{}
+get	{}	null
+get	{"a":"1"}	A1
+clear
+
+# An empty matcher holds nothing
+get	{"a":"1"}	null
+find	{"a":"1"}	null
+clear
+
+# A pattern that is removed, or added again with no data, holds nothing
+add	{"a":"1"}	A1
+add	{"a":"1","b":"2"}	A1B2
+add	{"c":"3"}	C3
+remove	{"a":"1"}
+add	{"c":"3"}	null
+get	{"a":"1"}	null
+get	{"c":"3"}	null
+get	{"a":"1","b":"2"}	A1B2
+add	{"a":"1"}	AGAIN
+get	{"a":"1"}	AGAIN
+clear
+
+# The data that was added last
+add	{"a":"1"}	FIRST
+add	{"a":"1"}	SECOND
+get	{"a":"1"}	SECOND
+clear
+
+# The star is asked for as the star: the pattern that has it
+add	{"a":"*"}	STAR
+add	{"a":"1"}	A1
+add	{"a":"*","b":"2"}	STAR-B2
+find	{"a":"7"}	STAR
+get	{"a":"7"}	null
+get	{"a":"*"}	STAR
+get	{"a":"1"}	A1
+get	{"a":"*","b":"2"}	STAR-B2
+get	{"a":"1","b":"2"}	null
+get	{"a":"*","b":"*"}	null
+clear
+
+# A star where the pattern has a value is another pattern
+add	{"a":"1","b":"2"}	A1B2
+list	{"a":"*","b":"2"}	[{"match":{"a":"1","b":"2"},"data":"A1B2"}]
+get	{"a":"*","b":"2"}	null
+get	{"a":"1","b":"*"}	null
+clear
+
+# Keys and values that name members of Object.prototype
+add	{"constructor":"toString"}	NAMES
+add	{"a":"__proto__"}	PROTO
+add	{"__proto__":"x"}	PROTO-KEY
+get	{"constructor":"toString"}	NAMES
+get	{"a":"__proto__"}	PROTO
+get	{"__proto__":"x"}	PROTO-KEY
+get	{"a":"constructor"}	null
+get	{"toString":"x"}	null
+get	{}	null
+clear
+
+# The empty string is a value, and is not a key
+add	{"a":""}	EMPTY
+get	{"a":""}	EMPTY
+get	{"a":"x"}	null
+get	{"":"x"}	null
+get	{"a":"","":"x"}	null
+clear	{}		{"order":["srv"]}
+
+# With a key order, the pairs come in any order
+add	{"cmd":"list","srv":"user"}	BOTH
+add	{"srv":"user"}	SRV
+add	{"cmd":"list"}	CMD
+get	{"cmd":"list","srv":"user"}	BOTH
+get	{"srv":"user","cmd":"list"}	BOTH
+get	{"srv":"user"}	SRV
+get	{"cmd":"list"}	CMD
+get	{"srv":"*"}	null
+clear	{}		{"gex":true}
+
+# With gex, the star is still the star
+add	{"a":"*"}	STAR
+add	{"a":"1"}	A1
+get	{"a":"*"}	STAR
+get	{"a":"1"}	A1
+get	{"a":"2"}	null
+clear	{}		{"gex":true}
+
+# A glob is asked for as itself, and not as a test of other values
+add	{"a":"x*"}	GLOB
+add	{"a":"x?"}	ONE
+add	{"a":"xy"}	XY
+add	{"a":"*"}	STAR
+find	{"a":"xz"}	ONE
+get	{"a":"xz"}	null
+get	{"a":"xy"}	XY
+get	{"a":"x*"}	GLOB
+get	{"a":"x?"}	ONE
+get	{"a":"*"}	STAR
+get	{"a":"y*"}	null
+get	{"a":"x*y"}	null
+clear	{}		{"gex":true}
+
+# A glob with an escape does not match its own text, and is still found
+add	{"a":"x**"}	ESCAPED-STAR
+add	{"a":"x*?"}	ESCAPED-MARK
+find	{"a":"x**"}	null
+find	{"a":"x*"}	ESCAPED-STAR
+get	{"a":"x**"}	ESCAPED-STAR
+get	{"a":"x*?"}	ESCAPED-MARK
+get	{"a":"x*"}	null
+get	{"a":"x?"}	null
+clear	{}		{"gex":true}
+
+# The glob that find passes over for a narrower one
+add	{"a":"x*"}	WIDE
+add	{"a":"x?"}	NARROW
+findexact	{"a":"x*"}	NARROW
+get	{"a":"x*"}	WIDE
+remove	{"a":"x?"}
+get	{"a":"x?"}	null
+get	{"a":"x*"}	WIDE
+clear
+
+# Without gex, a value with a star in it is an exact value
+add	{"a":"x*"}	TEXT
+add	{"a":"*"}	STAR
+get	{"a":"x*"}	TEXT
+get	{"a":"*"}	STAR
+get	{"a":"xy"}	null
+clear	{}		{"interval":true}
+
+# An interval is asked for by any of its spellings
+add	{"n":"[1,5]"}	ONE-TO-FIVE
+add	{"n":">10"}	OVER-TEN
+add	{"n":"3"}	THREE
+get	{"n":"[1,5]"}	ONE-TO-FIVE
+get	{"n":">=1&<=5"}	ONE-TO-FIVE
+get	{"n":"1..5"}	ONE-TO-FIVE
+get	{"n":"> 10"}	OVER-TEN
+get	{"n":"3"}	THREE
+get	{"n":"2"}	null
+get	{"n":"[1,6]"}	null
+get	{"n":">=10"}	null
+clear	{}		{"gex":true,"interval":true}
+
+# With both matchers on
+add	{"a":"x*","n":">10"}	GLOB-OVER
+add	{"a":"x*","n":"*"}	GLOB-STAR
+add	{"a":"xy","n":"11"}	EXACT
+get	{"a":"x*","n":">10"}	GLOB-OVER
+get	{"a":"x*","n":"(10,"}	null
+get	{"a":"x*","n":"*"}	GLOB-STAR
+get	{"a":"xy","n":"11"}	EXACT
+get	{"a":"x*","n":"11"}	null
+get	{"a":"xy","n":">10"}	null

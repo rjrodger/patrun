@@ -3,6 +3,61 @@
 What each release of the npm package changed. The Go module has its
 own list in [go/CHANGELOG.md](go/CHANGELOG.md).
 
+## 8.1.0
+
+A new method, `get`, and a `list` that looks up the exact values it is
+asked for. No answer of 8.0.0 changes.
+
+### Added
+
+- `get(pattern)` gives the data held at exactly a pattern, or `null`.
+  `find` answers for a subject, with the pattern that matches it best.
+  `get` asks what one pattern itself holds: not a pattern with fewer
+  pairs, which `find` would settle for, nor one with more, which `list`
+  would give. A glob and the `*` are asked for as themselves, and an
+  interval by any of its spellings. It goes down the tree by the
+  pattern's own pairs, as `add` does. An exact value is looked up,
+  however many values its key has: a pattern of exact values among
+  10,000 is got in about a millionth of a second. Like `find`, it
+  passes over the keys that come before each of the pattern's own, and
+  it looks for a glob or an interval among those of its key one at a
+  time. For what `add` would refuse, it answers `null`. See "Get the
+  data of one pattern" in the README.
+- [`spec/`](https://github.com/rjrodger/patrun/tree/master/spec)
+  defines `get`, with proofs that it gives what was last added at a
+  pattern, and that adding at one pattern leaves every other as it was.
+  It writes rows for `get` that both ports run.
+
+### Changed: what `list` costs
+
+`list` gives the same patterns in the same order. These are measured on
+Node 24.
+
+- An exact value that is asked for is looked up. 8.0.0 sorted every
+  value of the key and went through them all, so listing one pattern in
+  a matcher with 10,000 values of one key took 1.5 ms. It takes under a
+  millionth of a second, much as it does with 100 values. In a matcher
+  of 2,200 patterns with a `role` and a `cmd`, `list({ role: 'r7' })`
+  took 0.4 ms, and takes 0.05 ms. A glob or an interval that is asked
+  for is still looked for among those of its key, one at a time.
+- `list` works with any number of keys, and with a pattern of any
+  number of pairs. 8.0.0 called itself once for each key that some
+  pattern begins with, and for each pair of a pattern, and threw a
+  `RangeError` with a few thousand of either. A listing is now one
+  loop, which calls nothing to go down the tree or along it.
+- A glob that is asked for is not compiled, by `list`, by `remove`, or
+  by an `add` with no data. A glob is the same as another when its text
+  is. With `gex` on, 8.0.0 threw a `RangeError` for a glob of 130,000
+  characters. `list` now gives `[]` for it, and `remove` changes
+  nothing, as no pattern can have such a glob.
+- A branch of the tree whose patterns have too few pairs for those
+  asked for is not gone into, and a listing keeps one list of the pairs
+  on its way, where 8.0.0 copied it at every value. Listing every
+  pattern of 10,000 takes about a tenth less time.
+
+A key that is not asked for, or is asked for with `*`, still has each
+of its values gone into, as its patterns may be anywhere under them.
+
 ## 8.0.0
 
 `find` now answers by its documented rules in every case. A pattern

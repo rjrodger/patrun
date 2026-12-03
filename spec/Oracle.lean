@@ -9,8 +9,8 @@ definition says, against the rows that both ports share.
 
 * `oracle check DIR` reads every `.tsv` file in `DIR`, as the ports'
   runners do, and checks each `find`, `findexact`, `collect`,
-  `collectexact` and `list` row against the definition, for the key order
-  that the section's options give. A `refuse` row is an add that both
+  `collectexact`, `list` and `get` row against the definition, for the
+  key order that the section's options give. A `refuse` row is an add that both
   ports must refuse: it checks that the definition cannot take the
   pattern either, and that every `add` and `remove` row has a pattern it
   can take. Sections that turn on intervals, or that turn on gex and add
@@ -220,6 +220,11 @@ def checkSection (file : String) (order : KeyOrder) (rows : List Row) :
         if got != want then
           bad := bad ++ [s!"{at_}: expected {listJson want}, definition {listJson got}"]
       | .error e => bad := bad ++ [s!"{at_}: unreadable expectation: {e}"]
+    | "get" =>
+      checked := checked + 1
+      let got := showData (r.get pairs)
+      let want := row.data.getD "null"
+      if got != want then bad := bad ++ [s!"{at_}: expected {want}, definition {got}"]
     | _ => pure ()
   return (bad, checked)
 
@@ -427,7 +432,10 @@ def genSection (id : Nat) (order : KeyOrder) (compete : Bool) : Gen (List String
     out := out ++ [row "find" (canon s) (showData (r.find (subjectOf s))),
       row "findexact" (canon s) (showData (r.findExact s)),
       row "collect" (canon s) (collectJson (r.collect (subjectOf s))),
-      row "collectexact" (canon s) (collectJson (r.collectExact s))]
+      row "collectexact" (canon s) (collectJson (r.collectExact s)),
+      -- The same pairs as a pattern: get asks for that pattern itself,
+      -- and a star among them for the pattern that has the star.
+      row "get" (canon s) (showData (r.get s))]
   -- Where several patterns have the same keys, findexact must choose
   -- among them for the base's pairs at those keys.
   if compete then
@@ -460,6 +468,10 @@ def genSection (id : Nat) (order : KeyOrder) (compete : Bool) : Gen (List String
     out := out ++ [row "find" (canon s) (showData (r.find (subjectOf s))),
       row "collect" (canon s) (collectJson (r.collect (subjectOf s)))]
   out := out ++ [row "list" [] (listJson (r.list []))]
+  -- Every pattern that was added, now that some hold nothing. These rows
+  -- draw nothing, so the rows before and after them are as they were.
+  for (p, _) in named do
+    out := out ++ [row "get" p (showData (r.get p))]
   return out
 
 /-- How many sections draw their patterns at random and have no key

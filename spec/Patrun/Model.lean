@@ -691,6 +691,65 @@ theorem list_spec {r : Router α} (hr : r.Valid) (part : Pattern) :
     · exact h
     · exact absurd h hk
 
+/-! ## get -/
+
+/-- get: the data held at the canonical pattern of some pairs. Pairs that
+cannot make a pattern, as one of them has the empty string for its key,
+hold nothing: both ports answer that there is no data, and raise no
+error. -/
+def get (r : Router α) (pairs : List (Key × Val)) : Option α :=
+  if keyed pairs then r.table (canon r.order pairs) else none
+
+/-- get answers as the definition says, for pairs that can make a
+pattern. -/
+theorem get_spec (r : Router α) {pairs : List (Key × Val)}
+    (hk : keyed pairs = true) :
+    Got r.table (canon r.order pairs) (r.get pairs) := by
+  simp [Got, get, hk]
+
+/-- Pairs that cannot make a pattern hold nothing. -/
+theorem get_refused (r : Router α) {pairs : List (Key × Val)}
+    (hk : keyed pairs = false) : r.get pairs = none := by
+  simp [get, hk]
+
+/-- What is added at a pattern is what get then gives for it: the data,
+or nothing when no data was added. -/
+theorem get_add_same (r : Router α) {pairs : List (Key × Val)} (d : Option α)
+    (hk : keyed pairs = true) : (r.add pairs d).get pairs = d := by
+  simp [get, hk, table_add r d hk, Table.add]
+
+/-- A pattern that is removed holds nothing. -/
+theorem get_remove_same (r : Router α) {pairs : List (Key × Val)}
+    (hk : keyed pairs = true) : (r.remove pairs).get pairs = none :=
+  get_add_same r none hk
+
+/-- An add at one pattern leaves what get gives for every other. -/
+theorem get_add_other (r : Router α) {pairs other : List (Key × Val)}
+    (d : Option α) (hk : keyed pairs = true)
+    (hne : canon r.order other ≠ canon r.order pairs) :
+    (r.add pairs d).get other = r.get other := by
+  simp [get, table_add r d hk, Table.add, hne]
+
+/-- A pattern contains itself as a partial pattern: at a star, it has the
+key. -/
+theorem contains_self (p : Pattern) : p.Contains p := by
+  intro kv hkv
+  split
+  · exact List.mem_map_of_mem hkv
+  · exact hkv
+
+/-- A pattern that holds data is listed for itself, with that data: get
+gives what list gives for the pattern, of the patterns that contain it,
+at the pattern itself. -/
+theorem get_mem_list {r : Router α} (hr : r.Valid) {pairs : List (Key × Val)}
+    {d : α} (h : r.get pairs = some d) :
+    (canon r.order pairs, d) ∈ r.list (canon r.order pairs) := by
+  by_cases hk : keyed pairs = true
+  · simp only [get, hk, ↓reduceIte] at h
+    exact ((list_spec hr (canon r.order pairs)).1 _ _).mpr
+      ⟨canon_canonical hk, h, contains_self _⟩
+  · simp [get, hk] at h
+
 end Router
 
 end Patrun

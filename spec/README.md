@@ -18,7 +18,7 @@ seconds.
 
 | File | What it holds |
 | --- | --- |
-| `Patrun/Basic.lean` | The definition: patterns, key orders, subjects, matching, the order of `find`, and what `find`, `findexact`, collect, exact collect and `list` answer |
+| `Patrun/Basic.lean` | The definition: patterns, key orders, subjects, matching, the order of `find`, and what `find`, `findexact`, collect, exact collect, `list` and `get` answer |
 | `Patrun/Order.lean` | That a key order is a strict order of all keys, that the order of `find` is strict and total on the patterns that match a subject, so `find` and `findexact` each have one answer, that it puts the narrower of two patterns first, and what a key order decides |
 | `Patrun/Model.lean` | The model, a key order and a list of the patterns that hold data, with a proof for each operation |
 | `Oracle.lean` | `oracle check DIR` and `oracle rows` |
@@ -88,6 +88,13 @@ come whole numbers first, in numeric order, then the other values as
 text, then the star. A whole number is written in digits with no leading
 zero.
 
+**`get(pattern)`** answers the data that the pattern itself holds, or
+nothing. Only that very pattern counts: not one that matches its pairs,
+as `find` would match a subject with them, nor one that has them among
+others, as `list` would give. So a star is asked for as the star: the
+answer is the data of the pattern that has it. Pairs that cannot make a
+pattern, as one has the empty string for its key, hold nothing.
+
 So that where a pattern comes can be given as a list of strings, the
 definition gives each key a **label**: `0` and then as many `1`s as its
 place for a key that the key order names, and `1` and then the key for
@@ -131,8 +138,16 @@ Each of these holds for every key order.
 - `FindExact.none_of_empty_key`: `findexact` finds nothing for a subject
   that has a value for the empty string.
 - `Router.find_spec`, `findExact_spec`, `collect_spec`,
-  `collectExact_spec`, `list_spec`: the model answers as defined, for any
-  valid router.
+  `collectExact_spec`, `list_spec`, `get_spec`: the model answers as
+  defined, for any valid router.
+- `Router.get_add_same`, `Router.get_remove_same`,
+  `Router.get_add_other`: `get` gives what was last added at a pattern,
+  nothing once it is removed, and an add at one pattern leaves what
+  `get` gives for every other.
+- `Router.get_mem_list`: a pattern that holds data is among those that
+  `list` gives for it, with that data.
+- `Router.get_refused`: pairs with the empty string as a key hold
+  nothing.
 - `Router.add_valid`, `Router.table_add`: `add` and `remove` keep a router
   valid and change its table as defined.
 - `Router.add_order`: they leave it the key order it was made with.
@@ -199,16 +214,16 @@ fails if that file differs from the committed one.
 sections that turn on intervals, and those that turn on gex and add a
 glob. A star alone is not a glob, so a section with gex on whose only
 special value is the star is checked. It checks each `find`,
-`findexact`, `collect`, `collectexact` and `list` row against the
-definition. A `refuse` row is an add that both ports must refuse: it
+`findexact`, `collect`, `collectexact`, `list` and `get` row against
+the definition. A `refuse` row is an add that both ports must refuse: it
 checks that the definition cannot take that pattern either, and that it
 can take the pattern of every `add` and `remove` row. A section is
 checked for the key order that its options give, and a key order that
-no matcher can be made with is reported. All 426 of the hand-written
+no matcher can be made with is reported. All 496 of the hand-written
 rows it covers agree.
 
 `oracle rows` writes `test/data/spec.tsv`: 100 sections of patterns and
-subjects, 4,511 rows to check, with the answers the definition gives. A
+subjects, 5,705 rows to check, with the answers the definition gives. A
 pattern's value is the star one time in three, and keys and values such
 as `constructor` and `toString` are among the rest. Subjects and partial
 patterns now and then have the empty string as a key, and some sections
@@ -217,7 +232,9 @@ and 10 are among the rest, which come in one order as numbers and in the
 other as text. Patterns are added in the order they are drawn, and are
 left holding nothing both by `remove` and by an `add` with no data, some
 of them patterns that were never added. Every other section runs with
-gex on, where the star must mean the same.
+gex on, where the star must mean the same. The pairs of each subject are
+also asked for as a pattern, with `get`, and so is every pattern that
+was added, once some of them have been left holding nothing.
 
 The first 60 sections draw their patterns at random and have no key
 order. They seldom have two patterns with as many pairs that match one

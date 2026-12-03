@@ -222,6 +222,15 @@ def Listing (o : KeyOrder) (t : Table α) (part : Pattern) (es : List (Pattern �
   (∀ p d, (p, d) ∈ es ↔ p.Canonical o ∧ t p = some d ∧ p.Contains part) ∧
   es.Pairwise (fun a b => a.1.listKey o < b.1.listKey o)
 
+/-- What get answers for a pattern: the data that the pattern itself
+holds, and nothing when it holds none. Only that very pattern counts. A
+pattern that matches its pairs, as find would match a subject with them,
+does not, nor does one that contains them, as list would give. So a
+star, here, is the star: get asks for the pattern that has it, and not
+for one with any value at that key. -/
+def Got (t : Table α) (p : Pattern) (a : Option α) : Prop :=
+  a = t p
+
 end
 
 end Patrun

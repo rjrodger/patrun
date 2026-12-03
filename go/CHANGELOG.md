@@ -3,6 +3,54 @@
 What each release of the Go module changed. The npm package has its
 own list in [CHANGELOG.md](../CHANGELOG.md).
 
+## 0.3.0
+
+A new method, `Get`, and a `List` that looks up the exact values it is
+asked for. No answer of 0.2.0 changes.
+
+```sh
+go get github.com/rjrodger/patrun/go@v0.3.0
+```
+
+### Added
+
+- `Get(pattern)` gives the data held at exactly a pattern, and whether
+  the pattern holds any. `Find` answers for a query, with the pattern
+  that matches it best. `Get` asks what one pattern itself holds: not a
+  pattern with fewer pairs, which `Find` would settle for, nor one with
+  more, which `List` would give. A glob and the `*` are asked for as
+  themselves, and an interval by any of its spellings. It goes down the
+  tree by the pattern's own pairs, as `Add` does. An exact value is
+  looked up, however many values its key has. Like `Find`, it passes
+  over the keys that come before each of the pattern's own, and it
+  looks for a glob or an interval among those of its key one at a time.
+  It only reads the matcher, so goroutines may call it at once, and it
+  does not panic: `nil`, and a map with the empty string as a key, hold
+  nothing. See "Get the data of one pattern" in the README.
+- [`spec/`](https://github.com/rjrodger/patrun/tree/master/spec)
+  defines `Get`, and writes rows for it that both ports run.
+
+### Changed: what `List` costs
+
+`List` gives the same patterns in the same order.
+
+- An exact value that is asked for is looked up. 0.2.0 sorted every
+  value of the key and went through them all, and copied two maps at
+  every value. Listing one pattern in a matcher of 10,000 took 2 ms,
+  and takes under a millionth of a second. A glob or an interval that
+  is asked for is still looked for among those of its key, one at a
+  time.
+- `List` follows the patterns that share no key in a loop, and keeps
+  one list of the pairs on its way. Listing every pattern of 10,000
+  takes about half the time.
+- A glob that is asked for is not compiled, by `List`, by `Remove`, by
+  `Get`, or by an `Add` with no data.
+- A branch of the tree whose patterns have too few pairs for those
+  asked for is not gone into.
+
+A key that is not asked for, or is asked for with `*`, still has each
+of its values gone into, as its patterns may be anywhere under them.
+
 ## 0.2.0
 
 The first version that `go get` can install:
