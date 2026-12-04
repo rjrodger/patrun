@@ -13,7 +13,6 @@
 
 const Fs = require('node:fs')
 const Path = require('node:path')
-const Os = require('node:os')
 const ChildProcess = require('node:child_process')
 const { test } = require('node:test')
 const assert = require('node:assert')
@@ -665,7 +664,7 @@ function normal(v) {
 // and anything else as fmt prints it.
 test('the Go examples give what the pages say', { skip: !hasGo() && 'go is not installed' }, () => {
   const bodies = []
-  let main = []
+  const main = []
   for (const page of checkedPages()) {
     let previous = null
     for (const fence of fences(fill(page.markdown))) {
