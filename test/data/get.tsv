@@ -49,7 +49,7 @@ get	{}	null
 get	{"a":"1"}	A1
 clear
 
-# An empty matcher holds nothing
+# An empty router holds nothing
 get	{"a":"1"}	null
 find	{"a":"1"}	null
 clear

@@ -40,7 +40,7 @@ list	{"a":"constructor"}	[{"match":{"a":"constructor"},"data":"C"}]
 list	{"a":"__proto__"}	[{"match":{"a":"__proto__"},"data":"P"}]
 clear
 
-# The values are stored in the matcher only, so a second matcher without
+# The values are stored in the router only, so a second router without
 # them finds nothing for them
 add	{"a":"1"}	A2
 find	{"a":"__proto__"}	null

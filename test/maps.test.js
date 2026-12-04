@@ -2,7 +2,7 @@
 'use strict'
 
 // What may be a pattern or a query: only a map, never null, and no key of
-// a pattern is the empty string. And what the matcher keeps for itself has
+// a pattern is the empty string. And what the router keeps for itself has
 // no Object.prototype behind it. Shared cases for both ports are in
 // data/keys.tsv; these need JavaScript.
 
@@ -583,7 +583,7 @@ describe('maps', function () {
   })
 
   it('members-added-to-object-prototype', async () => {
-    // Other code may add members to Object.prototype. The matcher's own
+    // Other code may add members to Object.prototype. The router's own
     // objects do not inherit from it, so it answers as it would without
     // them, whether they were added before or after its patterns.
     var work = `
@@ -729,7 +729,7 @@ describe('maps', function () {
     assert.deepStrictEqual(asked[7], [null, [], []])
     assert.deepStrictEqual(clean[4].slice(-3, -1), [null, null])
 
-    // A list has nothing at an index past its end, and the matcher reads
+    // A list has nothing at an index past its end, and the router reads
     // nothing there: such a read finds a member of that name that
     // Object.prototype has been given.
     var indexes = `

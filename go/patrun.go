@@ -6,7 +6,7 @@
 // When multiple patterns match, the most specific (most keys matched) wins.
 // Patterns that match equally many keys are ranked by their keys in
 // alphabetical order, and then an exact value ranks before "*". Options.Order
-// names keys that come before the others in that order of keys.
+// names keys that come before the others in that key order.
 //
 // A pattern is a map that is not nil, and none of its keys is the empty
 // string. Add and Remove panic if given anything else. A query may be any
@@ -17,7 +17,7 @@
 // String and ToJSON only read it, so any number of goroutines may call
 // them at once. Add and Remove change it, and must not run at the same
 // time as any other call: add the patterns first and then share the
-// matcher, or guard it with a sync.RWMutex.
+// router, or guard it with a sync.RWMutex.
 package patrun
 
 import (
@@ -69,9 +69,9 @@ type Options struct {
 	Gex      bool
 	Interval bool
 
-	// Order names the keys that come first in the matcher's order of keys,
-	// in the order given. Every other key comes after them, in the order of
-	// strings. With none, the order of keys is the order of strings.
+	// Order names the keys that come first in the router's key order, in
+	// the order given. Every other key comes after them, in the order of
+	// strings. With none, the key order is the order of strings.
 	//
 	// This is the order in which a pattern's keys are laid out in the tree,
 	// so it is the order that decides between patterns with as many pairs:
@@ -80,16 +80,20 @@ type Options struct {
 	Order []string
 }
 
-// ListEntry is one result from List.
+// ListEntry is one result from List: a pattern with the data it holds.
 type ListEntry struct {
 	Match map[string]string
 	Data  string
 }
 
-// keymap is the internal trie node.
+// Entry is ListEntry, by the name that the TypeScript port and the
+// definition in spec/ give it: PatrunEntry and Entry.
+type Entry = ListEntry
+
+// keymap is the internal tree node.
 type keymap struct {
 	k string                  // current key name
-	v map[string]*keymap      // value -> sub-trie (exact matches)
+	v map[string]*keymap      // value -> sub-tree (exact matches)
 	s *keymap                 // skip path (patterns without this key)
 	g map[string][]MatchValue // gex/interval matchers per key
 	d *string                 // data stored here (nil = no data)
@@ -104,7 +108,7 @@ type keymap struct {
 	m int
 }
 
-// Patrun is the main pattern matcher.
+// Patrun is the router: the patterns, and the data that each holds.
 type Patrun struct {
 	top      *keymap
 	matchers []Matcher
@@ -113,10 +117,14 @@ type Patrun struct {
 	place map[string]int
 }
 
+// Router is Patrun, by the name that the TypeScript port and the
+// definition in spec/ give it: PatrunRouter and Router.
+type Router = Patrun
+
 // New creates a new Patrun instance with the given options.
 //
 // It panics if Options.Order names the empty string, which is not a key, or
-// names a key twice. An order of keys is written in the program, so one that
+// names a key twice. A key order is written in the program, so one that
 // cannot be meant is a mistake in it, as a pattern that Add cannot take is.
 // The order is copied: a change to the slice afterwards changes nothing.
 func New(opts ...Options) *Patrun {
@@ -152,8 +160,8 @@ func New(opts ...Options) *Patrun {
 	return p
 }
 
-// keyLess reports whether key a comes before key b in the matcher's order
-// of keys: the keys that Options.Order names first, in its order, and then
+// keyLess reports whether key a comes before key b in the router's key
+// order: the keys that Options.Order names first, in its order, and then
 // every other key in the order of strings.
 func (p *Patrun) keyLess(a, b string) bool {
 	if p.place != nil {
@@ -171,21 +179,21 @@ func (p *Patrun) Top() *keymap {
 	return p.top
 }
 
-// mustPattern panics unless pat can be a pattern: a map that is not nil,
+// mustPattern panics unless pattern can be one: a map that is not nil,
 // with no key that is the empty string.
-func mustPattern(op string, pat map[string]string) {
-	if pat == nil {
+func mustPattern(op string, pattern map[string]string) {
+	if pattern == nil {
 		panic("patrun: " + op + ": the pattern must be a map, not nil")
 	}
-	if _, has := pat[""]; has {
+	if _, has := pattern[""]; has {
 		panic("patrun: " + op + ": the pattern must not have the empty string as a key")
 	}
 }
 
-// sortedKeys returns the keys of a pattern in the matcher's order of keys.
-func (p *Patrun) sortedKeys(pat map[string]string) []string {
-	keys := make([]string, 0, len(pat))
-	for k := range pat {
+// sortedKeys returns the keys of a pattern in the router's key order.
+func (p *Patrun) sortedKeys(pattern map[string]string) []string {
+	keys := make([]string, 0, len(pattern))
+	for k := range pattern {
 		keys = append(keys, k)
 	}
 	if p.place == nil {
@@ -232,10 +240,10 @@ func (p *Patrun) askValue(key, fix string) MatchValue {
 // its data. It makes nothing. At each of the pattern's keys, the keys of
 // the tree that come before it, which the pattern lacks, are passed over
 // along the skip path.
-func (p *Patrun) locate(pat map[string]string) *keymap {
+func (p *Patrun) locate(pattern map[string]string) *keymap {
 	km := p.top
 
-	for _, key := range p.sortedKeys(pat) {
+	for _, key := range p.sortedKeys(pattern) {
 		for km != nil && km.v != nil && p.keyLess(km.k, key) {
 			km = km.s
 		}
@@ -244,7 +252,7 @@ func (p *Patrun) locate(pat map[string]string) *keymap {
 			return nil
 		}
 
-		fix := pat[key]
+		fix := pattern[key]
 
 		if mv := p.askValue(key, fix); mv != nil {
 			var node *keymap
@@ -272,25 +280,25 @@ func (p *Patrun) locate(pat map[string]string) *keymap {
 // for it.
 //
 // It panics if the pattern is nil or has the empty string as a key, as
-// http.ServeMux.Handle does for a pattern that it cannot take. The matcher
+// http.ServeMux.Handle does for a pattern that it cannot take. The router
 // is then left as it was.
-func (p *Patrun) Add(pat map[string]string, data *string) *Patrun {
-	mustPattern("Add", pat)
+func (p *Patrun) Add(pattern map[string]string, data *string) *Patrun {
+	mustPattern("Add", pattern)
 
 	if data == nil {
-		if km := p.locate(pat); km != nil {
+		if km := p.locate(pattern); km != nil {
 			km.d = nil
 		}
 		return p
 	}
 
-	keys := p.sortedKeys(pat)
+	keys := p.sortedKeys(pattern)
 
 	km := p.top
 
 	for i := 0; i < len(keys); {
 		key := keys[i]
-		fix := pat[key]
+		fix := pattern[key]
 
 		mv := p.matchValue(key, fix)
 
@@ -529,7 +537,7 @@ type pending struct {
 
 // find returns the data of the most specific pattern that matches the query:
 // the one with the most key/value pairs. Patterns with equally many pairs
-// are ranked by their keys in the matcher's order of keys, which is
+// are ranked by their keys in the router's key order, which is
 // alphabetical unless Options.Order names keys to come first, then by an
 // exact value over a matcher's value, then by the matchers' values in their
 // own order, a glob before an interval and the narrower of two globs or two
@@ -675,10 +683,10 @@ func (p *Patrun) find(query map[string]string, exact bool, collect bool) (*strin
 // node, as Add would reach it, so a pattern that was never added changes
 // nothing. Like Add, it panics if the pattern is nil or has the empty string
 // as a key.
-func (p *Patrun) Remove(pat map[string]string) {
-	mustPattern("Remove", pat)
+func (p *Patrun) Remove(pattern map[string]string) {
+	mustPattern("Remove", pattern)
 
-	if km := p.locate(pat); km != nil {
+	if km := p.locate(pattern); km != nil {
 		km.d = nil
 	}
 }
@@ -690,74 +698,75 @@ func (p *Patrun) Remove(pat map[string]string) {
 //
 // What cannot be a pattern holds nothing: for nil, and for a map with the
 // empty string as a key, it returns nil and false, and does not panic.
-func (p *Patrun) Get(pat map[string]string) (*string, bool) {
-	if pat == nil {
+func (p *Patrun) Get(pattern map[string]string) (*string, bool) {
+	if pattern == nil {
 		return nil, false
 	}
-	if _, has := pat[""]; has {
+	if _, has := pattern[""]; has {
 		return nil, false
 	}
 
-	if km := p.locate(pat); km != nil && km.d != nil {
+	if km := p.locate(pattern); km != nil && km.d != nil {
 		return km.d, true
 	}
 	return nil, false
 }
 
-// List returns the patterns that hold data and have every pair of a filter.
-// The values of a key come in ranking order: the exact values, in the order
-// of listedValues, then the matchers' values, the globs and then the
-// intervals, each in their own order, and then the star.
+// List returns the patterns that hold data and have every pair of a partial
+// pattern. The values of a key come in ranking order: the exact values, in
+// the order of listedValues, then the matchers' values, the globs and then
+// the intervals, each in their own order, and then the star.
 //
-// A value of the filter is had exactly, or is "*", which asks only that a
-// pattern has the key. It is never a test of other values: x* asks for the
-// glob x* itself, and not for values that x* would take. An interval is
-// asked for by any of its spellings. An empty/nil filter returns all. A
-// filter with the empty string as a key returns none: no pattern has such a
-// pair.
-func (p *Patrun) List(pat map[string]string) []ListEntry {
-	if pat == nil {
-		pat = map[string]string{}
+// A value of the partial pattern is had exactly, or is "*", which asks only
+// that a pattern has the key. It is never a test of other values: x* asks
+// for the glob x* itself, and not for values that x* would take. An interval
+// is asked for by any of its spellings. An empty or nil partial pattern
+// returns all. One with the empty string as a key returns none: no pattern
+// has such a pair.
+func (p *Patrun) List(part map[string]string) []ListEntry {
+	if part == nil {
+		part = map[string]string{}
 	}
 
 	var acc []ListEntry
 
-	if _, has := pat[""]; has {
+	if _, has := part[""]; has {
 		return acc
 	}
 
-	// The empty pattern has no pairs, so it has every pair of a filter only
-	// when the filter has none.
-	if len(pat) == 0 && p.top.d != nil {
+	// The empty pattern has no pairs, so it has every pair of a partial
+	// pattern only when that has none.
+	if len(part) == 0 && p.top.d != nil {
 		acc = append(acc, ListEntry{
 			Match: map[string]string{},
 			Data:  *p.top.d,
 		})
 	}
 
-	l := lister{p: p, pat: pat, acc: acc}
-	l.descend(p.top, len(pat))
+	l := lister{p: p, part: part, acc: acc}
+	l.descend(p.top, len(part))
 	return l.acc
 }
 
 // lister is one listing.
 type lister struct {
-	p   *Patrun
-	pat map[string]string
-	acc []ListEntry
+	p    *Patrun
+	part map[string]string
+	acc  []ListEntry
 
 	// The pairs on the way to the node that is being listed, laid end to
 	// end. One slice serves the whole listing: a pair is put on it for the
 	// patterns that have it, and taken off after them.
 	path []string
 
-	// A value of the filter that a matcher takes, as the matcher's value,
-	// by key, or nil if none takes it. It is made when a key that has
+	// A value of the partial pattern that a matcher takes, as the matcher's
+	// value, by key, or nil if none takes it. It is made when a key that has
 	// matchers' values is first come to, as most listings need none.
 	asked map[string]MatchValue
 }
 
-// askedValue returns the matcher's value for the filter's value of a key.
+// askedValue returns the matcher's value for the partial pattern's value of
+// a key.
 func (l *lister) askedValue(key, fix string) MatchValue {
 	mv, made := l.asked[key]
 	if !made {
@@ -771,10 +780,10 @@ func (l *lister) askedValue(key, fix string) MatchValue {
 }
 
 // value lists the patterns that have a value of a key. missing is how many
-// of the filter's pairs are still to come after this one.
+// of the partial pattern's pairs are still to come after this one.
 func (l *lister) value(key, val string, next *keymap, missing int) {
-	// No pattern from the node on has as many pairs as the filter still
-	// asks for, going by the reach that Add noted on the node: the most
+	// No pattern from the node on has as many pairs as the partial pattern
+	// still asks for, going by the reach that Add noted on the node: the most
 	// pairs that a pattern has from there on, along the skip path too.
 	if next == nil || next.m < missing {
 		return
@@ -822,20 +831,20 @@ func (l *lister) every(km *keymap, key string, missing int) {
 func (l *lister) descend(km *keymap, missing int) {
 	for ; km != nil && km.v != nil; km = km.s {
 		// No pattern from here on, along the path either, has as many
-		// pairs as the filter still asks for.
+		// pairs as the partial pattern still asks for.
 		if km.m < missing {
 			return
 		}
 
 		key := km.k
-		want, has := l.pat[key]
+		want, has := l.part[key]
 
 		switch {
-		// A key that the filter lacks may have any value.
+		// A key that the partial pattern lacks may have any value.
 		case !has:
 			l.every(km, key, missing)
 
-		// A star in the filter asks only that a pattern has the key.
+		// A star in the partial pattern asks only that a pattern has the key.
 		case want == star:
 			l.every(km, key, missing-1)
 

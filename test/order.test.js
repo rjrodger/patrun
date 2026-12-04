@@ -1,7 +1,7 @@
 /* Copyright (c) 2026 Richard Rodger and other contributors, MIT License */
 'use strict'
 
-// The order option: the keys that come first in a matcher's order of keys.
+// The order option: the keys that come first in a router's key order.
 // Shared cases for both ports are in data/order.tsv, and the rows that the
 // definition generates are in data/spec.tsv; these need JavaScript.
 
@@ -32,7 +32,7 @@ function isolated(code) {
   return JSON.parse(run.stdout)
 }
 
-// The message of the TypeError that making a matcher throws.
+// The message of the TypeError that making a router throws.
 function refusal(custom) {
   try {
     Patrun(custom)
@@ -161,7 +161,7 @@ describe('order', function () {
   })
 
   it('order-is-read-once', async () => {
-    // The order is the one the matcher was made with. Changing the array
+    // The order is the one the router was made with. Changing the array
     // afterwards changes nothing.
     var order = ['srv']
     var pm = Patrun({ order: order })
@@ -185,7 +185,7 @@ describe('order', function () {
     pm1.add({ cmd: 'list' }, 'CMD').add({ srv: 'user' }, 'SRV')
     assert.equal(pm1.find({ cmd: 'list', srv: 'user' }), 'SRV')
 
-    // The option and each key are read once, when the matcher is made.
+    // The option and each key are read once, when the router is made.
     var reads = { order: 0, keys: 0 }
     var named = ['srv', 'role']
     var counted = new Proxy(named, {
@@ -304,7 +304,7 @@ describe('order', function () {
   })
 
   it('every-order-of-adding', async () => {
-    // The tree depends on the patterns and the order of keys, and not on
+    // The tree depends on the patterns and the key order, and not on
     // the order in which the patterns were added, or their keys written.
     var patterns = [
       [{ srv: 'user' }, 'P0'],
@@ -357,7 +357,7 @@ describe('order', function () {
   })
 
   it('order-with-matchers', async () => {
-    // The order of keys is the same with gex and intervals on. At one key,
+    // The key order is the same with gex and intervals on. At one key,
     // an exact value still comes before a glob or an interval, and those
     // before the star.
     var pm = Patrun({ gex: true, interval: true, order: ['srv', 'n'] })
@@ -411,7 +411,7 @@ describe('order', function () {
     assert.equal(pm.find({ cmd: 'list', srv: 'user' }), '<SRV>')
 
     // A customizer may change the pattern it is given. The keys it adds
-    // take their places in the matcher's order.
+    // take their places in the router's order.
     function tagging(pat) {
       pat.srv = 'user'
     }
@@ -490,8 +490,8 @@ describe('order', function () {
   })
 
   it('order-against-a-model', async () => {
-    // A matcher with an order answers as a plain model of the rule does:
-    // more pairs first, then the keys in the matcher's order, then an
+    // A router with an order answers as a plain model of the rule does:
+    // more pairs first, then the keys in the router's order, then an
     // exact value before the star. Keys and orders are drawn at random,
     // among them keys outside the Basic Multilingual Plane, which sort by
     // code point, and names of members of Object.prototype.
@@ -528,7 +528,7 @@ describe('order', function () {
     ]
     var values = ['1', '2', 'x']
 
-    // By code point, as the matcher orders keys that are not named.
+    // By code point, as the router orders keys that are not named.
     function codecmp(a, b) {
       var ca = Array.from(a)
       var cb = Array.from(b)

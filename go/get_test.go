@@ -55,7 +55,7 @@ func TestGet(t *testing.T) {
 		expect(pm, map[string]string{"b": "2", "c": "3"}, "<none>")
 		expect(pm, map[string]string{"z": "1"}, "<none>")
 
-		// An empty matcher holds nothing, not even at the empty pattern.
+		// An empty router holds nothing, not even at the empty pattern.
 		expect(New(), map[string]string{}, "<none>")
 		expect(New(), map[string]string{"a": "1"}, "<none>")
 	})
@@ -166,8 +166,9 @@ func TestGet(t *testing.T) {
 }
 
 // A full listing, with nothing asked for, walks the whole tree. What List
-// gives for a filter must be the patterns of the full listing that have
-// every pair of the filter, in the same order, however List reaches them.
+// gives for a partial pattern must be the patterns of the full listing
+// that have every pair of it, in the same order, however List reaches
+// them.
 func TestListAgainstFullListing(t *testing.T) {
 	keys := []string{"a", "b", "c", "srv", "cmd"}
 	vals := []string{"x", "y", "xy", "1", "2", "10", "*", "x*", "?y", "x?",
@@ -229,7 +230,7 @@ func TestListAgainstFullListing(t *testing.T) {
 
 		// Whether a pattern's value is the one asked for: the same text,
 		// or a matcher's value that is the same, as an interval is by any
-		// of its spellings. A matcher of one pattern tells.
+		// of its spellings. A router of one pattern tells.
 		same := func(key, held, asked string) bool {
 			if held == asked {
 				return true
@@ -242,12 +243,12 @@ func TestListAgainstFullListing(t *testing.T) {
 		}
 
 		for q := 0; q < 10; q++ {
-			filter := randomMap(3)
+			part := randomMap(3)
 			if rnd.Intn(3) == 0 && len(all) > 0 {
-				filter = map[string]string{}
+				part = map[string]string{}
 				for k, v := range all[rnd.Intn(len(all))].Match {
 					if rnd.Intn(4) != 0 {
-						filter[k] = v
+						part[k] = v
 					}
 				}
 			}
@@ -255,7 +256,7 @@ func TestListAgainstFullListing(t *testing.T) {
 			var want []ListEntry
 			for _, e := range all {
 				has := true
-				for k, asked := range filter {
+				for k, asked := range part {
 					v, ok := e.Match[k]
 					if !ok || (asked != "*" && !same(k, v, asked)) {
 						has = false
@@ -267,46 +268,46 @@ func TestListAgainstFullListing(t *testing.T) {
 				}
 			}
 
-			got := pm.List(filter)
+			got := pm.List(part)
 			checked++
 			listed += len(got)
 
 			if show(got) != show(want) {
 				t.Fatalf("%+v: List(%v)\n  expected %s\n  got      %s\n  of       %s",
-					opts, filter, show(want), show(got), show(all))
+					opts, part, show(want), show(got), show(all))
 			}
 
-			// Get gives the data of the one pattern that has the filter's
-			// pairs and no others, with a star where the filter has one.
+			// Get gives the data of the one pattern that has the partial
+			// pattern's pairs and no others, with a star where that has one.
 			var exact *ListEntry
 			for i := range want {
 				e := &want[i]
-				if len(e.Match) != len(filter) {
+				if len(e.Match) != len(part) {
 					continue
 				}
 				stars := true
-				for k, asked := range filter {
+				for k, asked := range part {
 					if (asked == "*") != (e.Match[k] == "*") {
 						stars = false
 					}
 				}
 				if stars {
 					if exact != nil {
-						t.Fatalf("%+v: two patterns are %v: %s", opts, filter, show(want))
+						t.Fatalf("%+v: two patterns are %v: %s", opts, part, show(want))
 					}
 					exact = e
 				}
 			}
 
-			res, ok := pm.Get(filter)
+			res, ok := pm.Get(part)
 			if exact == nil {
 				if ok {
-					t.Fatalf("%+v: Get(%v) expected none, got %q of %s", opts, filter, *res, show(all))
+					t.Fatalf("%+v: Get(%v) expected none, got %q of %s", opts, part, *res, show(all))
 				}
 			} else {
 				held++
 				if !ok || *res != exact.Data {
-					t.Fatalf("%+v: Get(%v) expected %q of %s", opts, filter, exact.Data, show(all))
+					t.Fatalf("%+v: Get(%v) expected %q of %s", opts, part, exact.Data, show(all))
 				}
 			}
 		}

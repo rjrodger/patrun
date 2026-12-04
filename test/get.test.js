@@ -45,7 +45,7 @@ describe('get', function () {
     assert.equal(pm.get({ c: true }), null)
     assert.equal(pm.get({ z: 1 }), null)
 
-    // An empty matcher holds nothing, not even at the empty pattern.
+    // An empty router holds nothing, not even at the empty pattern.
     assert.equal(Patrun().get({}), null)
     assert.equal(Patrun().get({ a: 1 }), null)
   })

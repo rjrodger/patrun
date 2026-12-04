@@ -118,7 +118,7 @@ describe('builtin-names', function () {
     assert.deepStrictEqual(res.others, Array(8).fill(null))
   })
 
-  it('values-are-not-shared-between-matchers', async () => {
+  it('values-are-not-shared-between-routers', async () => {
     var res = isolated(`
       var one = Patrun()
       one.add({ a: '1' }, 'ONE')

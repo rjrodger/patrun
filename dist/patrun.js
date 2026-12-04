@@ -16,12 +16,12 @@ const funcproto = Function.prototype;
 // is stored in the tree as a value like any other, and is never a
 // matcher's, so it means the same with or without gex.
 const STAR = '*';
-// Nothing that the matcher keeps for itself inherits from Object.prototype,
+// Nothing that the router keeps for itself inherits from Object.prototype,
 // so no lookup inside it can find a member that other code has added there.
 // A map keyed by the values or keys of patterns, with no prototype. Every
 // string is then an ordinary key, __proto__ and constructor among them: a
 // lookup never finds an inherited member, and a store never reaches
-// Object.prototype or any other object outside the matcher.
+// Object.prototype or any other object outside the router.
 function strmap() {
     return Object.create(null);
 }
@@ -63,17 +63,17 @@ function kind(val, object) {
                     ? object
                     : 'a ' + typeof val;
 }
-function pairsof(pat, what, keycmp) {
-    if (!ismap(pat)) {
+function pairsof(pattern, what, keycmp) {
+    if (!ismap(pattern)) {
         if (null === what)
             return void 0;
         throw new TypeError('patrun: ' +
             what +
             ': the pattern must be a map (an object literal, or an object with' +
             ' no prototype), not ' +
-            kind(pat, 'an object with a prototype of its own'));
+            kind(pattern, 'an object with a prototype of its own'));
     }
-    var names = Object.keys(pat);
+    var names = Object.keys(pattern);
     if (-1 < names.indexOf('')) {
         if (null === what)
             return void 0;
@@ -84,7 +84,7 @@ function pairsof(pat, what, keycmp) {
     var keys = [];
     var vals = strmap();
     for (var i = 0; i < names.length; i++) {
-        var val = pat[names[i]];
+        var val = pattern[names[i]];
         if (null == val)
             continue;
         var txt = text(val);
@@ -104,7 +104,7 @@ function pairsof(pat, what, keycmp) {
     keys.sort(keycmp);
     return { keys: keys, fixes: keys.map((key) => vals[key]) };
 }
-// A matcher's order of keys, from its order option: the keys that the
+// A router's key order, from its order option: the keys that the
 // option names come first, in the order it gives them, and every other key
 // after them, in the order of strings. With no option that is the order of
 // strings alone.
@@ -156,7 +156,7 @@ function keyorder(first) {
                 : (0, matchers_1.codecmp)(a, b);
     };
 }
-// A member of a value that comes from outside the matcher, such as an
+// A member of a value that comes from outside the router, such as an
 // option or the find of a customizer: its own, or one that it inherits, but
 // never one from Object.prototype or Function.prototype, which other code
 // may have added to.
@@ -247,7 +247,7 @@ function ranked(valmap, missing) {
 // No values. It is shared, and never changed.
 const NONE = [];
 function Patrun(custom) {
-    // The matcher itself is an ordinary object, as callers hold it. Every
+    // The router itself is an ordinary object, as callers hold it. Every
     // member that it is used by is its own.
     var self = {};
     var top = newnode();
@@ -258,7 +258,7 @@ function Patrun(custom) {
     if (member(custom, 'interval')) {
         matchers.push(new matchers_1.IntervalMatcher());
     }
-    // The order of keys, which is fixed for the life of the matcher.
+    // The key order, which is fixed for the life of the router.
     var keycmp = keyorder(member(custom, 'order'));
     // Provide internal search order structure
     self.top = function () {
@@ -368,14 +368,14 @@ function Patrun(custom) {
         }
         return keymap;
     }
-    self.add = function (pat, data) {
+    self.add = function (pattern, data) {
         // What cannot be a pattern is refused before a customizer sees it.
-        pairsof(pat, 'add', keycmp);
+        pairsof(pattern, 'add', keycmp);
         // An ordinary object, as a customizer may read it and change it.
-        pat = { ...pat };
-        var customizer = 'function' === typeof custom ? custom.call(self, pat, data) : null;
+        pattern = { ...pattern };
+        var customizer = 'function' === typeof custom ? custom.call(self, pattern, data) : null;
         // The pairs to store, as the customizer left them.
-        var pairs = pairsof(pat, 'add', keycmp);
+        var pairs = pairsof(pattern, 'add', keycmp);
         var keys = pairs.keys;
         var fixes = pairs.fixes;
         // No data, which is null or undefined: the pattern is left holding
@@ -458,12 +458,28 @@ function Patrun(custom) {
         }
         return self;
     };
+    // The data of the most specific pattern that matches the query and has
+    // every key of it: find with exact.
+    self.findExact = function (query) {
+        return self.find(query, true);
+    };
+    // The earlier spelling of findExact.
     self.findexact = function (query) {
         return self.find(query, true);
     };
+    // The data of every pattern that matches the query, a pattern before
+    // those that add pairs to it: find with collect.
+    self.collect = function (query) {
+        return self.find(query, false, true);
+    };
+    // The data of every pattern that matches the query and has every key
+    // of it, in the order of find: find with exact and collect.
+    self.collectExact = function (query) {
+        return self.find(query, true, true);
+    };
     // Find the data of the most specific pattern that matches the query:
     // the one with the most key/value pairs. Patterns with equally many pairs
-    // are ranked by their keys in the matcher's order of keys, which is
+    // are ranked by their keys in the router's key order, which is
     // alphabetical unless the order option names keys to come first, then by
     // an exact value over a matcher's value, then by the matchers' values in
     // their own order, a glob before an interval and the narrower of two
@@ -597,10 +613,10 @@ function Patrun(custom) {
     // Leave a pattern holding nothing. The pattern's own node is looked for,
     // as add would reach it, so a pattern that was never added changes
     // nothing. A customizer's remove function may keep the data.
-    self.remove = function (pat) {
-        var pairs = pairsof(pat, 'remove', keycmp);
+    self.remove = function (pattern) {
+        var pairs = pairsof(pattern, 'remove', keycmp);
         var node = locate(pairs.keys, pairs.fixes);
-        if (node && void 0 !== node.d && (!node.r || node.r(pat, node.d))) {
+        if (node && void 0 !== node.d && (!node.r || node.r(pattern, node.d))) {
             delete node.d;
         }
     };
@@ -617,8 +633,8 @@ function Patrun(custom) {
     // keys that come before each of the pattern's own are passed over along
     // the skip trail, as find passes over them, and a matcher's value is
     // looked for among those of its key one at a time.
-    self.get = function (pat) {
-        var pairs = pairsof(pat, null, keycmp);
+    self.get = function (pattern) {
+        var pairs = pairsof(pattern, null, keycmp);
         var node = pairs && locate(pairs.keys, pairs.fixes);
         return node && void 0 !== node.d ? node.d : null;
     };
@@ -639,18 +655,18 @@ function Patrun(custom) {
     // its key or a value that is not a string, a number or a boolean, lists
     // nothing. With exact, only the patterns that have no other keys than
     // the partial pattern's are listed.
-    self.list = function (pat, exact) {
+    self.list = function (part, exact) {
         // The values asked for, by key, and how many there are.
         var asked = strmap();
         var count = 0;
-        if (null != pat) {
-            if (!ismap(pat))
+        if (null != part) {
+            if (!ismap(part))
                 return [];
-            var names = Object.keys(pat);
+            var names = Object.keys(part);
             if (-1 < names.indexOf(''))
                 return [];
             for (var ni = 0; ni < names.length; ni++) {
-                var askedval = pat[names[ni]];
+                var askedval = part[names[ni]];
                 if (null == askedval)
                     continue;
                 var askedtxt = text(askedval);
@@ -956,8 +972,8 @@ function Patrun(custom) {
     // The tree as JSON text, indented as JSON.stringify would with indent: a
     // number of spaces, or a string of spaces and tabs.
     //
-    // JSON.stringify itself calls the toJSON of a matcher that it comes to,
-    // with the key that the matcher is the value of: the name of a member,
+    // JSON.stringify itself calls the toJSON of a router that it comes to,
+    // with the key that the router is the value of: the name of a member,
     // the place in an array, or the empty string. A key is not an indent, so
     // a string that is not blank is not taken for one, and the text is then
     // written with none.
@@ -1018,7 +1034,7 @@ function Patrun(custom) {
 function make(custom) {
     return new Patrun(custom);
 }
-// The module is the function that makes a matcher. It is also its own
+// The module is the function that makes a router. It is also its own
 // default member, so that a default import finds it however the importing
 // code was compiled.
 if ('undefined' !== typeof module) {

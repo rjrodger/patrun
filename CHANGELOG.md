@@ -5,16 +5,38 @@ own list in [go/CHANGELOG.md](go/CHANGELOG.md).
 
 ## Unreleased
 
-One name for what `find` is asked about: a query. No answer changes.
+One set of names, shared with the Go module and the definition in
+[`spec/`](https://github.com/rjrodger/patrun/tree/master/spec). No
+answer changes.
+
+### Added
+
+- `findExact(query)`, `collect(query)` and `collectExact(query)`, by the
+  names that the Go module and `spec/` give them. Each answers as `find`
+  does with its flags: `find(query, true)`, `find(query, false, true)`
+  and `find(query, true, true)`. The flags still work, and so does
+  `findexact`, the earlier spelling of `findExact`.
 
 ### Changed
 
 - What `find` is asked about is called a **query**: in the README, in
-  the types, and in
-  [`spec/`](https://github.com/rjrodger/patrun/tree/master/spec), where
-  `Subject` is now `Query`. It was called a subject here, while the Go
-  module's documents called it a query. The type is `PatrunQuery`, and
-  the entries below say subject as they did when they were written.
+  the types, and in `spec/`, where `Subject` is now `Query`. It was
+  called a subject here, while the Go module's documents called it a
+  query. The type is `PatrunQuery`, and the entries below say subject as
+  they did when they were written.
+- What `patrun()` makes is called a **router**, as its type,
+  `PatrunRouter`, has called it. The README and `spec/` mostly called it
+  a matcher, which is now only what reads a glob or an interval. The
+  order of a router's keys is its **key order**, and what it builds is
+  its **tree**. The entries below say matcher as they did when they were
+  written.
+- The definition in `spec/` takes the ports' names: `Val` is now
+  `Value`, and `Got` is now `Get`. A pattern with its data is an
+  `Entry`. No statement and no proof changes.
+- The functions name a pattern `pattern`, where they said `pat`. What
+  `list` is asked is named `part`, as `spec/` and the Go module name
+  it. It was `pat` in the function and `partial` in the types. The
+  documents still call it a partial pattern. No call changes.
 
 ### Deprecated
 

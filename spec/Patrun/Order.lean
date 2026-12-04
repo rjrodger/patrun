@@ -5,8 +5,8 @@ import Patrun.Basic
 
 `Before` is a strict order, and it is total on the patterns that match
 any one query, so the answer of find is unique. The answers of
-findexact are unique too. All of it holds for every key order that a
-matcher can have.
+findExact are unique too. All of it holds for every key order that a
+router can have.
 -/
 
 namespace Patrun
@@ -232,7 +232,7 @@ theorem Before.iff_rank_lt {o : KeyOrder} {p p' : Pattern} (h : p.length = p'.le
   · exact fun hr => Or.inr ⟨h, hr⟩
 
 /-- The star's mark in `rank` tells a star from an exact value. -/
-theorem star_iff_of_mark_eq {a b : Val}
+theorem star_iff_of_mark_eq {a b : Value}
     (h : (if a = star then "1" else "0") = (if b = star then "1" else "0")) :
     a = star ↔ b = star := by
   by_cases ha : a = star <;> by_cases hb : b = star <;> simp_all
@@ -319,17 +319,17 @@ theorem eq_nil_of_nil_contains {p' : Pattern} (h : Pattern.Contains [] p') : p' 
 
 /-- In a pattern whose keys ascend, the first key comes before the key of
 every later pair. -/
-theorem lt_of_mem_tail {o : KeyOrder} {a : Key × Val} {p : Pattern}
+theorem lt_of_mem_tail {o : KeyOrder} {a : Key × Value} {p : Pattern}
     (hp : Pattern.Ascending o (a :: p)) : ∀ kv ∈ p, o.label a.1 < o.label kv.1 :=
   (List.pairwise_cons.mp hp).1
 
-theorem Pattern.Ascending.tail {o : KeyOrder} {a : Key × Val} {p : Pattern}
+theorem Pattern.Ascending.tail {o : KeyOrder} {a : Key × Value} {p : Pattern}
     (hp : Pattern.Ascending o (a :: p)) : p.Ascending o :=
   (List.pairwise_cons.mp hp).2
 
 /-- If the first key of a pattern comes before every key of another, the
 pattern contains the other by its later pairs alone. -/
-theorem contains_tail {o : KeyOrder} {a : Key × Val} {p p' : Pattern}
+theorem contains_tail {o : KeyOrder} {a : Key × Value} {p p' : Pattern}
     (h : Pattern.Contains (a :: p) p') (hlt : ∀ kv ∈ p', o.label a.1 < o.label kv.1) :
     Pattern.Contains p p' := by
   intro kv hkv
@@ -355,7 +355,7 @@ theorem contains_tail {o : KeyOrder} {a : Key × Val} {p p' : Pattern}
 
 /-- If a pattern contains another whose first key is not its own first
 key, its first key comes before the other's. -/
-theorem first_key_lt {o : KeyOrder} {a b : Key × Val} {p p' : Pattern}
+theorem first_key_lt {o : KeyOrder} {a b : Key × Value} {p p' : Pattern}
     (hp : Pattern.Ascending o (a :: p)) (h : Pattern.Contains (a :: p) (b :: p'))
     (hk : b.1 ≠ a.1) : o.label a.1 < o.label b.1 := by
   have hb := h b (by simp)
@@ -372,7 +372,7 @@ theorem first_key_lt {o : KeyOrder} {a b : Key × Val} {p p' : Pattern}
 /-- What a pattern contains of another, pair by pair from the front: with
 the same first key, the rest contains the rest, and otherwise the rest
 contains all of the other. -/
-theorem contains_cons {o : KeyOrder} {a b : Key × Val} {p p' : Pattern}
+theorem contains_cons {o : KeyOrder} {a b : Key × Value} {p p' : Pattern}
     (hp : Pattern.Ascending o (a :: p)) (hp' : Pattern.Ascending o (b :: p'))
     (h : Pattern.Contains (a :: p) (b :: p')) :
     (b.1 = a.1 ∧ Pattern.Contains p p') ∨ (b.1 ≠ a.1 ∧ Pattern.Contains p (b :: p')) := by
@@ -462,7 +462,7 @@ the narrower of two patterns. Between two patterns with as many pairs,
 the first pair at which they differ decides. If its keys differ, the
 pattern whose key comes first in the key order is first, and this is all
 that a key order changes. If its key is the same, the pattern with an
-exact value there comes before the one with the star. So a matcher that
+exact value there comes before the one with the star. So a router that
 is told which key comes first prefers, of two patterns with as many
 pairs, the one that has that key. -/
 
@@ -478,7 +478,7 @@ theorem rank_append (o : KeyOrder) (l p : Pattern) :
 
 /-- Of two patterns with as many pairs that begin with the same pairs,
 the one whose next key comes first in the key order comes first. -/
-theorem Before.of_key_lt {o : KeyOrder} (l : Pattern) {a b : Key × Val} {p p' : Pattern}
+theorem Before.of_key_lt {o : KeyOrder} (l : Pattern) {a b : Key × Value} {p p' : Pattern}
     (hlen : p.length = p'.length) (h : o.lt a.1 b.1) :
     Before o (l ++ a :: p) (l ++ b :: p') := by
   refine Or.inr ⟨by simp [hlen], ?_⟩
@@ -490,7 +490,7 @@ theorem Before.of_key_lt {o : KeyOrder} (l : Pattern) {a b : Key × Val} {p p' :
 /-- Of two patterns with as many pairs that begin with the same pairs and
 have the same next key, the one with an exact value for it comes before
 the one with the star, in every key order. -/
-theorem Before.of_exact_star {o : KeyOrder} (l : Pattern) {k : Key} {v : Val}
+theorem Before.of_exact_star {o : KeyOrder} (l : Pattern) {k : Key} {v : Value}
     {p p' : Pattern} (hlen : p.length = p'.length) (hv : v ≠ star) :
     Before o (l ++ (k, v) :: p) (l ++ (k, star) :: p') := by
   refine Or.inr ⟨by simp [hlen], ?_⟩
@@ -502,7 +502,7 @@ theorem Before.of_exact_star {o : KeyOrder} (l : Pattern) {k : Key} {v : Val}
 
 /-- A pattern that has the key that the key order names first has it as
 its first key. -/
-theorem first_key_of_first_named {k : Key} {rest : KeyOrder} {a : Key × Val} {p : Pattern}
+theorem first_key_of_first_named {k : Key} {rest : KeyOrder} {a : Key × Value} {p : Pattern}
     (hp : Pattern.Ascending (k :: rest) (a :: p)) (hk : k ∈ Pattern.keys (a :: p)) :
     a.1 = k := by
   simp only [Pattern.keys, List.map_cons, List.mem_cons, List.mem_map] at hk
@@ -556,7 +556,7 @@ theorem Find.unique {o : KeyOrder} {t : Table α} {q : Query} {a b : Option α}
         exact hp.2.1.symm.trans hp'.2.1
       · exact absurd (hp'b p d hp (Ne.symm hp'p)) (hpb p' e hp' hp'p).asymm
 
-/-- findexact has one answer. -/
+/-- findExact has one answer. -/
 theorem FindExact.unique {o : KeyOrder} {t : Table α} {q : Query} {a b : Option α}
     (ha : FindExact o t q a) (hb : FindExact o t q b) : a = b := by
   cases a with
@@ -580,7 +580,7 @@ theorem FindExact.unique {o : KeyOrder} {t : Table α} {q : Query} {a b : Option
       · exact absurd (hp'b p d hp hpc (Ne.symm hp'p)) (hpb p' e hp' hp'c hp'p).asymm
 
 /-! The empty string is not a key of any pattern, so a query's value
-for it makes no difference to find, and leaves findexact with nothing. -/
+for it makes no difference to find, and leaves findExact with nothing. -/
 
 /-- A pattern that is a candidate for one query is a candidate for any
 other that has the same values at every key but the empty string. -/
@@ -607,7 +607,7 @@ theorem Find.congr {o : KeyOrder} {t : Table α} {q q' : Query}
 
 /-- No canonical pattern covers a query that has a value for the empty
 string. -/
-theorem not_covers_of_empty_key {o : KeyOrder} {p : Pattern} {q : Query} {v : Val}
+theorem not_covers_of_empty_key {o : KeyOrder} {p : Pattern} {q : Query} {v : Value}
     (hp : p.Canonical o) (hq : q "" = some v) : ¬ Covers p q := by
   intro hc
   have hk := hc "" v hq
@@ -615,9 +615,9 @@ theorem not_covers_of_empty_key {o : KeyOrder} {p : Pattern} {q : Query} {v : Va
   obtain ⟨kv, hkv, hkey⟩ := hk
   exact hp.2 kv hkv hkey
 
-/-- findexact finds nothing for a query that has a value for the empty
+/-- findExact finds nothing for a query that has a value for the empty
 string. -/
-theorem FindExact.none_of_empty_key {o : KeyOrder} {t : Table α} {q : Query} {v : Val}
+theorem FindExact.none_of_empty_key {o : KeyOrder} {t : Table α} {q : Query} {v : Value}
     (hq : q "" = some v) : FindExact o t q none :=
   fun _ _ hp' => not_covers_of_empty_key hp'.1 hq
 

@@ -1,18 +1,18 @@
 /-!
 # The definition
 
-What a patrun matcher answers, for patterns whose values are exact
-strings or the star, which takes any value. The matchers that a matcher
+What a patrun router answers, for patterns whose values are exact
+strings or the star, which takes any value. The matchers that a router
 can be given besides, globs and intervals, are outside it.
 
 The definition says what the right answer is, as relations over the
-table of patterns that hold data, and not how to compute it. A matcher
+table of patterns that hold data, and not how to compute it. A router
 is a function from patterns to the data each holds, if any, whatever the
 order in which the patterns were added. `Patrun.Model` computes the same
 answers and proves that they are the ones defined here.
 
-A matcher may be told which keys come first: its key order. Every answer
-that depends on an order of keys is defined for the matcher's own.
+A router may be told which keys come first: its key order. Every answer
+that depends on a key order is defined for the router's own.
 -/
 
 namespace Patrun
@@ -22,22 +22,22 @@ abbrev Key := String
 
 /-- A value. The TypeScript port converts a pattern's values to strings
 when it stores them, and the Go port takes strings. -/
-abbrev Val := String
+abbrev Value := String
 
 /-- The star: the pattern value that takes any value. A pair with it asks
 only that the query has a value for the key. No pattern can ask for the
 star's own text as an exact value. -/
-def star : Val := "*"
+def star : Value := "*"
 
 /-- A pattern: key/value pairs. -/
-abbrev Pattern := List (Key × Val)
+abbrev Pattern := List (Key × Value)
 
-/-- A key order: the keys that a matcher is told come first, in the order
-they are to come. A matcher has one from when it is made, and it never
-changes. A matcher that is told nothing has the empty one. -/
+/-- A key order: the keys that a router is told come first, in the order
+they are to come. A router has one from when it is made, and it never
+changes. A router that is told nothing has the empty one. -/
 abbrev KeyOrder := List Key
 
-/-- A key order that a matcher can be made with: it names no key twice,
+/-- A key order that a router can be made with: it names no key twice,
 and it does not name the empty string, which is not a key. Both ports
 refuse any other. What follows gives every list of keys a meaning, the
 first place of a key counting, and needs no more of a key order than
@@ -51,10 +51,10 @@ def KeyOrder.place : KeyOrder → Key → Option Nat
   | [], _ => none
   | a :: rest, k => if k = a then some 0 else (KeyOrder.place rest k).map (· + 1)
 
-/-- The order of keys under a key order. The keys that it names come in
-the order it names them, and before every other key. The other keys come
-in the order of their text, which is the order of all keys when the key
-order names none. -/
+/-- When one key comes before another in a key order. The keys that it
+names come in the order it names them, and before every other key. The
+other keys come in the order of their text, which is the whole order
+when the key order names none. -/
 def KeyOrder.lt (o : KeyOrder) (a b : Key) : Prop :=
   match o.place a, o.place b with
   | some i, some j => i < j
@@ -73,18 +73,18 @@ def KeyOrder.label (o : KeyOrder) (k : Key) : String :=
   | some i => String.mk ('0' :: List.replicate i '1')
   | none => String.mk ('1' :: k.data)
 
-/-- The keys of a pattern ascend strictly, in the order of keys that a
-key order gives. Each key then appears once, and two such patterns with
-the same pairs are the same list. -/
+/-- The keys of a pattern ascend strictly in a key order. Each key then
+appears once, and two such patterns with the same pairs are the same
+list. -/
 def Pattern.Ascending (o : KeyOrder) (p : Pattern) : Prop :=
   p.Pairwise (fun a b => o.label a.1 < o.label b.1)
 
 /-- A pattern is canonical for a key order when its keys ascend strictly
 in that order and none of them is the empty string, which is not a key.
 The definition speaks only of the patterns that are canonical for the
-matcher's key order: a pattern added in any order of keys is stored as
-its canonical form, and one that has the empty string as a key cannot be
-added at all. Both ports refuse it. -/
+router's key order: a pattern added with its keys in any order is stored
+as its canonical form, and one that has the empty string as a key cannot
+be added at all. Both ports refuse it. -/
 def Pattern.Canonical (o : KeyOrder) (p : Pattern) : Prop :=
   p.Ascending o ∧ ∀ kv ∈ p, kv.1 ≠ ""
 
@@ -95,10 +95,10 @@ def Pattern.keys (p : Pattern) : List Key :=
 /-- What find is asked about: the value a query has for each key, if
 any. The README says which of a JavaScript object's properties give
 values. A query may have a value for the empty string. No pattern has
-that key, so find never asks for it (`Find.congr`), and findexact, which
+that key, so find never asks for it (`Find.congr`), and findExact, which
 needs a pattern with every key of the query, finds nothing
 (`FindExact.none_of_empty_key`). -/
-abbrev Query := Key → Option Val
+abbrev Query := Key → Option Value
 
 /-- A pattern matches a query when the query has a value for the key
 of every pair of the pattern, and that value is the pair's unless the
@@ -119,15 +119,18 @@ def Pattern.rank (o : KeyOrder) (p : Pattern) : List String :=
 
 /-- The order in which find prefers patterns. More pairs come first, and
 a pair with the star counts as a pair. Patterns with as many pairs come
-in the order of `rank`, which is where the matcher's key order counts.
+in the order of `rank`, which is where the router's key order counts.
 Two distinct patterns that match the same query always come in one
 order or the other, as `Before.total` shows, so no order of adding is
 needed to break a tie. -/
 def Before (o : KeyOrder) (p p' : Pattern) : Prop :=
   p'.length < p.length ∨ (p.length = p'.length ∧ p.rank o < p'.rank o)
 
-/-- The state of a matcher: the data, if any, held at each pattern. -/
+/-- The state of a router: the data, if any, held at each pattern. -/
 abbrev Table (α : Type) := Pattern → Option α
+
+/-- An entry: a pattern with the data it holds. `list` gives entries. -/
+abbrev Entry (α : Type) := Pattern × α
 
 section
 
@@ -155,7 +158,7 @@ value for. -/
 def Covers (p : Pattern) (q : Query) : Prop :=
   ∀ k v, q k = some v → k ∈ p.keys
 
-/-- What findexact answers: the data of the candidate that covers the
+/-- What findExact answers: the data of the candidate that covers the
 query, so that its keys are exactly the query's, and that comes
 before every other such candidate, or nothing when there is none. The
 others can differ from it only in where they have the star. -/
@@ -164,23 +167,23 @@ def FindExact (o : KeyOrder) (t : Table α) (q : Query) : Option α → Prop
       ∀ p' e, Candidate o t q p' e → Covers p' q → p' ≠ p → Before o p p'
   | none => ∀ p' e, Candidate o t q p' e → ¬ Covers p' q
 
-/-- What find answers with `collect` and without `exact`: the data of
-every candidate, in the order of `rank`, where a pattern whose pairs
-begin another's comes first. This is the order in which both ports walk
-their trees, which they build in the matcher's key order. -/
+/-- What collect answers: the data of every candidate, in the order of
+`rank`, where a pattern whose pairs begin another's comes first. This is
+the order in which both ports walk their trees, which they build in the
+router's key order. -/
 def Collect (o : KeyOrder) (t : Table α) (q : Query) (ds : List α) : Prop :=
-  ∃ ps : List (Pattern × α),
+  ∃ ps : List (Entry α),
     ps.map (·.2) = ds ∧
     (∀ p d, (p, d) ∈ ps ↔ Candidate o t q p d) ∧
     ps.Pairwise (fun a b => a.1.rank o < b.1.rank o)
 
-/-- What find answers with both `exact` and `collect`: the data of every
-candidate that covers the query, in the order of `rank`. These are the
-patterns among which findexact picks the first. They have the same keys,
-the query's, and so as many pairs, so that for them the order of `rank`
-is the order of find, as `Before.iff_rank_lt` shows. -/
+/-- What collectExact answers: the data of every candidate that covers
+the query, in the order of `rank`. These are the patterns among which
+findExact picks the first. They have the same keys, the query's, and so
+as many pairs, so that for them the order of `rank` is the order of
+find, as `Before.iff_rank_lt` shows. -/
 def CollectExact (o : KeyOrder) (t : Table α) (q : Query) (ds : List α) : Prop :=
-  ∃ ps : List (Pattern × α),
+  ∃ ps : List (Entry α),
     ps.map (·.2) = ds ∧
     (∀ p d, (p, d) ∈ ps ↔ Candidate o t q p d ∧ Covers p q) ∧
     ps.Pairwise (fun a b => a.1.rank o < b.1.rank o)
@@ -195,7 +198,7 @@ def Pattern.Contains (p part : Pattern) : Prop :=
   ∀ kv ∈ part, if kv.2 = star then kv.1 ∈ p.keys else kv ∈ p
 
 /-- A whole number: a value written in digits, with no leading zero. -/
-def isWhole (v : Val) : Bool :=
+def isWhole (v : Value) : Bool :=
   !v.isEmpty && v.all Char.isDigit && (v == "0" || v.front != '0')
 
 /-- Where a value comes among the values of one key in `list`: whole
@@ -203,7 +206,7 @@ numbers first, in numeric order, then the other values as text, and the
 star last, as it ranks. Of two whole numbers the shorter is the smaller,
 and two of one length compare as text, so a whole number is placed by
 its length, written as that many marks, and then by its text. -/
-def valueKey (v : Val) : List String :=
+def valueKey (v : Value) : List String :=
   if v = star then ["2", "", v]
   else if isWhole v then ["0", "".pushn '0' v.length, v]
   else ["1", "", v]
@@ -218,7 +221,7 @@ def Pattern.listKey (o : KeyOrder) (p : Pattern) : List String :=
 /-- What list answers for a partial pattern: every canonical pattern
 that holds data and contains it, with its data, in the order of
 `listKey`. The partial pattern's own pairs may come in any order. -/
-def Listing (o : KeyOrder) (t : Table α) (part : Pattern) (es : List (Pattern × α)) : Prop :=
+def Listing (o : KeyOrder) (t : Table α) (part : Pattern) (es : List (Entry α)) : Prop :=
   (∀ p d, (p, d) ∈ es ↔ p.Canonical o ∧ t p = some d ∧ p.Contains part) ∧
   es.Pairwise (fun a b => a.1.listKey o < b.1.listKey o)
 
@@ -228,7 +231,7 @@ pattern that matches its pairs, as find would match a query with them,
 does not, nor does one that contains them, as list would give. So a
 star, here, is the star: get asks for the pattern that has it, and not
 for one with any value at that key. -/
-def Got (t : Table α) (p : Pattern) (a : Option α) : Prop :=
+def Get (t : Table α) (p : Pattern) (a : Option α) : Prop :=
   a = t p
 
 end

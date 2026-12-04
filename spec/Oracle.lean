@@ -54,7 +54,7 @@ def readRows (text : String) : List Row :=
       }
 
 /-- The pairs of a JSON object whose values are strings. -/
-def pairsOf (json : Json) : Except String (List (Key × Val)) :=
+def pairsOf (json : Json) : Except String (List (Key × Value)) :=
   match json with
   | .obj kvs => kvs.toList.mapM fun (k, v) =>
       match v with
@@ -64,7 +64,7 @@ def pairsOf (json : Json) : Except String (List (Key × Val)) :=
 
 /-- The pairs of a row's pattern. Both runners read a pattern they cannot
 parse as `{}`. -/
-def rowPairs (row : Row) : List (Key × Val) :=
+def rowPairs (row : Row) : List (Key × Value) :=
   match Json.parse row.pat >>= pairsOf with
   | .ok pairs => pairs
   | .error _ => []
@@ -90,7 +90,7 @@ def optsOf (row : Row) : Opts :=
     { gex := on "gex", interval := on "interval", order }
   | _ => {}
 
-/-- Whether a matcher can be made with a key order, as `KeyOrder.Valid`
+/-- Whether a router can be made with a key order, as `KeyOrder.Valid`
 defines it. A key that is not a string is read as the empty string,
 which no key order can name. -/
 def validOrder (o : KeyOrder) : Bool :=
@@ -109,7 +109,7 @@ def sections (rows : List Row) : List (Opts × List Row) :=
 
 /-- Whether a value is a glob to the gex matcher: it has a `*` or a `?`,
 and is not the star alone, which is the definition's own. -/
-def isGlob (v : Val) : Bool :=
+def isGlob (v : Value) : Bool :=
   v != star && v.any (fun c => c == '*' || c == '?')
 
 /-- Whether a section is outside the definition: it turns on intervals,
@@ -131,7 +131,7 @@ def collectJson (ds : List String) : String :=
 def patternJson (p : Pattern) : Json :=
   Json.mkObj (p.map fun (k, v) => (k, Json.str v))
 
-def listJson (es : List (Pattern × String)) : String :=
+def listJson (es : List (Entry String)) : String :=
   (Json.arr (es.map fun (p, d) =>
     Json.mkObj [("match", patternJson p), ("data", Json.str d)]).toArray).compress
 
@@ -145,7 +145,7 @@ def addData (row : Row) : Option String :=
 /-- The expected answer of a `list` row, read back into patterns that
 are canonical for the section's key order. -/
 def expectedList (o : KeyOrder) (text : String) :
-    Except String (List (Pattern × String)) := do
+    Except String (List (Entry String)) := do
   let arr ← (← Json.parse text).getArr?
   arr.toList.mapM fun e => do
     let m ← pairsOf (← e.getObjVal? "match")
@@ -167,7 +167,7 @@ def checkSection (file : String) (order : KeyOrder) (rows : List Row) :
   let mut checked := 0
   if !validOrder order then
     let line := (rows.head?.map (·.line)).getD 0
-    bad := bad ++ [s!"{file}:{line}: no matcher can be made with the key order {order}"]
+    bad := bad ++ [s!"{file}:{line}: no router can be made with the key order {order}"]
   for row in rows do
     let pairs := rowPairs row
     let at_ := s!"{file}:{row.line}: {row.op} {row.pat}"
@@ -288,14 +288,14 @@ and one that only queries have. The later a key comes in the order of
 text, the more often it is drawn, as naming it first changes more. -/
 def orderKeys : List Key := ["a", "b", "c", "constructor", "d", "z", "b", "c", "constructor", "d"]
 def partKeys : List Key := keys ++ keys ++ [""]
-def exactVals : List Val := ["1", "2", "10", "toString"]
-def patVals : List Val := exactVals ++ [star, star]
-def subVals : List Val :=
+def exactVals : List Value := ["1", "2", "10", "toString"]
+def patVals : List Value := exactVals ++ [star, star]
+def subVals : List Value :=
   ["1", "2", "10", "toString", "1", "2", "10", "toString", "1", "2", "10", star]
 
 /-- Some pairs, with distinct keys drawn from `ks` and values from `vs`. -/
-def somePairs (ks : List Key) (vs : List Val) (n : Nat) : Gen (List (Key × Val)) := do
-  let mut out : List (Key × Val) := []
+def somePairs (ks : List Key) (vs : List Value) (n : Nat) : Gen (List (Key × Value)) := do
+  let mut out : List (Key × Value) := []
   for _ in List.range n do
     let k ← pick ks
     if !(out.any (·.1 == k)) then
@@ -303,7 +303,7 @@ def somePairs (ks : List Key) (vs : List Val) (n : Nat) : Gen (List (Key × Val)
   return out
 
 /-- A query's pairs from a pattern's: a value in place of each star. -/
-def instance_ (p : Pattern) : Gen (List (Key × Val)) :=
+def instance_ (p : Pattern) : Gen (List (Key × Value)) :=
   p.mapM fun (k, v) => do
     if v == star then return (k, ← pick subVals) else return (k, v)
 
@@ -311,10 +311,10 @@ def row (op : String) (p : Pattern) (data : String) : String :=
   s!"{op}\t{(patternJson p).compress}\t{data}"
 
 /-- A query: often one that a pattern holding data matches, with or
-without one more pair, so that findexact finds something, and otherwise
+without one more pair, so that findExact finds something, and otherwise
 drawn at random, with keys no pattern has. A query's pairs come in no
 order, and are written in the order of their keys' text. -/
-def someQuery (pats : List Pattern) : Gen (List (Key × Val)) := do
+def someQuery (pats : List Pattern) : Gen (List (Key × Value)) := do
   match ← below 3 with
   | 0 => return ← instance_ (← pick pats)
   | 1 => return canon [] ((← instance_ (← pick pats)) ++ (← somePairs subKeys subVals 1))
@@ -331,12 +331,12 @@ def someOrder : Gen KeyOrder := do
 
 /-! Patterns that compete. A section whose patterns are drawn at random
 seldom has two patterns with as many pairs that match one query, which
-is where the order of keys counts. So the later sections take every
+is where the key order counts. So the later sections take every
 pattern from the pairs of one query, the base, which then matches them
 all. -/
 
 /-- A base: an exact value for each key. -/
-def someBase : Gen (List (Key × Val)) :=
+def someBase : Gen (List (Key × Value)) :=
   keys.mapM fun k => do return (k, ← pick exactVals)
 
 /-- Some distinct keys, `n` of them where there are as many. -/
@@ -352,10 +352,10 @@ pairs, with the star in place of one value in three. Two times in three
 it has `width` pairs, as most patterns of its section do, so that they
 come in the order of their keys. One time in three it has the keys of a
 pattern drawn before, so that the two differ only in where they have the
-star, and findexact must choose between them: half of those times it has
+star, and findExact must choose between them: half of those times it has
 the star exactly where the other has a value. -/
-def competingPairs (base : List (Key × Val)) (width : Nat) (pats : List Pattern) :
-    Gen (List (Key × Val)) := do
+def competingPairs (base : List (Key × Value)) (width : Nat) (pats : List Pattern) :
+    Gen (List (Key × Value)) := do
   let again := (← below 3) == 0
   let wide := (← below 3) != 0
   let flip := (← below 2) == 0
@@ -380,10 +380,10 @@ def clearRow (gex : Bool) (order : KeyOrder) : String :=
 
 /-- A query for a section whose patterns compete: the base, or the base
 without one pair, or with another value for one key, or only its pairs
-for the keys of one pattern, which findexact can then find, or a query
+for the keys of one pattern, which findExact can then find, or a query
 as any other section has. -/
-def competingQuery (base : List (Key × Val)) (pats : List Pattern) :
-    Gen (List (Key × Val)) := do
+def competingQuery (base : List (Key × Value)) (pats : List Pattern) :
+    Gen (List (Key × Value)) := do
   match ← below 6 with
   | 0 => return base
   | 1 => return base.eraseIdx (← below base.length)
@@ -436,7 +436,7 @@ def genSection (id : Nat) (order : KeyOrder) (compete : Bool) : Gen (List String
       -- The same pairs as a pattern: get asks for that pattern itself,
       -- and a star among them for the pattern that has the star.
       row "get" (canon q) (showData (r.get q))]
-  -- Where several patterns have the same keys, findexact must choose
+  -- Where several patterns have the same keys, findExact must choose
   -- among them for the base's pairs at those keys.
   if compete then
     for ks in (pats.map (·.keys)).eraseDups do

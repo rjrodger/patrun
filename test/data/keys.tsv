@@ -2,7 +2,7 @@
 # Columns: operation	pattern (JSON)	data	expected	options (JSON, optional)
 # Operations: add, refuse, find, findexact, collect, list, remove, clear
 # "refuse" is an add that the port must refuse with an error (a TypeError in
-# TypeScript, a panic in Go), leaving the matcher as it was.
+# TypeScript, a panic in Go), leaving the router as it was.
 
 # A pattern cannot have the empty string as a key
 add	{"a":"1"}	A

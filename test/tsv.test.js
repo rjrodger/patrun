@@ -88,7 +88,7 @@ function runTSVFile(filepath) {
               pr.add(pat, data === 'null' ? null : data)
               break
 
-            // An add that must be refused, leaving the matcher as it was.
+            // An add that must be refused, leaving the router as it was.
             case 'refuse':
               assert.throws(
                 () => pr.add(pat, data === 'null' ? null : data),
@@ -104,11 +104,14 @@ function runTSVFile(filepath) {
               break
             }
 
+            // findExact, and its earlier spelling.
             case 'findexact': {
-              const result = pr.findexact(pat)
+              const result = pr.findExact(pat)
               const expected = data === 'null' ? null : data
               assert.strictEqual(result, expected,
-                `L${line}: findexact(${JSON.stringify(pat)}) expected ${JSON.stringify(expected)} got ${JSON.stringify(result)}`)
+                `L${line}: findExact(${JSON.stringify(pat)}) expected ${JSON.stringify(expected)} got ${JSON.stringify(result)}`)
+              assert.strictEqual(pr.findexact(pat), expected,
+                `L${line}: findexact(${JSON.stringify(pat)}) expected ${JSON.stringify(expected)}`)
               break
             }
 
@@ -125,14 +128,17 @@ function runTSVFile(filepath) {
               break
             }
 
-            // collectexact is find with both exact and collect.
+            // collect and collectExact, and the flags of find that they
+            // name: collectexact is find with both exact and collect.
             case 'collect':
             case 'collectexact': {
-              const result = pr.find(pat, 'collectexact' === op, true)
+              const result = 'collectexact' === op ? pr.collectExact(pat) : pr.collect(pat)
               let expected
               try { expected = JSON.parse(data) } catch { expected = [] }
               assert.deepStrictEqual(result, expected,
                 `L${line}: ${op}(${JSON.stringify(pat)}) expected ${JSON.stringify(expected)} got ${JSON.stringify(result)}`)
+              assert.deepStrictEqual(pr.find(pat, 'collectexact' === op, true), expected,
+                `L${line}: find with the flags of ${op}(${JSON.stringify(pat)}) expected ${JSON.stringify(expected)}`)
               break
             }
 

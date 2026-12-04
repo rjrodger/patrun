@@ -1,4 +1,4 @@
-# A matcher's order of keys. The keys that its order option names come
+# A router's key order. The keys that its order option names come
 # first, in the order given, and every other key after them, in the order
 # of strings. It decides between patterns with as many pairs.
 # Columns: operation	pattern (JSON)	data	expected	options (JSON, optional)
@@ -42,7 +42,7 @@ find	{"role":"admin","srv":"user"}	SRV
 clear	{}		{"order":["srv"]}
 
 # Among patterns with as many pairs, the one whose keys come first in the
-# matcher's order
+# router's order
 add	{"a":"1","b":"1"}	A-B
 add	{"srv":"user","z":"1"}	SRV-Z
 add	{"a":"1","z":"1"}	A-Z
@@ -53,7 +53,7 @@ list	{}	[{"match":{"srv":"user","z":"1"},"data":"SRV-Z"},{"match":{"a":"1","b":"
 clear	{}		{"order":["srv"]}
 
 # With the same keys, an exact value comes before the star at the first key
-# in the matcher's order that differs
+# in the router's order that differs
 add	{"cmd":"*","srv":"user"}	SRV-EXACT
 add	{"cmd":"list","srv":"*"}	CMD-EXACT
 find	{"cmd":"list","srv":"user"}	SRV-EXACT

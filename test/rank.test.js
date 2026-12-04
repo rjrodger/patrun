@@ -694,7 +694,7 @@ describe('rank', function () {
       [{ a: 'x*', b: '1' }, 'GLOB-B'],
     ])
 
-    // What list gives can be added to another matcher, which then lists
+    // What list gives can be added to another router, which then lists
     // the same.
     var copy = Patrun({ gex: true, interval: true })
     pm.list().forEach((found) => copy.add(found.match, found.data))

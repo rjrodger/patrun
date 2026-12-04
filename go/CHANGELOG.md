@@ -5,15 +5,32 @@ own list in [CHANGELOG.md](../CHANGELOG.md).
 
 ## Unreleased
 
-One name for what `Find` is asked about: a query. No answer changes.
+One set of names, shared with the npm package and the definition in
+[`spec/`](https://github.com/rjrodger/patrun/tree/master/spec). No
+answer changes, and no call.
+
+### Added
+
+- `Router` is another name for `Patrun`, and `Entry` for `ListEntry`.
+  `spec/` names them so, and the npm package names them `PatrunRouter`
+  and `PatrunEntry`. Each is an alias, so a `*Router` is a `*Patrun`,
+  with nothing to convert.
 
 ### Changed
 
 - `Find`, `FindExact`, `Collect` and `CollectExact` name their parameter
   `query`, as these documents call it. It was `pat`, though it is no
-  pattern. No call changes. The npm package and
-  [`spec/`](https://github.com/rjrodger/patrun/tree/master/spec), which
-  said subject, now say query too.
+  pattern. The npm package and `spec/`, which said subject, now say
+  query too.
+- `Add`, `Remove` and `Get` name their parameter `pattern`. `List`
+  names its own `part`, for the partial pattern that it is asked, as
+  `spec/` and the npm package name it. Each was `pat`.
+- These documents call a `Patrun` a **router**, its order of keys its
+  **key order**, and what it builds its **tree**. They said matcher and
+  trie. A matcher is now only what reads a glob or an interval. What
+  `List` is asked is a **partial pattern**, which some comments called a
+  filter. The entries below say matcher as they did when they were
+  written.
 
 ## 0.3.0
 

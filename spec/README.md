@@ -1,9 +1,9 @@
 # The definition
 
-A definition of what a patrun matcher answers, in Lean 4, for patterns
+A definition of what a patrun router answers, in Lean 4, for patterns
 whose values are exact strings or the star `*`, which takes any value.
 That is all that Seneca, the main user of patrun, asks of it. The
-matchers that a matcher can be given besides are outside it for now:
+matchers that a router can be given besides are outside it for now:
 globs (#35) and intervals (#36).
 
 It says what the right answer is, as relations over the table of
@@ -18,21 +18,21 @@ seconds.
 
 | File | What it holds |
 | --- | --- |
-| `Patrun/Basic.lean` | The definition: patterns, key orders, queries, matching, the order of `find`, and what `find`, `findexact`, collect, exact collect, `list` and `get` answer |
-| `Patrun/Order.lean` | That a key order is a strict order of all keys, that the order of `find` is strict and total on the patterns that match a query, so `find` and `findexact` each have one answer, that it puts the narrower of two patterns first, and what a key order decides |
+| `Patrun/Basic.lean` | The definition: patterns, key orders, queries, matching, the order of `find`, and what `find`, `findExact`, `collect`, `collectExact`, `list` and `get` answer |
+| `Patrun/Order.lean` | That a key order is a strict order of all keys, that the order of `find` is strict and total on the patterns that match a query, so `find` and `findExact` each have one answer, that it puts the narrower of two patterns first, and what a key order decides |
 | `Patrun/Model.lean` | The model, a key order and a list of the patterns that hold data, with a proof for each operation |
 | `Oracle.lean` | `oracle check DIR` and `oracle rows` |
 
 ## The definition in brief
 
-A matcher has a **key order**: the keys that it is told come first, in
+A router has a **key order**: the keys that it is told come first, in
 the order they are to come. Those keys come before every other key, and
 the others come in the order of their text, as strings of code points.
-With no keys named, that is the order of all keys. A matcher keeps the
+With no keys named, that is the order of all keys. A router keeps the
 key order it was made with.
 
 A **pattern** is a list of key/value pairs whose keys ascend strictly in
-the matcher's key order, so each key appears once, and none of whose
+the router's key order, so each key appears once, and none of whose
 keys is the empty string. A pattern added with its keys in any order is
 stored in that form. The empty string is not a key: pairs that have it
 make no pattern, and adding them changes nothing. Both ports refuse them
@@ -42,7 +42,7 @@ A **query** gives each key a value or none. A pattern **matches** a
 query when the query has a value for the key of every pair of the
 pattern, and that value is the pair's, unless the pair's value is the
 star. A query may have a value for the empty string. As no pattern has
-that key, the value makes no difference to `find`, and `findexact` finds
+that key, the value makes no difference to `find`, and `findExact` finds
 nothing for such a query.
 
 The **star** is the pattern value `*`. A pair with it asks only that
@@ -50,7 +50,7 @@ the query has a value for the key. Any value will do, the empty string
 too, but a query with no value for the key does not match. It is
 always on: it is no matcher's, and means the same when gex is on.
 
-A matcher is a **table**: the data, if any, at each pattern. `add` sets a
+A router is a **table**: the data, if any, at each pattern. `add` sets a
 pattern's data. `add` with no data, and `remove`, leave the pattern with
 none. The order in which patterns were added makes no difference.
 
@@ -63,22 +63,25 @@ the star. Two distinct patterns that match one query always come in
 one order or the other, since the query fixes their exact values, so
 no tie is left to break.
 
-**`findexact`** answers the data of the matching pattern that has every
+**`findExact`** answers the data of the matching pattern that has every
 key of the query. If several do, they differ only in where they have
 the star, and the first of them in the order of `find` is the answer.
 
-**collect**, `find(query, false, true)`, answers the data of every
-matching pattern, ordered by their keys compared key by key, then an
-exact value before the star, where a pattern whose pairs begin another's
-comes first.
+**`collect`** answers the data of every matching pattern, ordered by
+their keys compared key by key, then an exact value before the star,
+where a pattern whose pairs begin another's comes first.
 
-**exact collect**, `find(query, true, true)` or Go's `CollectExact`,
-answers the data of every matching pattern that has every key of the
-query, in the same order. Those patterns have the same keys, so for
-them it is the order of `find`, and the first is what `findexact`
-answers.
+**`collectExact`** answers the data of every matching pattern that has
+every key of the query, in the same order. Those patterns have the same
+keys, so for them it is the order of `find`, and the first is what
+`findExact` answers.
 
-**`list(partial)`** answers every pattern that holds data and has every
+Both ports have these four by these names, which Go writes with a
+capital. In TypeScript the flags of `find` ask the same: `find(query,
+true)` is `findExact`, `find(query, false, true)` is `collect`, and
+`find(query, true, true)` is `collectExact`.
+
+**`list(part)`** answers every pattern that holds data and has every
 pair of the partial pattern, with its data. A pair of the partial
 pattern with the star asks only that a pattern has the key. The empty
 pattern has only the pairs of the partial pattern with none. A partial
@@ -135,7 +138,7 @@ Each of these holds for every key order.
 - `Find.unique`, `FindExact.unique`: each has one answer.
 - `Find.congr`: the value a query has for the empty string makes no
   difference to `find`.
-- `FindExact.none_of_empty_key`: `findexact` finds nothing for a query
+- `FindExact.none_of_empty_key`: `findExact` finds nothing for a query
   that has a value for the empty string.
 - `Router.find_spec`, `findExact_spec`, `collect_spec`,
   `collectExact_spec`, `list_spec`, `get_spec`: the model answers as
@@ -173,10 +176,10 @@ prototype, and a pattern's keys are those that `Object.keys` lists.
 
 The key order is the `order` option in TypeScript and `Options.Order`
 in Go: a list of the keys that come first. Both ports refuse one that
-names a key twice, or names the empty string, when the matcher is made,
+names a key twice, or names the empty string, when the router is made,
 with a `TypeError` in TypeScript and a panic in Go, and TypeScript
 refuses one that is not an array of strings. `KeyOrder.Valid` says which
-key orders a matcher can be made with. The definition gives every list
+key orders a router can be made with. The definition gives every list
 of keys a meaning, the first place of a key counting, and nothing that
 is proved needs more.
 
@@ -191,9 +194,10 @@ The definition has only maps, so it does not say what a port does with
 anything else. Both ports treat it by what was asked. `add` and `remove`
 refuse a pattern that is no map, `null` or `nil` among them, with the
 error they give for the empty string as a key: a `TypeError` in
-TypeScript, a panic in Go. `find`, `findexact` and collect match nothing
-for a query that is no map. `list` takes `null` or `nil` as no partial
-pattern, and lists nothing for any other value that is no map.
+TypeScript, a panic in Go. `find`, `findExact`, `collect` and
+`collectExact` match nothing for a query that is no map. `list` takes
+`null` or `nil` as no partial pattern, and lists nothing for any other
+value that is no map.
 
 ## Running it
 
@@ -219,7 +223,7 @@ the definition. A `refuse` row is an add that both ports must refuse: it
 checks that the definition cannot take that pattern either, and that it
 can take the pattern of every `add` and `remove` row. A section is
 checked for the key order that its options give, and a key order that
-no matcher can be made with is reported. All 496 of the hand-written
+no router can be made with is reported. All 496 of the hand-written
 rows it covers agree.
 
 `oracle rows` writes `test/data/spec.tsv`: 100 sections of patterns and
@@ -238,7 +242,7 @@ was added, once some of them have been left holding nothing.
 
 The first 60 sections draw their patterns at random and have no key
 order. They seldom have two patterns with as many pairs that match one
-query, which is where the order of keys counts. So the other 40 take
+query, which is where the key order counts. So the other 40 take
 every pattern from the pairs of one query, which then matches them
 all: most of a section's patterns have as many pairs, and some have the
 same keys and differ in where they have the star. 26 of the 40 run with
@@ -261,7 +265,7 @@ Outside the definition: the gex matcher (#35) and the interval matcher
 `toString`, `toJSON` and `top`.
 
 What the ports do with the two matchers no longer depends on the order
-of adding, which was what kept them out of a definition whose matcher is
+of adding, which was what kept them out of a definition whose router is
 only the data at each pattern. At one key, an exact value comes before a
 matcher's value, and a matcher's value before the star. Every glob comes
 before every interval. Of two globs, or two intervals, the narrower

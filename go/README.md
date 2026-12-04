@@ -60,7 +60,7 @@ func main() {
 }
 ```
 
-The matcher stores patterns in a trie keyed by sorted property names,
+The router stores patterns in a tree keyed by sorted property names,
 so `Find` makes the minimum number of comparisons needed to pick out
 the most specific match.
 
@@ -88,7 +88,7 @@ pm.Find(map[string]string{"a": "1"})           // -> "A"
 ```
 
 Property names are checked in alphabetical order, so `{a, b}` and
-`{b, a}` produce the same trie.
+`{b, a}` produce the same tree.
 
 The pattern with the most matched pairs wins, even when its keys come
 later in the alphabet. Alphabetical order only decides between
@@ -173,11 +173,11 @@ pm.Add(map[string]string{"srv": "user"}, s("SRV"))
 pm.Find(map[string]string{"cmd": "list", "srv": "user"}) // -> "SRV"  srv comes first
 ```
 
-With `Order: []string{"srv", "role"}` the order of keys is `srv`, then
+With `Order: []string{"srv", "role"}` the key order is `srv`, then
 `role`, then the rest alphabetically. So of two patterns with as many
 pairs, one that has `srv` comes before one that lacks it.
 
-The order of keys is all that the option changes. A pattern with more
+The key order is all that the option changes. A pattern with more
 pairs still comes first, whatever its keys, and so does the narrower of
 two patterns:
 
@@ -202,7 +202,7 @@ stars.Find(map[string]string{"cmd": "list", "srv": "user"}) // -> "ANY-CMD"  exa
 
 With no order the first key is `cmd`, and the answer is `"ANY-SRV"`.
 
-A matcher keeps the order it was made with: `New` copies the slice. It
+A router keeps the order it was made with: `New` copies the slice. It
 is the order in which `Collect` and `List` give patterns, and the order
 of the keys that `String` prints.
 
@@ -444,7 +444,7 @@ want to filter on. A partial pattern with the empty string as a key
 lists nothing, as no pattern has that key. The empty pattern has no
 pairs, so it is listed only when the partial pattern has none.
 
-Patterns are listed key by key, in the matcher's order of keys, and
+Patterns are listed key by key, in the router's key order, and
 the values of a key in ranking order: the exact values, whole numbers
 first, in numeric order, and then the others as text; then the globs;
 then the intervals; then `"*"`. A pattern comes before those that add
@@ -508,7 +508,7 @@ pm.Remove(map[string]string{"a": "1", "b": "1"})
 
 `Remove` clears the data of exactly the pattern it is given. A pattern
 that was never added changes nothing, and sibling patterns under the
-same trie prefix are unaffected. `Add` with `nil` data does the same:
+same tree prefix are unaffected. `Add` with `nil` data does the same:
 
 ```go
 pm.Add(map[string]string{"a": "1", "b": "1"}, nil) // as Remove
@@ -519,7 +519,7 @@ pm.Add(map[string]string{"a": "1", "b": "1"}, nil) // as Remove
 A pattern is a map that is not `nil`, and none of its keys is the empty
 string. `Add` and `Remove` panic if given anything else, as
 `http.ServeMux.Handle` does for a pattern it cannot take, and leave the
-matcher as it was:
+router as it was:
 
 ```go
 pm.Add(nil, s("X"))                            // panics
@@ -532,15 +532,15 @@ A query may be any map. Nothing matches a `nil` query, not even the
 empty pattern. A key that is the empty string is one that no pattern
 has: `Find` passes over it, and `FindExact` finds nothing.
 
-### Share a matcher between goroutines
+### Share a router between goroutines
 
 A `Patrun` has no lock. `Find`, `FindExact`, `Collect`, `CollectExact`,
 `Get`, `List`, `String` and `ToJSON` only read it, so any number of
 goroutines may call them at once. `Add` and `Remove` change it, and must not run at
 the same time as any other call.
 
-Most matchers are built once and then only read, which needs nothing
-more: add the patterns, then share the matcher. If patterns change
+Most routers are built once and then only read, which needs nothing
+more: add the patterns, then share the router. If patterns change
 while it is in use, guard it:
 
 ```go
@@ -555,7 +555,7 @@ pm.Add(pattern, data)
 mu.Unlock()
 ```
 
-### Inspect the decision tree
+### Inspect the tree
 
 `String()` (also satisfies `fmt.Stringer`) renders the tree as a flat
 list of patterns and their data:
@@ -566,7 +566,7 @@ fmt.Println(pm.String())
 // a=1, b=1 -> <AB>
 ```
 
-`ToJSON()` returns the raw internal trie as JSON, useful for
+`ToJSON()` returns the raw internal tree as JSON, useful for
 debugging. It uses the names that the JS version's `toJSON` gives, so
 the two trees can be compared: `k` is a node's key, `v` the node of
 each value of the key, `g` the matchers' values for it, `s` the skip
@@ -575,7 +575,7 @@ path, and `d` the data, written in that order.
 The values of a key are written in the order that `List` gives them,
 and the matchers' values in ranking order. So the text is the same for
 the same patterns and data, in whatever order they were added, and two
-matchers can be compared by it. An interval that was written in more
+routers can be compared by it. An interval that was written in more
 than one way shows as it was last written.
 
 ---
@@ -584,9 +584,13 @@ than one way shows as it was last written.
 
 ### `func New(opts ...Options) *Patrun`
 
-Construct a new matcher. Pass at most one `Options` (the variadic form
+Construct a new router. Pass at most one `Options` (the variadic form
 keeps the no-arg call ergonomic). `New` panics if `Options.Order` names
 a key twice, or names the empty string.
+
+`Router` is another name for `Patrun`: the name that the TypeScript
+port, as `PatrunRouter`, and the definition in [`spec/`](../spec/) give
+it. It is an alias, so a `*patrun.Router` is a `*patrun.Patrun`.
 
 ### `Options`
 
@@ -594,29 +598,29 @@ a key twice, or names the empty string.
 type Options struct {
     Gex      bool     // enable glob matching on values that have a * or ? in them
     Interval bool     // enable numeric interval matching on values
-    Order    []string // the keys that come first in the order of keys
+    Order    []string // the keys that come first in the key order
 }
 ```
 
-`Order` names the keys that come first in the matcher's order of keys,
+`Order` names the keys that come first in the router's key order,
 in the order given. Every other key comes after them, in alphabetical
 order. See [Choose which keys come first](#choose-which-keys-come-first).
 
 ### Methods on `*Patrun`
 
-| Method                                                | Description                                                              |
-| ----------------------------------------------------- | ------------------------------------------------------------------------ |
-| `Add(pat map[string]string, data *string) *Patrun`    | Register a pattern. Returns the receiver for chaining. With `nil` data, clears the pattern as `Remove` does. Panics if the pattern is `nil` or has the empty string as a key. |
-| `Find(query map[string]string) (*string, bool)`       | Most-specific match; falls back to wider matches. Unknown keys ignored. Nothing matches a `nil` query. |
-| `FindExact(query map[string]string) (*string, bool)`  | Exact match — the pattern must have every key of the query.              |
-| `Collect(query map[string]string) []string`           | The data of every pattern that matches, a pattern before those that add pairs to it. |
-| `CollectExact(query map[string]string) []string`      | The data of every pattern that matches and has every key of the query, in the order of `Find`. |
-| `Get(pat map[string]string) (*string, bool)`          | The data stored at exactly the given pattern, and whether it holds any. Does not panic: `nil`, and a map with the empty string as a key, hold nothing. |
-| `List(pat map[string]string) []ListEntry`             | All registered patterns, optionally filtered by a partial pattern. `nil` lists them all. |
-| `Remove(pat map[string]string)`                       | Clear the data stored at exactly the given pattern. Panics as `Add` does. |
-| `String() string`                                     | Human-readable rendering of all registered patterns.                     |
-| `ToJSON() string`                                     | JSON of the internal trie (debugging). The same text for the same patterns and data, whatever the order of adding. |
-| `Top() *keymap`                                       | Internal trie root (debugging).                                          |
+| Method                                                 | Description                                                              |
+| ------------------------------------------------------ | ------------------------------------------------------------------------ |
+| `Add(pattern map[string]string, data *string) *Patrun` | Register a pattern. Returns the receiver for chaining. With `nil` data, clears the pattern as `Remove` does. Panics if the pattern is `nil` or has the empty string as a key. |
+| `Find(query map[string]string) (*string, bool)`        | Most-specific match; falls back to wider matches. Unknown keys ignored. Nothing matches a `nil` query. |
+| `FindExact(query map[string]string) (*string, bool)`   | Exact match — the pattern must have every key of the query.              |
+| `Collect(query map[string]string) []string`            | The data of every pattern that matches, a pattern before those that add pairs to it. |
+| `CollectExact(query map[string]string) []string`       | The data of every pattern that matches and has every key of the query, in the order of `Find`. |
+| `Get(pattern map[string]string) (*string, bool)`       | The data stored at exactly the given pattern, and whether it holds any. Does not panic: `nil`, and a map with the empty string as a key, hold nothing. |
+| `List(part map[string]string) []ListEntry`             | All registered patterns, optionally filtered by a partial pattern. `nil` lists them all. |
+| `Remove(pattern map[string]string)`                    | Clear the data stored at exactly the given pattern. Panics as `Add` does. |
+| `String() string`                                      | Human-readable rendering of all registered patterns.                     |
+| `ToJSON() string`                                      | JSON of the internal tree (debugging). The same text for the same patterns and data, whatever the order of adding. |
+| `Top() *keymap`                                        | Internal tree root (debugging).                                          |
 
 ### `ListEntry`
 
@@ -626,6 +630,10 @@ type ListEntry struct {
     Data  string
 }
 ```
+
+`Entry` is another name for `ListEntry`: the name that the TypeScript
+port, as `PatrunEntry`, and the definition give it. It is an alias, so a
+`[]patrun.Entry` is a `[]patrun.ListEntry`.
 
 ### Matcher extension points
 
@@ -665,7 +673,7 @@ behavior are:
 
 1. More specific matches win. "More specific" means more matched
    key/value pairs, not pattern insertion order.
-2. Property names are compared in alphabetical order, so the trie
+2. Property names are compared in alphabetical order, so the tree
    layout is independent of how callers build the pattern map. This
    order decides between matches with the same number of pairs. When
    the names are the same, a match on an exact value comes before a
@@ -687,13 +695,13 @@ parses values back to `float64` at match time when enabled.
 
 **Why `*string` for data?** Go has no `undefined`, so the port uses a
 nil pointer to mean "no data here," as `null` and `undefined` do in the
-JS implementation. This keeps the trie-walk logic identical. A tiny
+JS implementation. This keeps the tree-walk logic identical. A tiny
 helper (`func s(v string) *string { return &v }`) is enough to hide it
 at call sites.
 
 **Differences from the JS version.**
 
-- The JS `add(pat, data)` accepts arbitrary `data` (objects,
+- The JS `add(pattern, data)` accepts arbitrary `data` (objects,
   functions, anything). The Go version stores a `*string`. To attach
   rich data, store a key into your own table.
 - The JS version supports a `custom` callback passed to
@@ -704,8 +712,8 @@ at call sites.
 - The JS version exposes `inspect` as an alias for `toString`. Go
   uses `String()` (the `fmt.Stringer` convention) and `ToJSON()`.
 
-**Why a trie at all?** A linear scan of N patterns is O(N) per
-lookup. In the trie, `Find` follows only the branches that the query
+**Why a tree at all?** A linear scan of N patterns is O(N) per
+lookup. In the tree, `Find` follows only the branches that the query
 matches. When one pattern accounts for all of the query's keys, that
 is O(K) in the number of *distinct* keys in that pattern. When several
 patterns match the same query, `Find` visits each of them to compare

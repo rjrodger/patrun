@@ -155,7 +155,7 @@ func runTSVFile(t *testing.T, fpath string) {
 					pr.Add(op.pat, data)
 
 				case "refuse":
-					// An add that must be refused, leaving the matcher as it was.
+					// An add that must be refused, leaving the router as it was.
 					d := op.data
 					if !panics(func() { pr.Add(op.pat, &d) }) {
 						t.Errorf("L%d: add(%v) should be refused", op.line, op.pat)
@@ -604,7 +604,7 @@ func TestStar(t *testing.T) {
 }
 
 // A pattern is a map that is not nil, with no key that is the empty
-// string. Add and Remove refuse anything else, and leave the matcher as it
+// string. Add and Remove refuse anything else, and leave the router as it
 // was. A query may be any map: nothing matches a nil one, and a key that is
 // the empty string is one that no pattern has.
 func TestPatternsAreMaps(t *testing.T) {
@@ -649,7 +649,7 @@ func TestPatternsAreMaps(t *testing.T) {
 			}
 		}
 		if after := pm.String(); after != before {
-			t.Errorf("%+v: a refused pattern changed the matcher from %q to %q", opts, before, after)
+			t.Errorf("%+v: a refused pattern changed the router from %q to %q", opts, before, after)
 		}
 
 		// Nothing matches a nil query, not even the empty pattern.
@@ -666,7 +666,7 @@ func TestPatternsAreMaps(t *testing.T) {
 			t.Errorf("%+v: Find({}) expected ROOT", opts)
 		}
 
-		// List takes nil for no filter, and lists nothing for a filter that
+		// List takes nil for no partial pattern, and lists nothing for one that
 		// no pattern can contain.
 		if got := pm.List(nil); len(got) != 2 {
 			t.Errorf("%+v: List(nil) expected both patterns, got %v", opts, got)
@@ -1045,7 +1045,7 @@ func TestToJSONAnyOrderOfAdding(t *testing.T) {
 		return p.ToJSON()
 	}
 
-	matchers := 0
+	routers := 0
 	for round := 0; round < 2000; round++ {
 		opts := optsets[rng.Intn(len(optsets))]
 
@@ -1080,15 +1080,15 @@ func TestToJSONAnyOrderOfAdding(t *testing.T) {
 				t.Fatalf("round %d, options %+v: the text depends on the order of adding\n%s\n%s", round, opts, want, got)
 			}
 		}
-		matchers++
+		routers++
 	}
 
-	if matchers != 2000 {
-		t.Fatalf("expected 2000 matchers, got %d", matchers)
+	if routers != 2000 {
+		t.Fatalf("expected 2000 routers, got %d", routers)
 	}
 }
 
-// A matcher that is no longer changed may be read by any number of
+// A router that is no longer changed may be read by any number of
 // goroutines at once. Run with -race, this fails if a read writes anything.
 func TestReadsAtOnce(t *testing.T) {
 	sp := func(v string) *string { return &v }
@@ -1175,8 +1175,8 @@ func panicMessage(fn func()) (msg string) {
 	return ""
 }
 
-// Options.Order names the keys that come first in a matcher's order of
-// keys. Shared cases for both ports are in data/order.tsv, and the rows
+// Options.Order names the keys that come first in a router's key order.
+// Shared cases for both ports are in data/order.tsv, and the rows
 // that the definition generates are in data/spec.tsv.
 func TestKeyOrder(t *testing.T) {
 	sp := func(v string) *string { return &v }
@@ -1258,7 +1258,7 @@ func TestKeyOrder(t *testing.T) {
 		t.Errorf("New with keys that differ panicked: %s", got)
 	}
 
-	// The order is the one the matcher was made with. Changing the slice
+	// The order is the one the router was made with. Changing the slice
 	// afterwards changes nothing.
 	order := []string{"srv"}
 	kept := New(Options{Order: order})
@@ -1343,7 +1343,7 @@ func TestKeyOrder(t *testing.T) {
 		}
 	}
 
-	// Remove finds a pattern by its keys, in the matcher's order.
+	// Remove finds a pattern by its keys, in the router's order.
 	matchers.Add(map[string]string{"cmd": "li*", "srv": "us*"}, sp("BOTH"))
 	if got := found(matchers, both); got != "BOTH" {
 		t.Errorf("order srv, n with matchers: expected BOTH, got %q", got)
@@ -1354,7 +1354,7 @@ func TestKeyOrder(t *testing.T) {
 	}
 }
 
-// The tree depends on the patterns and the order of keys, and not on the
+// The tree depends on the patterns and the key order, and not on the
 // order in which the patterns were added.
 func TestKeyOrderAnyOrderOfAdding(t *testing.T) {
 	sp := func(v string) *string { return &v }
@@ -1390,7 +1390,7 @@ func TestKeyOrderAnyOrderOfAdding(t *testing.T) {
 	}
 }
 
-// A matcher with an order of keys is read by many goroutines at once, as
+// A router with a key order is read by many goroutines at once, as
 // any other is: the order is only read after New.
 func TestKeyOrderReadsAtOnce(t *testing.T) {
 	sp := func(v string) *string { return &v }

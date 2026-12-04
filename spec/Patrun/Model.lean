@@ -4,7 +4,7 @@ import Patrun.Order
 /-!
 # The model
 
-A matcher computed from its key order and a list of the patterns that
+A router computed from its key order and a list of the patterns that
 hold data, with a proof for each operation that it answers as the
 definition says. The oracle runs this model to check the shared rows.
 -/
@@ -82,7 +82,7 @@ end Lookup
 
 /-- Insert a pair into a pattern that is canonical for a key order,
 replacing the value of its key if the pattern has it. -/
-def insertPair (o : KeyOrder) (kv : Key × Val) : Pattern → Pattern
+def insertPair (o : KeyOrder) (kv : Key × Value) : Pattern → Pattern
   | [] => [kv]
   | a :: rest =>
     if o.label kv.1 < o.label a.1 then kv :: a :: rest
@@ -92,7 +92,7 @@ def insertPair (o : KeyOrder) (kv : Key × Val) : Pattern → Pattern
 /-- The canonical pattern of a list of pairs, for a key order. Of two
 pairs with one key, the later wins, as when the keys of an object are set
 in turn. -/
-def canon (o : KeyOrder) (pairs : List (Key × Val)) : Pattern :=
+def canon (o : KeyOrder) (pairs : List (Key × Value)) : Pattern :=
   pairs.foldl (fun p kv => insertPair o kv p) []
 
 theorem string_lt_of_not_lt {a b : String} (h : ¬ b < a) (hne : a ≠ b) : a < b := by
@@ -100,7 +100,7 @@ theorem string_lt_of_not_lt {a b : String} (h : ¬ b < a) (hne : a ≠ b) : a < 
   · exact hab
   · exact absurd (Std.Antisymm.antisymm (r := (¬ · < · : String → String → Prop)) a b hab h) hne
 
-theorem mem_insertPair {o : KeyOrder} {kv x : Key × Val} {p : Pattern} :
+theorem mem_insertPair {o : KeyOrder} {kv x : Key × Value} {p : Pattern} :
     x ∈ insertPair o kv p → x = kv ∨ x ∈ p := by
   induction p with
   | nil =>
@@ -127,7 +127,7 @@ theorem mem_insertPair {o : KeyOrder} {kv x : Key × Val} {p : Pattern} :
           · exact Or.inl h
           · exact Or.inr (Or.inr h)
 
-theorem insertPair_ascending {o : KeyOrder} {kv : Key × Val} {p : Pattern}
+theorem insertPair_ascending {o : KeyOrder} {kv : Key × Value} {p : Pattern}
     (hp : p.Ascending o) : (insertPair o kv p).Ascending o := by
   induction p with
   | nil => simp [insertPair, Pattern.Ascending]
@@ -155,7 +155,7 @@ theorem insertPair_ascending {o : KeyOrder} {kv : Key × Val} {p : Pattern}
         · exact string_lt_of_not_lt h₁ (fun e => h₂ (o.label_inj e).symm)
         · exact hp.1 x hx
 
-theorem insertPair_canonical {o : KeyOrder} {kv : Key × Val} {p : Pattern}
+theorem insertPair_canonical {o : KeyOrder} {kv : Key × Value} {p : Pattern}
     (hk : kv.1 ≠ "") (hp : p.Canonical o) : (insertPair o kv p).Canonical o := by
   refine ⟨insertPair_ascending hp.1, ?_⟩
   intro x hx
@@ -169,17 +169,17 @@ instance (o : KeyOrder) : Decidable o.Valid := by
 
 /-- Whether some pairs can make a pattern: none of them has the empty
 string for its key. -/
-def keyed (pairs : List (Key × Val)) : Bool :=
+def keyed (pairs : List (Key × Value)) : Bool :=
   pairs.all (fun kv => kv.1 != "")
 
-theorem keyed_iff {pairs : List (Key × Val)} :
+theorem keyed_iff {pairs : List (Key × Value)} :
     keyed pairs = true ↔ ∀ kv ∈ pairs, kv.1 ≠ "" := by
   simp [keyed]
 
-theorem canon_canonical {o : KeyOrder} {pairs : List (Key × Val)}
+theorem canon_canonical {o : KeyOrder} {pairs : List (Key × Value)}
     (hk : keyed pairs = true) : (canon o pairs).Canonical o := by
   unfold canon
-  suffices h : ∀ (l : List (Key × Val)) (acc : Pattern), (∀ kv ∈ l, kv.1 ≠ "") →
+  suffices h : ∀ (l : List (Key × Value)) (acc : Pattern), (∀ kv ∈ l, kv.1 ≠ "") →
       acc.Canonical o → (l.foldl (fun p kv => insertPair o kv p) acc).Canonical o from
     h pairs [] (keyed_iff.mp hk) ⟨List.Pairwise.nil, by simp⟩
   intro l
@@ -217,14 +217,14 @@ theorem isMatch_iff {p : Pattern} {q : Query} : isMatch p q = true ↔ Matches p
     exact hor
 
 /-- A finite query, from its pairs. -/
-def queryOf (pairs : List (Key × Val)) : Query :=
+def queryOf (pairs : List (Key × Value)) : Query :=
   fun k => pairs.lookup k
 
 /-- Whether a pattern has every key of a finite query, computed. -/
-def covers (p : Pattern) (pairs : List (Key × Val)) : Bool :=
+def covers (p : Pattern) (pairs : List (Key × Value)) : Bool :=
   pairs.all (fun kv => kv.1 ∈ p.keys)
 
-theorem covers_iff {p : Pattern} {pairs : List (Key × Val)} :
+theorem covers_iff {p : Pattern} {pairs : List (Key × Value)} :
     covers p pairs = true ↔ Covers p (queryOf pairs) := by
   simp only [covers, List.all_eq_true, decide_eq_true_eq]
   constructor
@@ -236,17 +236,17 @@ theorem covers_iff {p : Pattern} {pairs : List (Key × Val)} :
 
 /-! ## The router -/
 
-/-- A matcher: its key order, and the patterns that hold data, each with
+/-- A router: its key order, and the patterns that hold data, each with
 its data. -/
 structure Router (α : Type) where
   order : KeyOrder
-  entries : List (Pattern × α)
+  entries : List (Entry α)
 
 namespace Router
 
 variable {α : Type}
 
-/-- A matcher with a key order and no patterns. -/
+/-- A router with a key order and no patterns. -/
 def empty (o : KeyOrder) : Router α := ⟨o, []⟩
 
 /-- The table a router holds. -/
@@ -262,35 +262,35 @@ def Valid (r : Router α) : Prop :=
 store nothing there. Pairs that cannot make a pattern, as one of them has
 the empty string for its key, change nothing: both ports refuse them with
 an error. -/
-def add (r : Router α) (pairs : List (Key × Val)) (d : Option α) : Router α :=
+def add (r : Router α) (pairs : List (Key × Value)) (d : Option α) : Router α :=
   if keyed pairs then
     ⟨r.order, r.entries.filter (fun e => e.1 != canon r.order pairs) ++
       d.toList.map (fun x => (canon r.order pairs, x))⟩
   else r
 
 /-- Store nothing at the canonical pattern of some pairs. -/
-def remove (r : Router α) (pairs : List (Key × Val)) : Router α :=
+def remove (r : Router α) (pairs : List (Key × Value)) : Router α :=
   r.add pairs none
 
 theorem empty_valid (o : KeyOrder) : (empty o : Router α).Valid :=
   ⟨by simp [empty], by simp [empty]⟩
 
 /-- Pairs that cannot make a pattern leave the router as it was. -/
-theorem add_refused (r : Router α) {pairs : List (Key × Val)} (d : Option α)
+theorem add_refused (r : Router α) {pairs : List (Key × Value)} (d : Option α)
     (hk : keyed pairs = false) : r.add pairs d = r := by
   simp [add, hk]
 
 /-- A router keeps the key order it was made with. -/
-@[simp] theorem add_order (r : Router α) (pairs : List (Key × Val)) (d : Option α) :
+@[simp] theorem add_order (r : Router α) (pairs : List (Key × Value)) (d : Option α) :
     (r.add pairs d).order = r.order := by
   unfold add
   split <;> rfl
 
-@[simp] theorem remove_order (r : Router α) (pairs : List (Key × Val)) :
+@[simp] theorem remove_order (r : Router α) (pairs : List (Key × Value)) :
     (r.remove pairs).order = r.order :=
   add_order r pairs none
 
-theorem add_valid {r : Router α} (hr : r.Valid) (pairs : List (Key × Val))
+theorem add_valid {r : Router α} (hr : r.Valid) (pairs : List (Key × Value))
     (d : Option α) : (r.add pairs d).Valid := by
   by_cases hk : keyed pairs = true
   · simp only [add, hk, ↓reduceIte]
@@ -311,7 +311,7 @@ theorem add_valid {r : Router α} (hr : r.Valid) (pairs : List (Key × Val))
 
 /-- `add` changes the table as the definition's `Table.add` does, for
 pairs that can make a pattern. -/
-theorem table_add (r : Router α) {pairs : List (Key × Val)} (d : Option α)
+theorem table_add (r : Router α) {pairs : List (Key × Value)} (d : Option α)
     (hk : keyed pairs = true) :
     (r.add pairs d).table = r.table.add (canon r.order pairs) d := by
   funext p'
@@ -327,14 +327,14 @@ theorem table_add (r : Router α) {pairs : List (Key × Val)} (d : Option α)
 /-! ## find -/
 
 /-- Of a list of entries, the one whose pattern comes first. -/
-def best (o : KeyOrder) : List (Pattern × α) → Option (Pattern × α)
+def best (o : KeyOrder) : List (Entry α) → Option (Entry α)
   | [] => none
   | e :: es =>
     match best o es with
     | none => some e
     | some b => if Before o e.1 b.1 then some e else some b
 
-theorem best_mem {o : KeyOrder} : ∀ {l : List (Pattern × α)} {b : Pattern × α},
+theorem best_mem {o : KeyOrder} : ∀ {l : List (Entry α)} {b : Entry α},
     best o l = some b → b ∈ l
   | [], _, h => by simp [best] at h
   | e :: es, b, h => by
@@ -351,7 +351,7 @@ theorem best_mem {o : KeyOrder} : ∀ {l : List (Pattern × α)} {b : Pattern ×
       · cases h
         exact List.mem_cons_of_mem _ (best_mem hb)
 
-theorem best_eq_none {o : KeyOrder} : ∀ {l : List (Pattern × α)}, best o l = none → l = []
+theorem best_eq_none {o : KeyOrder} : ∀ {l : List (Entry α)}, best o l = none → l = []
   | [], _ => rfl
   | e :: es, h => by
     cases hb : best o es with
@@ -361,7 +361,7 @@ theorem best_eq_none {o : KeyOrder} : ∀ {l : List (Pattern × α)}, best o l =
       split at h <;> simp at h
 
 theorem best_first {o : KeyOrder} {q : Query} :
-    ∀ {l : List (Pattern × α)} {b : Pattern × α},
+    ∀ {l : List (Entry α)} {b : Entry α},
     (∀ e ∈ l, Matches e.1 q) → (l.map (·.1)).Nodup → best o l = some b →
     ∀ e ∈ l, e.1 = b.1 ∨ Before o b.1 e.1
   | [], _, _, _, h => by simp [best] at h
@@ -446,15 +446,15 @@ theorem find_eq_of_table_eq {r r' : Router α} (hr : r.Valid) (hr' : r'.Valid)
     r.find q = r'.find q :=
   Find.unique (find_spec hr q) (by rw [ho, h]; exact find_spec hr' q)
 
-/-! ## findexact -/
+/-! ## findExact -/
 
-/-- findexact, for a finite query: the data of the first, in the order
+/-- findExact, for a finite query: the data of the first, in the order
 of find, of the matching patterns that have every key of the query. -/
-def findExact (r : Router α) (pairs : List (Key × Val)) : Option α :=
+def findExact (r : Router α) (pairs : List (Key × Value)) : Option α :=
   (best r.order (r.entries.filter
     (fun e => isMatch e.1 (queryOf pairs) && covers e.1 pairs))).map (·.2)
 
-theorem findExact_spec {r : Router α} (hr : r.Valid) (pairs : List (Key × Val)) :
+theorem findExact_spec {r : Router α} (hr : r.Valid) (pairs : List (Key × Value)) :
     FindExact r.order r.table (queryOf pairs) (r.findExact pairs) := by
   unfold findExact
   have hnd : ((r.entries.filter
@@ -497,11 +497,11 @@ theorem findExact_spec {r : Router α} (hr : r.Valid) (pairs : List (Key × Val)
 /-! ## collect -/
 
 /-- The order of collect, as a comparison for sorting. -/
-def rankLe (o : KeyOrder) (a b : Pattern × α) : Bool :=
+def rankLe (o : KeyOrder) (a b : Entry α) : Bool :=
   decide (a.1.rank o ≤ b.1.rank o)
 
-/-- find with collect and without exact: the data of every matching
-pattern, in the order of `rank`. -/
+/-- collect: the data of every matching pattern, in the order of
+`rank`. -/
 def collect (r : Router α) (q : Query) : List α :=
   ((r.entries.filter (fun e => isMatch e.1 q)).mergeSort (rankLe r.order)).map (·.2)
 
@@ -541,15 +541,14 @@ theorem collect_spec {r : Router α} (hr : r.Valid) (q : Query) :
     · exact h
     · exact absurd h hk
 
-/-- find with both exact and collect, for a finite query: the data of
-every matching pattern that has every key of the query, in the order
-of `rank`. -/
-def collectExact (r : Router α) (pairs : List (Key × Val)) : List α :=
+/-- collectExact, for a finite query: the data of every matching
+pattern that has every key of the query, in the order of `rank`. -/
+def collectExact (r : Router α) (pairs : List (Key × Value)) : List α :=
   ((r.entries.filter
     (fun e => isMatch e.1 (queryOf pairs) && covers e.1 pairs)).mergeSort
       (rankLe r.order)).map (·.2)
 
-theorem collectExact_spec {r : Router α} (hr : r.Valid) (pairs : List (Key × Val)) :
+theorem collectExact_spec {r : Router α} (hr : r.Valid) (pairs : List (Key × Value)) :
     CollectExact r.order r.table (queryOf pairs) (r.collectExact pairs) := by
   have hperm := List.mergeSort_perm (r.entries.filter
     (fun e => isMatch e.1 (queryOf pairs) && covers e.1 pairs)) (rankLe r.order)
@@ -619,16 +618,16 @@ theorem containsAll_iff {p part : Pattern} :
       exact decide_eq_true hkv'
 
 /-- The order of list, as a comparison for sorting. -/
-def listLe (o : KeyOrder) (a b : Pattern × α) : Bool :=
+def listLe (o : KeyOrder) (a b : Entry α) : Bool :=
   decide (a.1.listKey o ≤ b.1.listKey o)
 
 /-- list: every pattern that holds data and contains the partial
 pattern, with its data, in the order of `listKey`. -/
-def list (r : Router α) (part : Pattern) : List (Pattern × α) :=
+def list (r : Router α) (part : Pattern) : List (Entry α) :=
   (r.entries.filter (fun e => containsAll e.1 part)).mergeSort (listLe r.order)
 
 /-- The place of a value in `list` is two marks and then the value. -/
-theorem valueKey_eq (v : Val) : ∃ c l, valueKey v = [c, l, v] := by
+theorem valueKey_eq (v : Value) : ∃ c l, valueKey v = [c, l, v] := by
   unfold valueKey
   split
   · exact ⟨_, _, rfl⟩
@@ -697,34 +696,34 @@ theorem list_spec {r : Router α} (hr : r.Valid) (part : Pattern) :
 cannot make a pattern, as one of them has the empty string for its key,
 hold nothing: both ports answer that there is no data, and raise no
 error. -/
-def get (r : Router α) (pairs : List (Key × Val)) : Option α :=
+def get (r : Router α) (pairs : List (Key × Value)) : Option α :=
   if keyed pairs then r.table (canon r.order pairs) else none
 
 /-- get answers as the definition says, for pairs that can make a
 pattern. -/
-theorem get_spec (r : Router α) {pairs : List (Key × Val)}
+theorem get_spec (r : Router α) {pairs : List (Key × Value)}
     (hk : keyed pairs = true) :
-    Got r.table (canon r.order pairs) (r.get pairs) := by
-  simp [Got, get, hk]
+    Get r.table (canon r.order pairs) (r.get pairs) := by
+  simp [Get, get, hk]
 
 /-- Pairs that cannot make a pattern hold nothing. -/
-theorem get_refused (r : Router α) {pairs : List (Key × Val)}
+theorem get_refused (r : Router α) {pairs : List (Key × Value)}
     (hk : keyed pairs = false) : r.get pairs = none := by
   simp [get, hk]
 
 /-- What is added at a pattern is what get then gives for it: the data,
 or nothing when no data was added. -/
-theorem get_add_same (r : Router α) {pairs : List (Key × Val)} (d : Option α)
+theorem get_add_same (r : Router α) {pairs : List (Key × Value)} (d : Option α)
     (hk : keyed pairs = true) : (r.add pairs d).get pairs = d := by
   simp [get, hk, table_add r d hk, Table.add]
 
 /-- A pattern that is removed holds nothing. -/
-theorem get_remove_same (r : Router α) {pairs : List (Key × Val)}
+theorem get_remove_same (r : Router α) {pairs : List (Key × Value)}
     (hk : keyed pairs = true) : (r.remove pairs).get pairs = none :=
   get_add_same r none hk
 
 /-- An add at one pattern leaves what get gives for every other. -/
-theorem get_add_other (r : Router α) {pairs other : List (Key × Val)}
+theorem get_add_other (r : Router α) {pairs other : List (Key × Value)}
     (d : Option α) (hk : keyed pairs = true)
     (hne : canon r.order other ≠ canon r.order pairs) :
     (r.add pairs d).get other = r.get other := by
@@ -741,7 +740,7 @@ theorem contains_self (p : Pattern) : p.Contains p := by
 /-- A pattern that holds data is listed for itself, with that data: get
 gives what list gives for the pattern, of the patterns that contain it,
 at the pattern itself. -/
-theorem get_mem_list {r : Router α} (hr : r.Valid) {pairs : List (Key × Val)}
+theorem get_mem_list {r : Router α} (hr : r.Valid) {pairs : List (Key × Value)}
     {d : α} (h : r.get pairs = some d) :
     (canon r.order pairs, d) ∈ r.list (canon r.order pairs) := by
   by_cases hk : keyed pairs = true

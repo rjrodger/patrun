@@ -719,10 +719,10 @@ describe('rulings', function () {
   })
 
   it('tojson-in-stringify', async () => {
-    // JSON.stringify calls the toJSON of a matcher that it comes to, with
-    // the key that the matcher is the value of. A key is not an indent.
-    // Before, the text of a matcher inside another value was indented with
-    // its key: with the letter r for { r: matcher }.
+    // JSON.stringify calls the toJSON of a router that it comes to, with
+    // the key that the router is the value of. A key is not an indent.
+    // Before, the text of a router inside another value was indented with
+    // its key: with the letter r for { r: router }.
     var pm = Patrun({ gex: true })
       .add({ a: 1 }, 'A')
       .add({ a: 1, b: 2 }, 'AB')
@@ -741,7 +741,7 @@ describe('rulings', function () {
       JSON.stringify({ 'not blank': text, 0: text }, null, '\t'),
     )
 
-    // What is written for the matcher is its text, which is the tree.
+    // What is written for the router is its text, which is the tree.
     assert.deepStrictEqual(
       JSON.parse(JSON.parse(JSON.stringify({ r: pm })).r),
       JSON.parse(text),
