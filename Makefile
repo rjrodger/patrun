@@ -37,10 +37,11 @@ test-go:
 clean-go:
 	cd go && go clean
 
-# The definition (spec/), with Lean 4.24.1: check every proof, check the
+# The definition (spec/), with Lean 4.36.0: check every proof, check the
 # shared rows against the definition, and write the rows it generates.
+# The build fails on a warning, and so on a proof left as `sorry`.
 spec:
-	cd spec && lake build
+	cd spec && lake build --wfail
 	cd spec && lake exe oracle rows > ../test/data/spec.tsv
 	cd spec && lake exe oracle check ../test/data
 

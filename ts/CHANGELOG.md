@@ -3,6 +3,25 @@
 What each release of the npm package changed. The Go module has its
 own list in [go/CHANGELOG.md](https://github.com/rjrodger/patrun/blob/master/go/CHANGELOG.md).
 
+## Unreleased
+
+No answer changes, and no call.
+
+### Added
+
+- `Matches`, which is how the definition in `spec/` states that a
+  pattern matches a query, is decidable. Lean code that imports `Patrun`
+  can prove an example of a match `by decide`.
+- [`spec/README.md`](https://github.com/rjrodger/patrun/tree/master/spec)
+  says how another Lean package requires the definition.
+
+### Changed
+
+- The definition is checked with Lean 4.36.0. It was checked with Lean
+  4.24.1. No statement changes, and the rows that it writes into
+  `test/data/` are the same.
+- `make spec` fails on a warning, and so on a proof left as `sorry`.
+
 ## 9.0.0
 
 One set of names, shared with the Go module and the definition in

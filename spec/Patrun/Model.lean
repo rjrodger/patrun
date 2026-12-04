@@ -114,7 +114,7 @@ theorem mem_insertPair {o : KeyOrder} {kv x : Key × Value} {p : Pattern} :
       simpa using h
     · by_cases h₂ : kv.1 = a.1
       · simp only [insertPair, h₁, ↓reduceIte] at h
-        rw [if_pos h₂] at h
+        rw [ite_eq_left h₂] at h
         simp only [List.mem_cons] at h ⊢
         rcases h with h | h
         · exact Or.inl h
@@ -142,10 +142,10 @@ theorem insertPair_ascending {o : KeyOrder} {kv : Key × Value} {p : Pattern}
       simp only [List.mem_cons] at hx
       rcases hx with rfl | hx
       · exact h₁
-      · exact String.lt_trans h₁ (hp.1 x hx)
+      · exact Std.lt_trans h₁ (hp.1 x hx)
     · by_cases h₂ : kv.1 = a.1
       · simp only [insertPair, h₁, ↓reduceIte, Pattern.Ascending]
-        rw [if_pos h₂, List.pairwise_cons]
+        rw [ite_eq_left h₂, List.pairwise_cons]
         exact ⟨fun x hx => h₂ ▸ hp.1 x hx, hp.2⟩
       · simp only [insertPair, h₁, h₂, ↓reduceIte, Pattern.Ascending]
         rw [List.pairwise_cons]
@@ -216,9 +216,19 @@ theorem isMatch_iff {p : Pattern} {q : Query} : isMatch p q = true ↔ Matches p
     simp only [hv, Bool.or_eq_true, beq_iff_eq]
     exact hor
 
+/-- Whether a pattern matches a query can be computed, by `isMatch`. -/
+instance (p : Pattern) (q : Query) : Decidable (Matches p q) :=
+  decidable_of_iff _ isMatch_iff
+
 /-- A finite query, from its pairs. -/
 def queryOf (pairs : List (Key × Value)) : Query :=
   fun k => pairs.lookup k
+
+/-! So `decide` proves whether a pattern matches a finite query. -/
+
+example : Matches [("a", "1"), ("b", "*")] (queryOf [("a", "1"), ("b", "2")]) := by decide
+
+example : ¬ Matches [("a", "1"), ("b", "*")] (queryOf [("a", "1")]) := by decide
 
 /-- Whether a pattern has every key of a finite query, computed. -/
 def covers (p : Pattern) (pairs : List (Key × Value)) : Bool :=
@@ -320,7 +330,7 @@ theorem table_add (r : Router α) {pairs : List (Key × Value)} (d : Option α)
   · subst hp'
     simp only [lookup_filter_self, Option.none_or, ↓reduceIte]
     cases d <;> simp
-  · rw [lookup_filter_ne hp', if_neg hp']
+  · rw [lookup_filter_ne hp', ite_eq_right hp']
     have hp'' : (p' == canon r.order pairs) = false := by simp [hp']
     cases h : r.entries.lookup p' <;> cases d <;> simp [List.lookup, hp'']
 
@@ -518,7 +528,7 @@ theorem collect_spec {r : Router α} (hr : r.Valid) (q : Query) :
       exact ⟨hr.1 _ hmem, lookup_of_mem hr.2 hmem, isMatch_iff.mp hm⟩
     · rintro ⟨_, hl, hm⟩
       exact ⟨lookup_mem hl, isMatch_iff.mpr hm⟩
-  · have hsorted := List.sorted_mergeSort (le := rankLe r.order)
+  · have hsorted := List.pairwise_mergeSort (le := rankLe r.order)
       (fun a b c hab hbc => by
         simp only [rankLe, decide_eq_true_eq] at hab hbc ⊢
         exact List.le_trans hab hbc)
@@ -565,7 +575,7 @@ theorem collectExact_spec {r : Router α} (hr : r.Valid) (pairs : List (Key × V
     · rintro ⟨⟨_, hl, hm⟩, hc⟩
       exact ⟨lookup_mem hl,
         Bool.and_eq_true_iff.mpr ⟨isMatch_iff.mpr hm, covers_iff.mpr hc⟩⟩
-  · have hsorted := List.sorted_mergeSort (le := rankLe r.order)
+  · have hsorted := List.pairwise_mergeSort (le := rankLe r.order)
       (fun a b c hab hbc => by
         simp only [rankLe, decide_eq_true_eq] at hab hbc ⊢
         exact List.le_trans hab hbc)
@@ -605,16 +615,16 @@ theorem containsAll_iff {p part : Pattern} :
   · intro h kv hkv
     have hkv' := h kv hkv
     split at hkv' <;> rename_i hs
-    · rw [if_pos hs]
+    · rw [ite_eq_left hs]
       exact of_decide_eq_true hkv'
-    · rw [if_neg hs]
+    · rw [ite_eq_right hs]
       exact of_decide_eq_true hkv'
   · intro h kv hkv
     have hkv' := h kv hkv
     split at hkv' <;> rename_i hs
-    · rw [if_pos hs]
+    · rw [ite_eq_left hs]
       exact decide_eq_true hkv'
-    · rw [if_neg hs]
+    · rw [ite_eq_right hs]
       exact decide_eq_true hkv'
 
 /-- The order of list, as a comparison for sorting. -/
@@ -668,7 +678,7 @@ theorem list_spec {r : Router α} (hr : r.Valid) (part : Pattern) :
       exact ⟨hr.1 _ hmem, lookup_of_mem hr.2 hmem, containsAll_iff.mp hc⟩
     · rintro ⟨_, hl, hc⟩
       exact ⟨lookup_mem hl, containsAll_iff.mpr hc⟩
-  · have hsorted := List.sorted_mergeSort (le := listLe r.order)
+  · have hsorted := List.pairwise_mergeSort (le := listLe r.order)
       (fun a b c hab hbc => by
         simp only [listLe, decide_eq_true_eq] at hab hbc ⊢
         exact List.le_trans hab hbc)

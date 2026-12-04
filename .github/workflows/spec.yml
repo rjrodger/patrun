@@ -21,15 +21,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Fetch Lean 4.24.1
+      - name: Fetch Lean 4.36.0
         env:
-          LEAN_URL: https://github.com/leanprover/lean4/releases/download/v4.24.1/lean-4.24.1-linux.zip
-          LEAN_SHA256: 052cea5db561d8fd097b7b2eb93b7dbcaae821923e24eb17782d42fd42f82473
+          LEAN_URL: https://github.com/leanprover/lean4/releases/download/v4.36.0/lean-4.36.0-linux.zip
+          LEAN_SHA256: 92a996be487b48e1c2f2985be6b150490475c94d02f5a5e26665a9dab780902a
         run: |
           curl -sSL -o "$RUNNER_TEMP/lean.zip" "$LEAN_URL"
           echo "$LEAN_SHA256  $RUNNER_TEMP/lean.zip" | sha256sum -c -
           unzip -q "$RUNNER_TEMP/lean.zip" -d "$RUNNER_TEMP"
-          echo "$RUNNER_TEMP/lean-4.24.1-linux/bin" >> "$GITHUB_PATH"
+          echo "$RUNNER_TEMP/lean-4.36.0-linux/bin" >> "$GITHUB_PATH"
       - run: make spec
       - name: test/data/spec.tsv holds the rows the definition writes
         run: git diff --exit-code test/data/spec.tsv

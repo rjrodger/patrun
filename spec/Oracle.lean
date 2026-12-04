@@ -41,14 +41,14 @@ structure Row where
 blank lines or comments, split at tabs. -/
 def readRows (text : String) : List Row :=
   (text.splitOn "\n").zipIdx.filterMap fun (raw, i) =>
-    let line := raw.trim
+    let line := raw.trimAscii.copy
     if line.isEmpty || line.startsWith "#" then none
     else
       let parts := line.splitOn "\t"
       some {
         line := i + 1
         op := parts.headD ""
-        pat := (parts.getD 1 "").trim |> fun p => if p.isEmpty then "{}" else p
+        pat := (parts.getD 1 "").trimAscii.copy |> fun p => if p.isEmpty then "{}" else p
         data := parts[2]?
         extra := parts[3]?
       }

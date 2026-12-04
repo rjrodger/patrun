@@ -25,3 +25,20 @@ Answer to the agent's question, as selected:
 ```
 Release: Major: npm 9.0.0, Go 0.4.0 (Recommended)
 ```
+
+## 2026-12-04 16:03 UTC, Claude Code, session_01U3n7wVLqJHc2m1dh3Fqswp
+
+```
+follow directions in [redacted: a private name]; patrun now has a lean spec, so SenecaAccess should use that, rather than redefining messages and patterns; ask me for rulings; use opus subagents, you have permission to pr and merge
+```
+
+## 2026-12-04 17:55 UTC, Claude Code, session_01U3n7wVLqJHc2m1dh3Fqswp
+
+Answers to the agent's questions, as selected:
+
+```
+Lean version: patrun up to 4.36.0 (Recommended)
+The star: Take patrun's matching whole (Recommended)
+Found value: Use patrun's find (Recommended)
+Names: patrun is the source of truth - use patruns definitions and names
+```
