@@ -16,3 +16,13 @@ npm-debug.log
 node_modules
 node_modules-*
 *~
+
+# Vale: the Google package arrives from the pinned URL in .vale.ini via
+# `vale sync`; the house style and vocabulary under .vale/styles/ are
+# committed. The second file is written by vale-counts.cjs while it
+# measures, and removed after.
+/.vale/styles/Google/
+.vale-counts.ini
+
+# The Go programs the site's test writes to run the Go examples.
+go/sitecheck-*

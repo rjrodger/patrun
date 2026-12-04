@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{head_title}}</title>
+<meta name="description" content="{{description}}">
+<link rel="canonical" href="{{canonical}}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="{{head_title}}">
+<meta property="og:description" content="{{description}}">
+<meta property="og:url" content="{{canonical}}">
+<link rel="alternate" type="text/markdown" href="{{twin}}">
+<link rel="icon" href="{{root}}favicon.svg" type="image/svg+xml">
+<link rel="preload" href="{{root}}fonts/atkinson-regular.woff" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="{{root}}fonts/cormorant-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{{root}}fonts/uncial-400-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{{root}}style.css">
+<script>
+// A theme chosen with the toggle, stamped on <html> before the first
+// paint. Until one is chosen the page follows the system's preference,
+// which the stylesheet reads for itself.
+(function () {
+  var saved = null;
+  try { saved = localStorage.getItem("theme"); } catch (e) {}
+  if (saved === "dark" || saved === "light") {
+    document.documentElement.setAttribute("data-theme", saved);
+  }
+})();
+</script>
+</head>
+<body class="{{body_class}}">
+<a class="skip" href="#content">Skip to the content</a>
+<header class="site-header">
+<div class="bar">
+<a class="brand" href="{{root}}" aria-label="patrun home"><span class="word">patrun</span></a>
+<button class="menu-btn" aria-expanded="false" aria-controls="site-nav" aria-label="Menu"><span></span><span></span><span></span></button>
+<nav id="site-nav" class="nav" aria-label="Sections">
+{{sections}}
+<div class="actions">
+<a class="icon-link" href="https://github.com/rjrodger/patrun" aria-label="patrun on GitHub"><svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"></path></svg></a>
+<button class="icon-link theme-toggle" aria-label="Dark theme" aria-pressed="false"><svg class="i-sun" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 17a5 5 0 1 1 0-10 5 5 0 0 1 0 10Zm0-13a1 1 0 0 1 1 1v1a1 1 0 1 1-2 0V5a1 1 0 0 1 1-1Zm0 15a1 1 0 0 1 1 1v1a1 1 0 1 1-2 0v-1a1 1 0 0 1 1-1ZM4 12a1 1 0 0 1-1 1H2a1 1 0 1 1 0-2h1a1 1 0 0 1 1 1Zm18 0a1 1 0 0 1-1 1h-1a1 1 0 1 1 0-2h1a1 1 0 0 1 1 1ZM5.6 5.6a1 1 0 0 1 1.4 0l.7.7a1 1 0 1 1-1.4 1.4l-.7-.7a1 1 0 0 1 0-1.4Zm11 11a1 1 0 0 1 1.4 0l.7.7a1 1 0 1 1-1.4 1.4l-.7-.7a1 1 0 0 1 0-1.4Zm1.4-11a1 1 0 0 1 0 1.4l-.7.7a1 1 0 1 1-1.4-1.4l.7-.7a1 1 0 0 1 1.4 0Zm-11 11a1 1 0 0 1 0 1.4l-.7.7a1 1 0 0 1-1.4-1.4l.7-.7a1 1 0 0 1 1.4 0Z"></path></svg><svg class="i-moon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"></path></svg></button>
+</div>
+</nav>
+</div>
+</header>
+<div class="page">
+<main id="content">
+<article>
+{{page_head}}
+{{toc_inline}}
+{{content}}
+</article>
+{{describes}}
+{{pager}}
+</main>
+{{toc}}
+{{nav}}
+</div>
+<footer class="site-footer">
+<div class="inner">
+<div class="cols">
+<div class="about">
+<span class="word">patrun</span>
+<p class="motto">{{tagline}}.</p>
+<p class="byline">From the Irish <i>patrún</i>, a pattern. Said <i>pah-troon</i>.</p>
+</div>
+<nav class="col" aria-label="Documentation">
+<p class="col-head">Documentation</p>
+<a href="{{root}}tutorials/">Tutorials</a>
+<a href="{{root}}how-to/">How-to guides</a>
+<a href="{{root}}reference/">Reference</a>
+<a href="{{root}}explanation/">Explanation</a>
+<a href="{{root}}llms.txt">llms.txt</a>
+</nav>
+<nav class="col" aria-label="Project">
+<p class="col-head">Project</p>
+<a href="https://github.com/rjrodger/patrun">Source</a>
+<a href="https://github.com/rjrodger/patrun/releases">Releases</a>
+<a href="https://github.com/rjrodger/patrun/issues">Issues</a>
+<a href="https://www.npmjs.com/package/patrun">npm package</a>
+<a href="https://pkg.go.dev/github.com/rjrodger/patrun/go">Go module</a>
+<a href="https://github.com/rjrodger/patrun/blob/master/LICENSE">MIT licence</a>
+</nav>
+</div>
+<div class="legal">
+<span>patrun {{version}} for JavaScript, {{go_version}} for Go. Open source under the MIT licence.</span>
+<span><a href="{{source}}">This page's source</a> · <a href="{{twin}}">this page as Markdown</a></span>
+</div>
+</div>
+</footer>
+<script>
+// The theme toggle, the header's menu on a narrow screen, the sidebar
+// scrolled to this page, the focus for a block that scrolls sideways, a
+// copy button on each box of commands, and, on a site read from disk, the
+// index.html a link to a directory leaves to the server.
+(function () {
+  if (location.protocol === "file:") {
+    var dirs = document.querySelectorAll("a[href]");
+    for (var d = 0; d < dirs.length; d++) {
+      var to = /^([^:#?]*\/|\.\.?)(#.*)?$/.exec(dirs[d].getAttribute("href"));
+      if (to) dirs[d].setAttribute("href", to[1].replace(/\/?$/, "/") + "index.html" + (to[2] || ""));
+    }
+  }
+
+  var root = document.documentElement;
+  var media = window.matchMedia ? matchMedia("(prefers-color-scheme: dark)") : null;
+  function dark() {
+    var chosen = root.getAttribute("data-theme");
+    return chosen ? chosen === "dark" : !!(media && media.matches);
+  }
+  var toggle = document.querySelector(".theme-toggle");
+  function show() {
+    if (toggle) toggle.setAttribute("aria-pressed", String(dark()));
+  }
+  show();
+  if (media && media.addEventListener) media.addEventListener("change", show);
+  if (toggle) {
+    toggle.addEventListener("click", function () {
+      var next = dark() ? "light" : "dark";
+      root.setAttribute("data-theme", next);
+      try { localStorage.setItem("theme", next); } catch (e) {}
+      show();
+    });
+  }
+
+  var btn = document.querySelector(".menu-btn");
+  var nav = document.getElementById("site-nav");
+  function open(state) {
+    nav.classList.toggle("open", state);
+    btn.setAttribute("aria-expanded", String(state));
+  }
+  if (btn && nav) {
+    btn.addEventListener("click", function () { open(!nav.classList.contains("open")); });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && nav.classList.contains("open")) {
+        open(false);
+        btn.focus();
+      }
+    });
+    nav.addEventListener("click", function (e) {
+      if (e.target.closest && e.target.closest("a")) open(false);
+    });
+  }
+
+  var side = document.querySelector(".sidebar");
+  var here = side && side.querySelector('[aria-current="page"]');
+  if (here && side.scrollHeight > side.clientHeight + 1) {
+    side.scrollTop += here.getBoundingClientRect().top - side.getBoundingClientRect().top
+      - side.clientHeight / 3;
+  }
+
+  // A block wider than its column takes the focus, so that the arrow keys
+  // scroll it, and a table's box says that it scrolls.
+  function reachable(el) {
+    if (el.scrollWidth <= el.clientWidth + 1 || el.hasAttribute("tabindex")) return;
+    el.setAttribute("tabindex", "0");
+    if (el.classList.contains("table-wrap")) {
+      el.setAttribute("role", "region");
+      el.setAttribute("aria-label", "Table, scrolls sideways");
+    }
+  }
+  var blocks = document.querySelectorAll("pre, .table-wrap");
+  function reachAll() { for (var i = 0; i < blocks.length; i++) reachable(blocks[i]); }
+  reachAll();
+  window.addEventListener("resize", reachAll);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(reachAll);
+
+  // A box of commands gets a copy button. A console block copies its
+  // commands alone, without the prompt or the output, and any other block
+  // copies its whole text.
+  var said = document.createElement("span");
+  said.className = "sr-only";
+  said.setAttribute("aria-live", "polite");
+  document.body.appendChild(said);
+  // What a block's button copies, as spans of the block's text, each a
+  // start and an end: in a console block a span for each command line.
+  function spans(code) {
+    var text = code.textContent, out = [];
+    if (code.classList.contains("language-console")) {
+      var lines = text.split("\n"), at = 0, more = false;
+      for (var i = 0; i < lines.length; i++) {
+        var start = at, end = at + lines[i].length;
+        at = end + 1;
+        if (lines[i].indexOf("$ ") === 0) start += 2;
+        else if (!more) continue;
+        out.push([start, end]);
+        more = /\\$/.test(lines[i]);
+      }
+    }
+    if (!out.length) out.push([0, text.replace(/\n+$/, "").length]);
+    return out;
+  }
+  function commands(code) {
+    var text = code.textContent;
+    return spans(code).map(function (span) { return text.slice(span[0], span[1]); }).join("\n");
+  }
+  // Where no clipboard can be reached, what the button would have copied
+  // is selected instead: as one stretch of the block where it is one, and
+  // as the whole block where output lies between its commands.
+  function select(code) {
+    var parts = spans(code), node = code.firstChild, range = document.createRange();
+    var one = code.childNodes.length === 1 && node.nodeType === 3;
+    for (var i = 1; one && i < parts.length; i++) one = parts[i][0] === parts[i - 1][1] + 1;
+    if (one) {
+      range.setStart(node, parts[0][0]);
+      range.setEnd(node, parts[parts.length - 1][1]);
+    } else {
+      range.selectNodeContents(code);
+    }
+    var selection = getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+  }
+  function copy(text) {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+    return new Promise(function (done, failed) {
+      var back = document.activeElement;
+      var area = document.createElement("textarea");
+      area.value = text;
+      area.setAttribute("readonly", "");
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) {}
+      document.body.removeChild(area);
+      // Selecting the text moved the focus to it, so the focus goes back.
+      if (back && back.focus) back.focus({ preventScroll: true });
+      if (ok) done(); else failed();
+    });
+  }
+  var key = /Mac|iPhone|iPad/.test(navigator.platform || "") ? "Command+C" : "Ctrl+C";
+  var icons =
+    '<svg class="i-copy" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" ' +
+    'stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" ' +
+    'height="11" rx="2"></rect><path d="M15 9V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h3"></path></svg>' +
+    '<svg class="i-done" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" ' +
+    'stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>';
+  var boxes = document.querySelectorAll(".code-box");
+  for (var b = 0; b < boxes.length; b++) {
+    var button = document.createElement("button");
+    button.type = "button";
+    button.className = "copy";
+    button.title = "Copy";
+    button.innerHTML = icons;
+    boxes[b].appendChild(button);
+  }
+  document.addEventListener("click", function (e) {
+    var button = e.target.closest && e.target.closest(".copy");
+    if (!button) return;
+    var code = button.parentNode.querySelector("code");
+    clearTimeout(button.timer);
+    copy(commands(code)).then(function () {
+      button.classList.add("done");
+      said.textContent = "Copied";
+      button.timer = setTimeout(function () {
+        button.classList.remove("done");
+        said.textContent = "";
+      }, 2000);
+    }, function () {
+      button.classList.remove("done");
+      select(code);
+      said.textContent = "The copy failed. The text is selected, so press " + key + " to copy it.";
+    });
+  });
+})();
+</script>
+</body>
+</html>
