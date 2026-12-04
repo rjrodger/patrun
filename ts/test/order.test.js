@@ -2,8 +2,8 @@
 'use strict'
 
 // The order option: the keys that come first in a router's key order.
-// Shared cases for both ports are in data/order.tsv, and the rows that the
-// definition generates are in data/spec.tsv; these need JavaScript.
+// Shared cases for both ports are in test/data/order.tsv, and the rows that the
+// definition generates are in test/data/spec.tsv; these need JavaScript.
 
 const { describe, it } = require('node:test')
 const assert = require('node:assert')

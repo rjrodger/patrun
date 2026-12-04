@@ -1,9 +1,9 @@
 # Changes
 
 What each release of the Go module changed. The npm package has its
-own list in [CHANGELOG.md](../CHANGELOG.md).
+own list in [ts/CHANGELOG.md](https://github.com/rjrodger/patrun/blob/master/ts/CHANGELOG.md).
 
-## Unreleased
+## 0.4.0
 
 One set of names, shared with the npm package and the definition in
 [`spec/`](https://github.com/rjrodger/patrun/tree/master/spec). One of
@@ -41,6 +41,10 @@ them breaks: a `ListEntry` names its pattern `Pattern`, where it was
   `List` is asked is a **partial pattern**, which some comments called a
   filter. The entries below say matcher as they did when they were
   written.
+- The documentation is a site, https://rjrodger.github.io/patrun, shared
+  with the npm package, and every example on it is run against the
+  module. The README is now a short page that links to it. The module's
+  path is unchanged.
 
 ## 0.3.0
 

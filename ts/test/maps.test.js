@@ -4,7 +4,7 @@
 // What may be a pattern or a query: only a map, never null, and no key of
 // a pattern is the empty string. And what the router keeps for itself has
 // no Object.prototype behind it. Shared cases for both ports are in
-// data/keys.tsv; these need JavaScript.
+// test/data/keys.tsv; these need JavaScript.
 
 const { describe, it } = require('node:test')
 const assert = require('node:assert')

@@ -12,12 +12,13 @@ documentation site is `https://rjrodger.github.io/patrun`.
 
 | Path | What it is |
 |---|---|
-| `src/` | the TypeScript source of the npm package |
-| `dist/` | the package as `tsc` builds it, committed |
-| `go/` | the Go module |
-| `test/` | the npm package's tests, and `test/data/`, the rows both ports run |
-| `test/types/` | the type tests, compiled by `npm run test-types` |
-| `test/site.js` | the site's build and checks |
+| `ts/` | the npm package: its `package.json`, `CHANGELOG.md` and README |
+| `ts/src/` | the package's TypeScript source |
+| `ts/dist/` | the package as `tsc` builds it, committed |
+| `ts/test/` | the package's tests, and `ts/test/types/`, the type tests `npm run test-types` compiles |
+| `ts/test/site.js` | the site's build and checks |
+| `go/` | the Go module: its source, tests, `CHANGELOG.md` and README |
+| `test/data/` | the test rows both ports run, which `spec/` checks and adds to |
 | `spec/` | the Lean 4 definition of what a router answers |
 | `docs/` | the documentation site, and `docs/contributing/`, the contributor pages it does not publish |
 | `DEV-PROCESS.md`, `STYLE-GUIDE.md` | how work and documentation are done, copied from rjrodger/agent-info |
@@ -43,17 +44,20 @@ other in the same change, with a row in `test/data/` that both run.
 ## Build and test
 
 ```sh
-npm install
+make install
 make build
 make test
 ```
+
+`make install` runs `npm ci` in `ts/`. Every npm command is run in
+`ts/`, the package's directory; the `Makefile` runs them there.
 
 [`docs/contributing/building.md`](docs/contributing/building.md) says
 what each runs, and how a release is made.
 
 ## The documentation site
 
-The site is the Markdown under `docs/`, built by `test/site.js` and
+The site is the Markdown under `docs/`, built by `ts/test/site.js` and
 published from `master` by `.github/workflows/pages.yml`.
 [`docs/contributing/site.md`](docs/contributing/site.md) says how the
 build works. Every page follows [`STYLE-GUIDE.md`](STYLE-GUIDE.md).
@@ -63,12 +67,12 @@ A page's kind is its directory: `docs/tutorials/` tutorials,
 `docs/explanation/` explanation. Each `index.md`, `docs/index.md` and
 `docs/404.md` are navigation. The tutorials are
 `docs/tutorials/first-router.md` and `docs/tutorials/first-router-go.md`.
-The pages under `docs/contributing/` are contributor pages. `README.md`
-and `go/README.md` are published pages, which npm and the Go module's
-documentation show.
+The pages under `docs/contributing/` and the root `README.md` are
+contributor pages. `ts/README.md` and `go/README.md` are published
+pages, which npm and the Go module's documentation show.
 
-`test/site.js` is the harness for the pages' examples: it runs every
-`js` and `go` fence on the site and in the two READMEs against the
+`ts/test/site.js` is the harness for the pages' examples: it runs every
+`js` and `go` fence on the site and in the three READMEs against the
 package in this checkout, and fails on any other fence that no
 `<!-- test: skip REASON -->` excuses. `docs/contributing/site.md`
 states the directives and the assertions.
@@ -80,7 +84,7 @@ changes a page:
 node admin/scripts/prose-gate.cjs
 vale --minAlertLevel=error $(node admin/scripts/prose-gate.cjs --list)
 node admin/scripts/vale-counts.cjs
-npm run build && npm run test-site
+make test-site
 ```
 
 `.github/workflows/docs.yml` runs them on every push and pull request.

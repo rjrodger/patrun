@@ -18,7 +18,8 @@ const { test } = require('node:test')
 const assert = require('node:assert')
 const { toHtml } = require('@tabnas/markdown')
 
-const ROOT = Path.join(__dirname, '..')
+// The repository's root, above the npm package's directory, ts/.
+const ROOT = Path.join(__dirname, '..', '..')
 const SOURCES = Path.join(ROOT, 'docs')
 const PACKAGE = require('../package.json')
 const HOMEPAGE = PACKAGE.homepage
@@ -483,9 +484,10 @@ function resolve(dir, path) {
 }
 
 // The pages whose examples are run: every page of the site, and the two
-// READMEs, which npm and the Go module's documentation show.
+// READMEs: the repository's, and the two ports', which npm and the Go
+// module's documentation show.
 function checkedPages() {
-  const readmes = ['README.md', 'go/README.md'].map((origin) => ({
+  const readmes = ['README.md', 'ts/README.md', 'go/README.md'].map((origin) => ({
     origin,
     offset: 0,
     markdown: read(Path.join(ROOT, origin)),

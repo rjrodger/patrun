@@ -1,6 +1,8 @@
-.PHONY: all build test clean build-ts build-go test-ts test-go clean-ts clean-go publish-go tags-go reset spec
+.PHONY: all install build test clean install-ts build-ts build-go test-ts test-go test-site clean-ts clean-go publish-go tags-go reset spec
 
 all: build test
+
+install: install-ts
 
 build: build-ts build-go
 
@@ -8,17 +10,24 @@ test: test-ts test-go
 
 clean: clean-ts clean-go
 
-# TypeScript
+# TypeScript, the npm package, in ts/
+install-ts:
+	cd ts && npm ci
+
 build-ts:
-	npm run build
+	cd ts && npm run build
 
 test-ts:
-	npm test
+	cd ts && npm test
+
+# The documentation site, built and its examples run against both ports.
+test-site: build-ts
+	cd ts && npm run test-site
 
 clean-ts:
-	rm -rf dist
+	rm -rf ts/dist
 
-# Go
+# Go, the module in go/
 build-go:
 	cd go && go build ./...
 
@@ -40,8 +49,8 @@ spec:
 # This is the local equivalent for the Go module: make publish-go V=0.1.7
 publish-go: test-go
 	@test -n "$(V)" || (echo "Usage: make publish-go V=x.y.z" && exit 1)
-	sed -i '' 's/^const Version = ".*"/const Version = "$(V)"/' go/patrun.go go/README.md
-	git add go/patrun.go go/README.md
+	sed -i '' 's/^const Version = ".*"/const Version = "$(V)"/' go/patrun.go
+	git add go/patrun.go
 	git commit -m "go: v$(V)"
 	git tag go/v$(V)
 	git push origin master go/v$(V)
@@ -51,7 +60,7 @@ tags-go:
 	git tag -l 'go/v*' --sort=-version:refname
 
 reset:
-	npm run reset
+	cd ts && npm run reset
 	cd go && go clean -cache
 	cd go && go build ./...
 	cd go && go test -v ./...

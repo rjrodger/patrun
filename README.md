@@ -5,50 +5,46 @@
 [![go](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fproxy.golang.org%2Fgithub.com%2Frjrodger%2Fpatrun%2Fgo%2F%40latest&query=%24.Version&label=go)](https://pkg.go.dev/github.com/rjrodger/patrun/go)
 
 patrun matches an object's properties against a set of patterns, and
-gives the data of the pattern that matches most specifically. It
-replaces a chain of `if` statements with a table of rules that can be
-added to, listed, and inspected. The [Seneca](https://senecajs.org)
-framework uses it to choose the action that handles each message.
-
-The documentation is at
+gives the data of the pattern that matches most specifically. It is
+built twice, for JavaScript and TypeScript and for Go, and the two
+ports give the same answers. The documentation of both is at
 [rjrodger.github.io/patrun](https://rjrodger.github.io/patrun/).
-
-The name is the Irish *patrún*, a pattern, said *pah-troon*.
 
 ## Install
 
-<!-- test: skip installs from the npm registry -->
+| Language | Command |
+|---|---|
+| JavaScript or TypeScript, Node.js 24 or later | `npm install patrun` |
+| Go 1.24 or later | `go get github.com/rjrodger/patrun/go` |
+
+## Layout
+
+| Path | What it is |
+|---|---|
+| `ts/` | the npm package `patrun`, written in TypeScript, and its tests |
+| `go/` | the Go module `github.com/rjrodger/patrun/go`, and its tests |
+| `test/data/` | the test rows both ports run |
+| `spec/` | the Lean 4 definition of what a router answers, which checks and writes the shared rows |
+| `docs/` | the documentation site, and `docs/contributing/` for contributors |
+
+## Contributing
+
+A clone builds and tests both ports with `make`:
+
+<!-- test: skip runs the builds and the test suites -->
 ```sh
-npm install patrun
+make install
+make build
+make test
 ```
 
-A Go port is in [`go/`](go/): `go get github.com/rjrodger/patrun/go`.
-
-## Example
-
-```js
-const patrun = require('patrun')
-
-const pm = patrun()
-  .add({ a: 1 }, 'A')
-  .add({ a: 1, b: 1 }, 'B')
-  .add({ a: 1, b: 2 }, 'C')
-
-pm.find({ a: 1 }) // → 'A'
-pm.find({ a: 1, b: 1 }) // → 'B'
-pm.find({ a: 1, z: 9 }) // → 'A'
-pm.find({ a: 2 }) // → null
-```
-
-A query matches a pattern when it has every property of the pattern,
-and a pattern with more matching properties beats one with fewer. A
-property that no pattern has is ignored. The order of adding makes no
-difference.
-
-[Build your first router](https://rjrodger.github.io/patrun/tutorials/first-router.html)
-is a lesson that starts from here, and
-[How a match is chosen](https://rjrodger.github.io/patrun/reference/matching.html)
-states every rule.
+[`docs/contributing/building.md`](docs/contributing/building.md) says
+what each runs and how a release is made, and
+[`docs/contributing/site.md`](docs/contributing/site.md) how the site is
+built. [`AGENTS.md`](AGENTS.md) is the guide for coding agents, and
+[`DEV-PROCESS.md`](DEV-PROCESS.md) and
+[`STYLE-GUIDE.md`](STYLE-GUIDE.md) say how work and documentation are
+done.
 
 ## Licence
 

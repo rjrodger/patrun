@@ -1,9 +1,9 @@
 # Changes
 
 What each release of the npm package changed. The Go module has its
-own list in [go/CHANGELOG.md](go/CHANGELOG.md).
+own list in [go/CHANGELOG.md](https://github.com/rjrodger/patrun/blob/master/go/CHANGELOG.md).
 
-## Unreleased
+## 9.0.0
 
 One set of names, shared with the Go module and the definition in
 [`spec/`](https://github.com/rjrodger/patrun/tree/master/spec). One of
@@ -51,6 +51,13 @@ Nothing else that a caller has changes, and no answer of `find` does.
   `list` is asked is named `part`, as `spec/` and the Go module name
   it. It was `pat` in the function and `partial` in the types. The
   documents still call it a partial pattern. No call changes.
+
+- The package's source, tests and this list are in `ts/` in the
+  repository, beside the Go module in `go/`. What npm installs is the
+  same twelve files as before.
+- The documentation is a site, https://rjrodger.github.io/patrun, which
+  is the package's `homepage`, and every example on it is run against
+  the package. The README is now a short page that links to it.
 
 ### Deprecated
 
