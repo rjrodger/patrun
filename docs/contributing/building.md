@@ -19,7 +19,7 @@ pass.
 ## The definition
 
 `spec/` holds the Lean 4 definition of what a router answers. With Lean
-4.24.1 installed, `make spec` checks every proof, checks the shared rows
+4.36.0 installed, `make spec` checks every proof, checks the shared rows
 against the definition, and writes the rows it generates into
 `test/data/spec.tsv`.
 

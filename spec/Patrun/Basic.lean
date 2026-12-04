@@ -70,8 +70,8 @@ its place, and the label of any other key is `1` and then the key. With
 labels, where a pattern comes can be given as a list of strings. -/
 def KeyOrder.label (o : KeyOrder) (k : Key) : String :=
   match o.place k with
-  | some i => String.mk ('0' :: List.replicate i '1')
-  | none => String.mk ('1' :: k.data)
+  | some i => String.ofList ('0' :: List.replicate i '1')
+  | none => String.ofList ('1' :: k.toList)
 
 /-- The keys of a pattern ascend strictly in a key order. Each key then
 appears once, and two such patterns with the same pairs are the same

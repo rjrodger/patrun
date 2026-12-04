@@ -14,15 +14,15 @@ namespace Patrun
 /-! The facts about `<` on strings that the lexicographic order on lists
 of strings needs, from the core lemmas. -/
 
-instance : Std.Irrefl (α := String) (· < ·) := ⟨String.lt_irrefl⟩
+instance : Std.Irrefl (α := String) (· < ·) := ⟨fun _ => Std.lt_irrefl⟩
 
-instance : Std.Asymm (α := String) (· < ·) := ⟨fun _ _ => String.lt_asymm⟩
+instance : Std.Asymm (α := String) (· < ·) := ⟨Std.Asymm.asymm⟩
 
 instance : Trans (α := String) (β := String) (γ := String) (· < ·) (· < ·) (· < ·) :=
-  ⟨String.lt_trans⟩
+  ⟨Std.lt_trans⟩
 
 instance : Std.Antisymm (α := String) (¬ · < ·) :=
-  ⟨fun _ _ h₁ h₂ => String.le_antisymm (String.not_lt.mp h₂) (String.not_lt.mp h₁)⟩
+  ⟨fun _ _ h₁ h₂ => Std.le_antisymm (Std.not_lt.mp h₂) (Std.not_lt.mp h₁)⟩
 
 instance (o : KeyOrder) : DecidableRel (Before o) := fun p p' => by
   unfold Before
@@ -55,23 +55,23 @@ theorem KeyOrder.place_inj : ∀ {o : KeyOrder} {a b : Key} {i : Nat},
     by_cases hac : a = c
     · by_cases hbc : b = c
       · rw [hac, hbc]
-      · rw [if_pos hac] at ha
-        rw [if_neg hbc] at hb
+      · rw [ite_eq_left hac] at ha
+        rw [ite_eq_right hbc] at hb
         cases hpb : KeyOrder.place rest b with
         | none => simp [hpb] at hb
         | some j =>
           simp only [hpb, Option.map_some, Option.some.injEq] at hb ha
           omega
-    · rw [if_neg hac] at ha
+    · rw [ite_eq_right hac] at ha
       cases hpa : KeyOrder.place rest a with
       | none => simp [hpa] at ha
       | some j =>
         simp only [hpa, Option.map_some, Option.some.injEq] at ha
         by_cases hbc : b = c
-        · rw [if_pos hbc] at hb
+        · rw [ite_eq_left hbc] at hb
           simp only [Option.some.injEq] at hb
           omega
-        · rw [if_neg hbc] at hb
+        · rw [ite_eq_right hbc] at hb
           cases hpb : KeyOrder.place rest b with
           | none => simp [hpb] at hb
           | some j' =>
@@ -112,7 +112,7 @@ theorem KeyOrder.label_lt_iff (o : KeyOrder) (a b : Key) :
     o.label a < o.label b ↔ o.lt a b := by
   unfold KeyOrder.label KeyOrder.lt
   cases o.place a <;> cases o.place b <;>
-    simp only [String.lt_iff, List.cons_lt_cons_iff]
+    simp only [← String.toList_lt_toList_iff, String.toList_ofList, List.cons_lt_cons_iff]
   · have h : ¬ ('1' : Char) < '1' := by decide
     simp [h]
   · have h : ¬ ('1' : Char) < '0' := by decide
@@ -130,24 +130,28 @@ theorem KeyOrder.label_inj (o : KeyOrder) {a b : Key} (h : o.label a = o.label b
   | none =>
     cases hb : o.place b with
     | none =>
-      simp only [ha, hb, String.mk.injEq, List.cons.injEq, true_and] at h
+      simp only [ha, hb, String.ofList_inj, List.cons.injEq, true_and] at h
       exact String.ext h
-    | some j => simp [ha, hb] at h
+    | some j =>
+      simp only [ha, hb, String.ofList_inj, List.cons.injEq] at h
+      exact absurd h.1 (by decide)
   | some i =>
     cases hb : o.place b with
-    | none => simp [ha, hb] at h
+    | none =>
+      simp only [ha, hb, String.ofList_inj, List.cons.injEq] at h
+      exact absurd h.1 (by decide)
     | some j =>
-      simp only [ha, hb, String.mk.injEq, List.cons.injEq, true_and] at h
+      simp only [ha, hb, String.ofList_inj, List.cons.injEq, true_and] at h
       have hij : i = j := by simpa using congrArg List.length h
       exact KeyOrder.place_inj ha (hij ▸ hb)
 
 theorem KeyOrder.lt_irrefl (o : KeyOrder) (a : Key) : ¬ o.lt a a :=
-  fun h => String.lt_irrefl _ ((o.label_lt_iff a a).mpr h)
+  fun h => Std.lt_irrefl ((o.label_lt_iff a a).mpr h)
 
 theorem KeyOrder.lt_trans (o : KeyOrder) {a b c : Key} (h₁ : o.lt a b) (h₂ : o.lt b c) :
     o.lt a c :=
   (o.label_lt_iff a c).mp
-    (String.lt_trans ((o.label_lt_iff a b).mpr h₁) ((o.label_lt_iff b c).mpr h₂))
+    (Std.lt_trans ((o.label_lt_iff a b).mpr h₁) ((o.label_lt_iff b c).mpr h₂))
 
 /-- Two distinct keys come one way or the other in a key order. -/
 theorem KeyOrder.lt_or_gt_of_ne (o : KeyOrder) {a b : Key} (h : a ≠ b) :
@@ -193,7 +197,7 @@ theorem KeyOrder.lt_of_mem_of_not_mem (o : KeyOrder) {a b : Key} (ha : a ∈ o)
 /-- The key that a key order names first comes before every other key. -/
 theorem KeyOrder.first_lt (k : Key) (rest : KeyOrder) {b : Key} (h : b ≠ k) :
     KeyOrder.lt (k :: rest) k b := by
-  simp only [KeyOrder.lt, KeyOrder.place, if_neg h, ↓reduceIte]
+  simp only [KeyOrder.lt, KeyOrder.place, ite_eq_right h, ↓reduceIte]
   cases KeyOrder.place rest b <;> simp
 
 /-- No key comes before the key that a key order names first. -/
@@ -337,17 +341,17 @@ theorem contains_tail {o : KeyOrder} {a : Key × Value} {p p' : Pattern}
     intro e
     have hl := hlt kv hkv
     rw [e] at hl
-    exact String.lt_irrefl _ hl
+    exact Std.lt_irrefl hl
   have hc := h kv hkv
   split at hc
   · rename_i hs
-    rw [if_pos hs]
+    rw [ite_eq_left hs]
     simp only [Pattern.keys, List.map_cons, List.mem_cons] at hc
     rcases hc with hc | hc
     · exact absurd hc hne
     · exact hc
   · rename_i hs
-    rw [if_neg hs]
+    rw [ite_eq_right hs]
     simp only [List.mem_cons] at hc
     rcases hc with hc | hc
     · exact absurd (congrArg Prod.fst hc) hne
@@ -387,7 +391,7 @@ theorem contains_cons {o : KeyOrder} {a b : Key × Value} {p p' : Pattern}
     intro kv hkv
     rcases List.mem_cons.mp hkv with rfl | hkv
     · exact hab
-    · exact String.lt_trans hab (lt_of_mem_tail hp' kv hkv)
+    · exact Std.lt_trans hab (lt_of_mem_tail hp' kv hkv)
 
 /-- A pattern has at least as many pairs as any pattern it contains. -/
 theorem length_le_of_contains {o : KeyOrder} {p : Pattern} : ∀ {p' : Pattern},
@@ -439,18 +443,18 @@ theorem Before.of_contains {o : KeyOrder} {p : Pattern} : ∀ {p' : Pattern},
             by_cases hbs : b.2 = star
             · exact hbs
             · have hb := h b (by simp)
-              rw [if_neg hbs] at hb
+              rw [ite_eq_right hbs] at hb
               rcases List.mem_cons.mp hb with hb | hb
               · exact absurd hb.symm hab
               · have hl := lt_of_mem_tail hp b hb
                 rw [hk] at hl
-                exact absurd hl (String.lt_irrefl _)
+                exact absurd hl Std.lt_irrefl
           have has : a.2 ≠ star := fun has => hab (Prod.ext hk.symm (has.trans hbs.symm))
           rcases Nat.lt_or_ge p'.length p.length with hlt | hge
           · exact Or.inl (by simp only [List.length_cons]; omega)
           · refine Or.inr ⟨by simp only [List.length_cons]; omega, ?_⟩
             simp only [Pattern.rank, List.flatMap_cons, List.cons_append, List.nil_append,
-              if_neg has, if_pos hbs, hk]
+              ite_eq_right has, ite_eq_left hbs, hk]
             exact List.Lex.cons (List.Lex.rel (by decide))
       · have hle := length_le_of_contains hp.tail hp' hc
         exact Or.inl (by simp only [List.length_cons] at hle ⊢; omega)
@@ -497,7 +501,7 @@ theorem Before.of_exact_star {o : KeyOrder} (l : Pattern) {k : Key} {v : Value}
   rw [rank_append, rank_append]
   refine append_lt_append_left _ ?_
   simp only [Pattern.rank, List.flatMap_cons, List.cons_append, List.nil_append,
-    if_neg hv, ↓reduceIte]
+    ite_eq_right hv, ↓reduceIte]
   exact List.Lex.cons (List.Lex.rel (by decide))
 
 /-- A pattern that has the key that the key order names first has it as

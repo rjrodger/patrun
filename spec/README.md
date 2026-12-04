@@ -13,7 +13,7 @@ the definition gives. An oracle runs the model against the rows that the
 TypeScript and Go ports share in `test/data/`, and writes more rows for
 them to run.
 
-It needs nothing but Lean 4.24.1 itself, with no Mathlib, and builds in
+It needs nothing but Lean 4.36.0 itself, with no Mathlib, and builds in
 seconds.
 
 | File | What it holds |
@@ -201,7 +201,7 @@ value that is no map.
 
 ## Running it
 
-With Lean 4.24.1 on the `PATH`, or with `elan`, which reads
+With Lean 4.36.0 on the `PATH`, or with `elan`, which reads
 `lean-toolchain`, run this from the repository root:
 
 ```sh

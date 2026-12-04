@@ -3,6 +3,19 @@
 What each release of the npm package changed. The Go module has its
 own list in [go/CHANGELOG.md](https://github.com/rjrodger/patrun/blob/master/go/CHANGELOG.md).
 
+## Unreleased
+
+No answer changes, and nothing that a caller has.
+
+### Changed
+
+- The definition in `spec/` is checked with Lean 4.36.0. It was checked
+  with Lean 4.24.1. No statement changes, and the rows that it writes
+  into `test/data/` are the same.
+- Lean can decide whether a pattern matches a query, as the definition
+  states a match. A Lean package that requires the definition can prove
+  an example of a match `by decide`.
+
 ## 9.0.0
 
 One set of names, shared with the Go module and the definition in
