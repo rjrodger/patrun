@@ -4,7 +4,7 @@
   "main": "dist/patrun.js",
   "types": "dist/patrun.d.ts",
   "description": "A fast pattern matcher on JavaScript object properties.",
-  "homepage": "https://github.com/rjrodger/patrun",
+  "homepage": "https://rjrodger.github.io/patrun",
   "keywords": [
     "pattern",
     "matcher",
@@ -26,7 +26,8 @@
     "reset": "npm run clean && npm i && npm run build && npm test",
     "repo-tag": "REPO_VERSION=`node -e \"console.log(require('./package').version)\"` && echo TAG: v$REPO_VERSION && git commit -a -m v$REPO_VERSION && git push && git tag v$REPO_VERSION && git push --tags;",
     "repo-publish": "npm run clean && npm i && npm run repo-publish-quick",
-    "repo-publish-quick": "npm run build && npm run test && npm run repo-tag && npm publish --registry https://registry.npmjs.org "
+    "repo-publish-quick": "npm run build && npm run test && npm run repo-tag && npm publish --registry https://registry.npmjs.org ",
+    "test-site": "node --test test/site.js"
   },
   "license": "MIT",
   "files": [
@@ -42,6 +43,8 @@
     "gex": "4.1.3"
   },
   "devDependencies": {
+    "@tabnas/markdown": "0.7.15",
+    "@tabnas/parser": "0.12.21",
     "@types/node": "25.6.0",
     "jsonic": "2.27.0",
     "typescript": "6.0.3"

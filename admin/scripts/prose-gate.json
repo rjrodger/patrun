@@ -1,0 +1,42 @@
+{
+  "pages": [
+    "README.md",
+    "go/README.md",
+    "docs/*.md",
+    "docs/tutorials/*.md",
+    "docs/how-to/*.md",
+    "docs/reference/*.md",
+    "docs/explanation/*.md",
+    "docs/contributing/*.md"
+  ],
+  "tutorials": [
+    "docs/tutorials/first-router.md",
+    "docs/tutorials/first-router-go.md"
+  ],
+  "contributor": [
+    "docs/contributing/*.md"
+  ],
+  "links": [
+    "README.md",
+    "go/README.md",
+    "AGENTS.md",
+    "ADR.md",
+    "STYLE-GUIDE.md",
+    "docs/contributing/*.md",
+    "admin/**/*.md"
+  ],
+  "skip": [
+    "node_modules",
+    ".git",
+    "sketch",
+    "dist",
+    "spec/.lake"
+  ],
+  "names": [
+    {
+      "pattern": "\\bPatrun\\b",
+      "spelled": "patrun"
+    }
+  ],
+  "internal": []
+}
