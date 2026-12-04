@@ -23,8 +23,11 @@ jobs:
           node-version: ${{ matrix.node-version }}
           package-manager-cache: false
       - run: npm ci
+        working-directory: ts
       - run: npm run build
+        working-directory: ts
       - run: npm test
+        working-directory: ts
 
   go:
     runs-on: ubuntu-latest

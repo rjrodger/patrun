@@ -49,4 +49,4 @@ In JavaScript, the version is the package's `version` in `node_modules/patrun/pa
 patrun.Version // → {{go_version}}
 ```
 
-The two ports have version numbers of their own, and are released apart. What each release changed is in the changelogs: [`CHANGELOG.md`](https://github.com/rjrodger/patrun/blob/master/CHANGELOG.md) for the npm package and [`go/CHANGELOG.md`](https://github.com/rjrodger/patrun/blob/master/go/CHANGELOG.md) for the Go module.
+The two ports have version numbers of their own, and are released apart. What each release changed is in the changelogs: [`ts/CHANGELOG.md`](https://github.com/rjrodger/patrun/blob/master/ts/CHANGELOG.md) for the npm package and [`go/CHANGELOG.md`](https://github.com/rjrodger/patrun/blob/master/go/CHANGELOG.md) for the Go module.

@@ -1,16 +1,16 @@
 # The documentation site
 
 The site at `https://rjrodger.github.io/patrun` is the Markdown under
-`docs/`. That address is the `homepage` of `package.json`. A Node test,
-`test/site.js`, builds the site: it renders each page with the
+`docs/`. That address is the `homepage` of `ts/package.json`. A Node
+test, `ts/test/site.js`, builds the site: it renders each page with the
 `@tabnas/markdown` package into `docs/layout.html`, then checks the
 result. With `PATRUN_SITE_OUT=DIR` set, the test also writes the site
 into `DIR`. From `master`, `.github/workflows/pages.yml` publishes what
 the test writes.
 
 ```sh
-npm run build
-PATRUN_SITE_OUT=/tmp/patrun-site npm run test-site
+make build-ts
+cd ts && PATRUN_SITE_OUT=/tmp/patrun-site npm run test-site
 ```
 
 The built site reads from a directory on disk as it reads from its
@@ -37,7 +37,7 @@ A page starts with `title` and `description`, each on one line. The
 description is one sentence. A page in its section's list also gives
 `order`, its place in the list. The how-to guides are listed by group,
 so each guide also names its `group`. The groups, and the sentence under
-each, are `SECTIONS` in `test/site.js`. The layout writes the page's one
+each, are `SECTIONS` in `ts/test/site.js`. The layout writes the page's one
 `h1`, so the Markdown starts at `##`.
 
 `{{version}}` in a page is the npm package's version, and
@@ -54,8 +54,8 @@ every `#anchor` against the files the build writes.
 
 ## Examples
 
-Every `js` and `go` fence on a page, and in `README.md` and
-`go/README.md`, is run by the test against the package in this
+Every `js` and `go` fence on a page, and in `README.md`,
+`ts/README.md` and `go/README.md`, is run by the test against the package in this
 checkout:
 
 - `EXPR // → VALUE` asserts that `EXPR` gives `VALUE`, and `// → VALUE`
@@ -69,7 +69,7 @@ checkout:
   reason. Any other fence fails the test.
 
 A JavaScript fence runs with `require('patrun')` giving the package
-built in `dist/`, so run `npm run build` first. A Go fragment runs as
+built in `ts/dist/`, so run `make build-ts` first. A Go fragment runs as
 the body of a function with `s`, the helper that makes a `*string`, in
 scope. `Find`, `FindExact`, and `Get` show as the quoted data or as
 `not found`, and `Collect` and `CollectExact` as a list of quoted

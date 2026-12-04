@@ -1,19 +1,20 @@
 # Building and testing
 
-patrun is two ports in one repository: the npm package, written in
-TypeScript under `src/` and built into `dist/`, and the Go module under
-`go/`. The `Makefile` runs both.
+patrun is two ports in one repository: the npm package in `ts/`,
+written in TypeScript under `ts/src/` and built into `ts/dist/`, and the
+Go module in `go/`. The `Makefile` runs both, from the repository root.
 
 ```sh
-npm install
+make install
 make build
 make test
 ```
 
-`make test` runs `npm test`, which checks the types and runs the tests
-under `test/`, and `go test` in `go/`. The rows in `test/data/` are
-shared by both ports, so a change of behaviour is a change to a row
-both must pass.
+`make install` runs `npm ci` in `ts/`. `make test` runs `npm test` in
+`ts/`, which checks the types and runs the tests under `ts/test/`, and
+`go test` in `go/`. The rows in the top-level `test/data/` are shared by
+both ports, so a change of behaviour is a change to a row both must
+pass.
 
 ## The definition
 
@@ -24,7 +25,7 @@ against the definition, and writes the rows it generates into
 
 ## The documentation
 
-The site's test, `npm run test-site`, builds the site and runs every
+The site's test, `make test-site`, builds the site and runs every
 example on it: see [the site](site.md). The prose gates run from the
 repository root, before a push that changes a page:
 
@@ -32,7 +33,7 @@ repository root, before a push that changes a page:
 node admin/scripts/prose-gate.cjs
 vale --minAlertLevel=error $(node admin/scripts/prose-gate.cjs --list)
 node admin/scripts/vale-counts.cjs
-npm run build && npm run test-site
+make test-site
 ```
 
 `.github/workflows/docs.yml` runs them on every push and pull request.
@@ -45,7 +46,7 @@ publishes the npm package with npm trusted publishing, so no npm token
 is stored anywhere, and tags the Go module. The comments at the top of
 the workflow say how to run it and what npmjs.com must be told once.
 
-What each release changed is in `CHANGELOG.md` for the npm package and
+What each release changed is in `ts/CHANGELOG.md` for the npm package and
 `go/CHANGELOG.md` for the Go module. The workflow gives each GitHub
 release what its changelog says under the heading of the version, so
 write that section before releasing.

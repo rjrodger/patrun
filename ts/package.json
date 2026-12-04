@@ -15,7 +15,8 @@
   "author": "Richard Rodger (http://richardrodger.com)",
   "repository": {
     "type": "git",
-    "url": "git://github.com/rjrodger/patrun.git"
+    "url": "git+https://github.com/rjrodger/patrun.git",
+    "directory": "ts"
   },
   "scripts": {
     "watch": "tsc -w -d",

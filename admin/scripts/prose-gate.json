@@ -1,6 +1,7 @@
 {
   "pages": [
     "README.md",
+    "ts/README.md",
     "go/README.md",
     "docs/*.md",
     "docs/tutorials/*.md",
@@ -14,10 +15,12 @@
     "docs/tutorials/first-router-go.md"
   ],
   "contributor": [
+    "README.md",
     "docs/contributing/*.md"
   ],
   "links": [
     "README.md",
+    "ts/README.md",
     "go/README.md",
     "AGENTS.md",
     "ADR.md",

@@ -22,7 +22,7 @@ name: Publish
 # and publishes, tags and pushes nothing. It also checks that the job may
 # push, with a push that sends nothing.
 #
-# Each GitHub release says what CHANGELOG.md (npm) or go/CHANGELOG.md (Go)
+# Each GitHub release says what ts/CHANGELOG.md (npm) or go/CHANGELOG.md (Go)
 # says under the heading of its version, `## x.y.z`. Write that section
 # before the release. A version with no section is released all the same,
 # with a warning, and its GitHub release names the version and no more.
@@ -39,7 +39,7 @@ on:
   workflow_dispatch:
     inputs:
       npm:
-        description: 'npm (package.json): patch | minor | major | x.y.z | current | skip'
+        description: 'npm (ts/package.json): patch | minor | major | x.y.z | current | skip'
         required: true
         default: current
       go:
@@ -116,7 +116,7 @@ jobs:
               console.log(out)
             ' "$1" "$2"
           }
-          NPM_CUR=$(node -p "require('./package.json').version")
+          NPM_CUR=$(node -p "require('./ts/package.json').version")
           GO_CUR=$(sed -n 's/^const Version = "\(.*\)"/\1/p' go/patrun.go)
           NPM_V=
           GO_V=
@@ -158,7 +158,7 @@ jobs:
               echo "$3" > "$4"
             fi
           }
-          notes CHANGELOG.md "$NPM_V" "npm package release v$NPM_V" "$RUNNER_TEMP/notes-npm.md"
+          notes ts/CHANGELOG.md "$NPM_V" "npm package release v$NPM_V" "$RUNNER_TEMP/notes-npm.md"
           notes go/CHANGELOG.md "$GO_V" "Go module release v$GO_V" "$RUNNER_TEMP/notes-go.md"
 
       # Trusted publishing needs npm 11.5.1 or later.
@@ -166,8 +166,7 @@ jobs:
 
       - name: Build and test both ports
         run: |
-          npm ci
-          make build test
+          make install build test
 
       - name: Git identity
         run: |
@@ -193,6 +192,9 @@ jobs:
           TAGGED=false
           if git rev-parse -q --verify "refs/tags/v$V" >/dev/null; then TAGGED=true; fi
 
+          # The package is ts/, and npm is run there.
+          cd ts
+
           if [ "$DRY_RUN" = true ]; then
             if [ "$ON_REGISTRY" = true ]; then
               echo "Dry run: patrun@$V is already on the registry; nothing to publish"
@@ -212,7 +214,7 @@ jobs:
             TAG_SHA=$(git rev-parse "refs/tags/v$V^{commit}")
             if [ "$ON_REGISTRY" = true ]; then
               if [ "$CUR" != "$V" ] && ! git merge-base --is-ancestor "$GITHUB_SHA" "$TAG_SHA"; then
-                echo "v$V was released from an earlier commit, but package.json here says $CUR" >&2; exit 1
+                echo "v$V was released from an earlier commit, but ts/package.json here says $CUR" >&2; exit 1
               fi
               echo "patrun@$V is already on the registry and tagged; completing the release"
             elif [ "$TAG_SHA" = "$(git rev-parse HEAD)" ] && [ "$CUR" = "$V" ]; then
@@ -273,8 +275,8 @@ jobs:
             echo "go/v$V is already tagged; completing the release"
           else
             echo "Publishing go/v$V"
-            sed -i "s/^const Version = \".*\"/const Version = \"$V\"/" go/patrun.go go/README.md
-            git add go/patrun.go go/README.md
+            sed -i "s/^const Version = \".*\"/const Version = \"$V\"/" go/patrun.go
+            git add go/patrun.go
             git diff --cached --quiet || git commit -m "go: v$V"
             git tag "go/v$V"
             git push --atomic origin HEAD:master "go/v$V"

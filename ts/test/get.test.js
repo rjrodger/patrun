@@ -3,8 +3,8 @@
 
 // get: the data held at exactly a pattern. And what list costs: it looks
 // one value up, follows the skip trail in a loop, and compiles nothing.
-// Shared cases for both ports are in data/get.tsv, and the rows that the
-// definition generates are in data/spec.tsv; these need JavaScript.
+// Shared cases for both ports are in test/data/get.tsv, and the rows that the
+// definition generates are in test/data/spec.tsv; these need JavaScript.
 
 const { describe, it } = require('node:test')
 const assert = require('node:assert')

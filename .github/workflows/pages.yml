@@ -3,7 +3,7 @@ name: pages
 # Publishes the documentation site, https://rjrodger.github.io/patrun,
 # from master.
 #
-# The pages are Markdown under docs/, and test/site.js builds them. It
+# The pages are Markdown under docs/, and ts/test/site.js builds them. It
 # checks them as it builds (links, and every JavaScript and Go example,
 # run against the package built from the same commit) and writes the site
 # into PATRUN_SITE_OUT; docs.yml runs the same checks on every pull
@@ -51,10 +51,13 @@ jobs:
           cache: false
 
       - run: npm ci
+        working-directory: ts
 
       - run: npm run build
+        working-directory: ts
 
       - name: Build and check the site
+        working-directory: ts
         run: PATRUN_SITE_OUT="$RUNNER_TEMP/site" npm run test-site
 
       # A 404 is Pages not enabled yet; any other failure is a failure.

@@ -5,7 +5,8 @@ const path = require('node:path')
 
 const Patrun = require('../dist/patrun')
 
-const DATA_DIR = path.join(__dirname, 'data')
+// The rows both ports run, in the repository's test/data.
+const DATA_DIR = path.join(__dirname, '..', '..', 'test', 'data')
 
 function parseTSV(filepath) {
   const content = fs.readFileSync(filepath, 'utf8')

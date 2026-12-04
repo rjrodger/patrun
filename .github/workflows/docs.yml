@@ -1,6 +1,6 @@
 # The documentation gates on every push and pull request: the prose gate,
 # Vale and Vale's recorded counts (STYLE-GUIDE.md), and the site's own
-# checks, test/site.js, which build the site and run its examples.
+# checks, ts/test/site.js, which build the site and run its examples.
 # Vale is fetched at the version pinned here, and its Google package at
 # the URL .vale.ini pins, so a release of either cannot turn a run red.
 name: docs
@@ -50,6 +50,9 @@ jobs:
           go-version-file: go/go.mod
           cache: false
       - run: npm ci
+        working-directory: ts
       - run: npm run build
+        working-directory: ts
       - name: Build and check the site
+        working-directory: ts
         run: npm run test-site

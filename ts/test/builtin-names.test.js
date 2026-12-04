@@ -3,7 +3,7 @@
 
 // Keys and values that name members of Object.prototype, and query values
 // of other types than string. Shared cases for both ports are in
-// data/builtin-names.tsv; these need JavaScript.
+// test/data/builtin-names.tsv; these need JavaScript.
 
 const { describe, it } = require('node:test')
 const assert = require('node:assert')
