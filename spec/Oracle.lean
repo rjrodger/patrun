@@ -133,7 +133,7 @@ def patternJson (p : Pattern) : Json :=
 
 def listJson (es : List (Entry String)) : String :=
   (Json.arr (es.map fun (p, d) =>
-    Json.mkObj [("match", patternJson p), ("data", Json.str d)]).toArray).compress
+    Json.mkObj [("pattern", patternJson p), ("data", Json.str d)]).toArray).compress
 
 /-- The data of an `add` row: `null` adds no data. -/
 def addData (row : Row) : Option String :=
@@ -148,7 +148,7 @@ def expectedList (o : KeyOrder) (text : String) :
     Except String (List (Entry String)) := do
   let arr ← (← Json.parse text).getArr?
   arr.toList.mapM fun e => do
-    let m ← pairsOf (← e.getObjVal? "match")
+    let m ← pairsOf (← e.getObjVal? "pattern")
     let d ← (← e.getObjVal? "data").getStr?
     pure (canon o m, d)
 

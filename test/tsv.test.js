@@ -146,7 +146,7 @@ function runTSVFile(filepath) {
               const result = pr.list(pat)
               let expected
               try { expected = JSON.parse(data) } catch { expected = [] }
-              const simplified = result.map(r => ({ match: r.match, data: r.data }))
+              const simplified = result.map(r => ({ pattern: r.pattern, data: r.data }))
               assert.deepStrictEqual(simplified, expected,
                 `L${line}: list(${JSON.stringify(pat)}) expected ${JSON.stringify(expected)} got ${JSON.stringify(simplified)}`)
               break

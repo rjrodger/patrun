@@ -413,7 +413,7 @@ Pass an empty map (or `nil`) to `List` to dump all stored patterns:
 
 ```go
 for _, e := range pm.List(nil) {
-    fmt.Printf("%v -> %s\n", e.Match, e.Data)
+    fmt.Printf("%v -> %s\n", e.Pattern, e.Data)
 }
 ```
 
@@ -626,8 +626,8 @@ order. See [Choose which keys come first](#choose-which-keys-come-first).
 
 ```go
 type ListEntry struct {
-    Match map[string]string
-    Data  string
+    Pattern map[string]string
+    Data    string
 }
 ```
 

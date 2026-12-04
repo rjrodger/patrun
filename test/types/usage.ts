@@ -220,10 +220,13 @@ const part: PatrunPattern = { a: 1, b: '*' }
 numbers.list(part)
 numbers.list(part, true)
 numbers.list(null)
-const key: string = entries[0].match.a
+const key: string = entries[0].pattern.a
 const data: number = entries[0].data
 void key
 void data
+
+// @ts-expect-error an entry's pattern is its pattern: it was match
+entries[0].match
 
 // What shows the tree.
 const text: string = numbers.toString()

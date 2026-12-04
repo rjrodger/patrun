@@ -275,5 +275,5 @@ find	{"n":">0x10"}	HEX
 find	{"n":"[1,0x20]"}	HEX-END
 find	{"n":"<1e999"}	TOO-LARGE
 find	{"n":"5"}	null
-list	{}	[{"match":{"n":"<1e999"},"data":"TOO-LARGE"},{"match":{"n":">0x10"},"data":"HEX"},{"match":{"n":"[1,0x20]"},"data":"HEX-END"},{"match":{"n":">=+2.5E0&<3."},"data":"SIGNED"},{"match":{"n":">1e1"},"data":"OVER-TEN"}]
+list	{}	[{"pattern":{"n":"<1e999"},"data":"TOO-LARGE"},{"pattern":{"n":">0x10"},"data":"HEX"},{"pattern":{"n":"[1,0x20]"},"data":"HEX-END"},{"pattern":{"n":">=+2.5E0&<3."},"data":"SIGNED"},{"pattern":{"n":">1e1"},"data":"OVER-TEN"}]
 clear

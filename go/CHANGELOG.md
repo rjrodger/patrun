@@ -6,8 +6,18 @@ own list in [CHANGELOG.md](../CHANGELOG.md).
 ## Unreleased
 
 One set of names, shared with the npm package and the definition in
-[`spec/`](https://github.com/rjrodger/patrun/tree/master/spec). No
-answer changes, and no call.
+[`spec/`](https://github.com/rjrodger/patrun/tree/master/spec). One of
+them breaks: a `ListEntry` names its pattern `Pattern`, where it was
+`Match`. No answer changes, and no call.
+
+### Changed: the entries of `List`
+
+- `ListEntry.Match` is now `ListEntry.Pattern`. Only the name changes.
+  It is the one that every other part of the module gives a pattern. The
+  npm package's entry takes it too, and so do the `list` rows in
+  `test/data/`.
+- **Code that reads `e.Match` no longer compiles.** Change it to
+  `e.Pattern`. `Match` is not kept as a second name.
 
 ### Added
 

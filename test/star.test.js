@@ -224,7 +224,7 @@ describe('star', function () {
     assert.deepStrictEqual(data(pm.list({ a: 2 })), ['A2'])
     assert.deepStrictEqual(data(pm.list({ a: 3 })), [])
 
-    assert.deepStrictEqual(pm.list({ a: '*' })[2].match, { a: '*' })
+    assert.deepStrictEqual(pm.list({ a: '*' })[2].pattern, { a: '*' })
   })
 
   it('custom', async () => {

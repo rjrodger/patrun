@@ -449,8 +449,8 @@ const pm = patrun()
   .add({ a: 1, b: 2 }, 'B2')
 
 pm.list({ a: 1 })
-// [ { match: { a: '1', b: '1' }, data: 'B1' },
-//   { match: { a: '1', b: '2' }, data: 'B2' } ]
+// [ { pattern: { a: '1', b: '1' }, data: 'B1' },
+//   { pattern: { a: '1', b: '2' }, data: 'B2' } ]
 
 pm.list({ a: 1, b: '*' })   // the patterns with a:1 that have a b
 pm.list({ a: 1, c: 1 })     // []  (no matches)
@@ -746,7 +746,7 @@ Return the registered patterns that have every pair of `part`, a
 partial pattern. A value of it is had exactly, or is `'*'` for any
 value. Omitted keys are *not* wildcards. With no argument, or `null`,
 lists every registered pattern. Returns an array of
-`{ match, data, find }`, in the order given under
+`{ pattern, data, find }`, in the order given under
 [List every registered pattern](#list-every-registered-pattern).
 
 - `exact` *(boolean, default `false`)* — list only the patterns that
@@ -808,7 +808,7 @@ For TypeScript. Each is exported by name:
 | `PatrunPatternOf<P>` | What an object of type `P` must be for `add`, `remove`, `get` and `list` to take it: each of its members a `PatrunValue`. |
 | `PatrunQuery` | What `find` is asked about: any map. |
 | `PatrunSubject` | The earlier name of `PatrunQuery`, kept so that code that names it still compiles. Deprecated. |
-| `PatrunEntry<Data, Found>` | One of the patterns that `list` gives: `match`, the pattern with its values as strings, `data`, and `find`, the customizer's function if there is one. |
+| `PatrunEntry<Data, Found>` | One of the patterns that `list` gives: `pattern`, the pattern with its values as strings, `data`, and `find`, the customizer's function if there is one. |
 | `PatrunCustomizer<Data, Found>` | A customizer: the function that `add` calls with each pattern and its data. The data is `null` or `undefined` when `add` is given none. |
 | `PatrunFind<Data, Found>`, `PatrunRemove<Data>` | The two functions that a customizer may give for a pattern. |
 | `PatrunMaker` | The type of `patrun` and of `Patrun`: called, or made with `new`, with the options or a customizer. |

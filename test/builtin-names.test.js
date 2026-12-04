@@ -146,7 +146,7 @@ describe('builtin-names', function () {
     // The key __proto__ sorts before a, so its pattern comes first.
     var list = pm.list()
     assert.deepStrictEqual(
-      list.map((x) => [x.match, x.data]),
+      list.map((x) => [x.pattern, x.data]),
       [
         [JSON.parse('{"__proto__":"1","b":"2"}'), 'PB'],
         [{ a: '__proto__' }, 'P'],
@@ -155,7 +155,7 @@ describe('builtin-names', function () {
     )
 
     // A match is a plain object, with __proto__ as an ordinary key.
-    var match = list[0].match
+    var match = list[0].pattern
     assert.equal(Object.getPrototypeOf(match), Object.prototype)
     assert.deepStrictEqual(Object.keys(match), ['__proto__', 'b'])
 

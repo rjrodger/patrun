@@ -275,7 +275,7 @@ describe('order', function () {
     // list gives the patterns in that order, each with its keys in it.
     assert.deepStrictEqual(
       pm.list().map(function (found) {
-        return [Object.keys(found.match), found.data]
+        return [Object.keys(found.pattern), found.data]
       }),
       [
         [['srv'], 'SRV'],
@@ -422,7 +422,7 @@ describe('order', function () {
     assert.equal(pm1.top().k, 'srv')
     assert.deepStrictEqual(
       pm1.list().map(function (found) {
-        return Object.keys(found.match)
+        return Object.keys(found.pattern)
       }),
       [
         ['srv', 'a'],

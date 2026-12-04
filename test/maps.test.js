@@ -577,7 +577,7 @@ describe('maps', function () {
     assert.equal(inherits(pm), true)
     pm.list().forEach(function (entry) {
       assert.equal(Object.getPrototypeOf(entry), Object.prototype)
-      assert.equal(Object.getPrototypeOf(entry.match), Object.prototype)
+      assert.equal(Object.getPrototypeOf(entry.pattern), Object.prototype)
     })
     assert.equal(Array.isArray(pm.find({ a: 1 }, false, true)), true)
   })
@@ -610,7 +610,7 @@ describe('maps', function () {
           return [pm.find(s), pm.findexact(s), pm.find(s, false, true),
             pm.find(s, true, true)]
         })
-        out.push(pm.list().map(function (x) { return [x.match, x.data] }))
+        out.push(pm.list().map(function (x) { return [x.pattern, x.data] }))
         out.push(pm.list({ a: 1 }).map(function (x) { return x.data }))
         out.push(pm.list({ a: '*' }, true).map(function (x) { return x.data }))
         out.push(pm.toString())

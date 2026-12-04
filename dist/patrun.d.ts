@@ -25,7 +25,7 @@ type PatrunCustomizer<Data = any, Found = Data> = ((this: PatrunRouter<Data, Fou
     remove?: PatrunRemove<Data>;
 }) & PatrunOptions;
 interface PatrunEntry<Data = any, Found = Data> {
-    match: {
+    pattern: {
         [key: string]: string;
     };
     data: Data;

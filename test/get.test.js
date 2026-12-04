@@ -236,7 +236,7 @@ describe('get', function () {
         var stars = Object.keys(pat).filter((key) => '*' === pat[key])
         var listed = pm
           .list(pat, true)
-          .filter((entry) => stars.every((key) => '*' === entry.match[key]))
+          .filter((entry) => stars.every((key) => '*' === entry.pattern[key]))
 
         assert.ok(listed.length <= 1)
         assert.strictEqual(
@@ -309,7 +309,7 @@ describe('list-cost', function () {
       0,
     )
     assert.deepStrictEqual(listed, [
-      { match: { kind: 'k0', topic: 't250' }, data: 'T250', find: void 0 },
+      { pattern: { kind: 'k0', topic: 't250' }, data: 'T250', find: void 0 },
     ])
 
     assert.equal(
@@ -377,7 +377,7 @@ describe('list-cost', function () {
     }
 
     assert.deepStrictEqual(pm.list({ [name(count - 1)]: 1 }), [
-      { match: { [name(count - 1)]: '1' }, data: count - 1, find: void 0 },
+      { pattern: { [name(count - 1)]: '1' }, data: count - 1, find: void 0 },
     ])
     assert.equal(pm.list({ [name(count - 1)]: 1 }, true).length, 1)
     assert.equal(pm.list({ [name(7)]: '*' }).length, 1)
@@ -433,7 +433,7 @@ describe('list-cost', function () {
     assert.deepStrictEqual(data(pm.list({ [name(1)]: 'v' }, true)), [])
 
     // Each pattern is listed with every pair it has, in key order.
-    var listed = pm.list(long)[0].match
+    var listed = pm.list(long)[0].pattern
     assert.equal(Object.keys(listed).length, count)
     assert.equal(Object.keys(listed)[count - 1], name(count - 1))
     assert.deepStrictEqual(listed, long)

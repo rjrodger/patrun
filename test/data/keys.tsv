@@ -15,7 +15,7 @@ find	{"":"1","a":"1"}	A
 find	{"a":"1"}	A
 findexact	{"a":"1"}	A
 collect	{"":"1","a":"1"}	["A"]
-list	{}	[{"match":{"a":"1"},"data":"A"}]
+list	{}	[{"pattern":{"a":"1"},"data":"A"}]
 clear
 
 # The pattern that was lost before: it is refused, whatever is added after
@@ -23,7 +23,7 @@ refuse	{"":"1"}	E
 add	{"a":"1"}	A
 find	{"":"1"}	null
 find	{"":"1","a":"1"}	A
-list	{}	[{"match":{"a":"1"},"data":"A"}]
+list	{}	[{"pattern":{"a":"1"},"data":"A"}]
 clear
 
 # A query may have the empty string as a key. No pattern asks for it, so
@@ -63,7 +63,7 @@ find	{"":"1","a":"1"}	A
 findexact	{"":"1","a":"1"}	null
 collect	{"":"1","a":"1"}	["A"]
 list	{"":"*"}	[]
-list	{}	[{"match":{"a":"1"},"data":"A"}]
+list	{}	[{"pattern":{"a":"1"},"data":"A"}]
 clear
 
 # Keys are ordered by code point. Upper case comes before lower case, and
@@ -85,7 +85,7 @@ add	{"z":"1"}	Z
 find	{"Ａ":"1","😀":"1"}	FULLWIDTH-A
 find	{"z":"1","Ａ":"1","😀":"1"}	Z
 collect	{"z":"1","Ａ":"1","😀":"1"}	["Z","FULLWIDTH-A","FACE"]
-list	{}	[{"match":{"z":"1"},"data":"Z"},{"match":{"Ａ":"1"},"data":"FULLWIDTH-A"},{"match":{"😀":"1"},"data":"FACE"}]
+list	{}	[{"pattern":{"z":"1"},"data":"Z"},{"pattern":{"Ａ":"1"},"data":"FULLWIDTH-A"},{"pattern":{"😀":"1"},"data":"FACE"}]
 clear
 
 # The same keys added in the other order give the same answers

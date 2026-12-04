@@ -86,7 +86,7 @@ type PatrunCustomizer<Data = any, Found = Data> = ((
 // values as strings, with its data and, if a customizer gave one, the
 // function that find calls.
 interface PatrunEntry<Data = any, Found = Data> {
-  match: { [key: string]: string }
+  pattern: { [key: string]: string }
   data: Data
   find?: PatrunFind<Data, Found>
 }
@@ -1032,7 +1032,7 @@ function Patrun(custom?: any) {
     if (0 === count) {
       if (void 0 !== top.d) {
         acc.push({
-          match: {},
+          pattern: {},
           data: top.d,
           find: top.f,
         })
@@ -1044,7 +1044,7 @@ function Patrun(custom?: any) {
     // The pairs on the way to the node that is being listed, laid end to
     // end. One list serves the whole listing: a pair is put on it for the
     // patterns that have it, after the pairs that they have before it.
-    var match: string[] = []
+    var pairs: string[] = []
 
     // The values asked for that a matcher takes, by key, each as the
     // matcher's value, or null where no matcher takes the value. One is
@@ -1213,12 +1213,12 @@ function Patrun(custom?: any) {
       if (!reaches(next, after)) continue
 
       // The pairs before this one are those of the nodes that were left.
-      match.length = 2 * depth
-      match.push(keymap.k, val)
+      pairs.length = 2 * depth
+      pairs.push(keymap.k, val)
 
       if (0 === after && void 0 !== next.d) {
         acc.push({
-          match: plain(match),
+          pattern: plain(pairs),
           data: next.d,
           find: next.f,
         })

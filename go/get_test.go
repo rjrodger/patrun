@@ -197,13 +197,13 @@ func TestListAgainstFullListing(t *testing.T) {
 	show := func(es []ListEntry) string {
 		var b strings.Builder
 		for _, e := range es {
-			ks := make([]string, 0, len(e.Match))
-			for k := range e.Match {
+			ks := make([]string, 0, len(e.Pattern))
+			for k := range e.Pattern {
 				ks = append(ks, k)
 			}
 			sort.Strings(ks)
 			for _, k := range ks {
-				fmt.Fprintf(&b, "%s=%q,", k, e.Match[k])
+				fmt.Fprintf(&b, "%s=%q,", k, e.Pattern[k])
 			}
 			b.WriteString("->" + e.Data + ";")
 		}
@@ -246,7 +246,7 @@ func TestListAgainstFullListing(t *testing.T) {
 			part := randomMap(3)
 			if rnd.Intn(3) == 0 && len(all) > 0 {
 				part = map[string]string{}
-				for k, v := range all[rnd.Intn(len(all))].Match {
+				for k, v := range all[rnd.Intn(len(all))].Pattern {
 					if rnd.Intn(4) != 0 {
 						part[k] = v
 					}
@@ -257,7 +257,7 @@ func TestListAgainstFullListing(t *testing.T) {
 			for _, e := range all {
 				has := true
 				for k, asked := range part {
-					v, ok := e.Match[k]
+					v, ok := e.Pattern[k]
 					if !ok || (asked != "*" && !same(k, v, asked)) {
 						has = false
 						break
@@ -282,12 +282,12 @@ func TestListAgainstFullListing(t *testing.T) {
 			var exact *ListEntry
 			for i := range want {
 				e := &want[i]
-				if len(e.Match) != len(part) {
+				if len(e.Pattern) != len(part) {
 					continue
 				}
 				stars := true
 				for k, asked := range part {
-					if (asked == "*") != (e.Match[k] == "*") {
+					if (asked == "*") != (e.Pattern[k] == "*") {
 						stars = false
 					}
 				}
@@ -406,7 +406,7 @@ func TestListManyPairs(t *testing.T) {
 	}
 
 	// Each pattern is listed with every pair it has.
-	if listed := pm.List(long); len(listed) != 1 || !reflect.DeepEqual(listed[0].Match, long) {
+	if listed := pm.List(long); len(listed) != 1 || !reflect.DeepEqual(listed[0].Pattern, long) {
 		t.Errorf("List of the long pattern did not give its pairs")
 	}
 

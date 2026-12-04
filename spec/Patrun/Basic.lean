@@ -129,7 +129,9 @@ def Before (o : KeyOrder) (p p' : Pattern) : Prop :=
 /-- The state of a router: the data, if any, held at each pattern. -/
 abbrev Table (α : Type) := Pattern → Option α
 
-/-- An entry: a pattern with the data it holds. `list` gives entries. -/
+/-- An entry: a pattern with the data it holds. `list` gives entries.
+Both ports name the two parts of one `pattern` and `data`, as the rows
+in `test/data/` do. -/
 abbrev Entry (α : Type) := Pattern × α
 
 section

@@ -6,8 +6,22 @@ own list in [go/CHANGELOG.md](go/CHANGELOG.md).
 ## Unreleased
 
 One set of names, shared with the Go module and the definition in
-[`spec/`](https://github.com/rjrodger/patrun/tree/master/spec). No
-answer changes.
+[`spec/`](https://github.com/rjrodger/patrun/tree/master/spec). One of
+them breaks: an entry of `list` names its pattern `pattern`, where it
+was `match`. That makes the release that carries it a major version.
+Nothing else that a caller has changes, and no answer of `find` does.
+
+### Changed: the entries of `list`
+
+- An entry of `list` is `{ pattern, data, find }`, where it was
+  `{ match, data, find }`. Only the name changes: the pattern is given
+  as before, with its values as strings. The name is the one that every
+  other part of the package gives a pattern. The Go module's entry takes
+  it too, and so do the `list` rows in `test/data/`.
+- **Code that reads `entry.match` breaks.** It now reads `undefined`,
+  and in TypeScript it no longer compiles. Change it to `entry.pattern`.
+  `match` is not kept as a second name. Seneca 3.38.0 reads it in two
+  places, where it lists the patterns of its actions.
 
 ### Added
 

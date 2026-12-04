@@ -509,7 +509,7 @@ describe('rank', function () {
 
     function answers(pm) {
       var out = [pm.toString(), pm.toString(true), pm.toJSON()]
-      out.push(pm.list().map((found) => [found.match, found.data]))
+      out.push(pm.list().map((found) => [found.pattern, found.data]))
       queries.forEach(function (val) {
         out.push(pm.find({ a: val }), pm.findexact({ a: val }))
         out.push(
@@ -638,7 +638,7 @@ describe('rank', function () {
       .add({ b: 1 }, 'B')
 
     var listed = (part, exact) =>
-      pm.list(part, exact).map((found) => [found.match, found.data])
+      pm.list(part, exact).map((found) => [found.pattern, found.data])
 
     // For one key: the exact values, whole numbers first, then the globs,
     // then the intervals, then the star.
@@ -697,9 +697,9 @@ describe('rank', function () {
     // What list gives can be added to another router, which then lists
     // the same.
     var copy = Patrun({ gex: true, interval: true })
-    pm.list().forEach((found) => copy.add(found.match, found.data))
+    pm.list().forEach((found) => copy.add(found.pattern, found.data))
     assert.deepStrictEqual(
-      copy.list().map((found) => [found.match, found.data]),
+      copy.list().map((found) => [found.pattern, found.data]),
       listed(),
     )
     assert.equal(copy.toString(), pm.toString())
@@ -729,7 +729,7 @@ describe('rank', function () {
     assert.equal(pm.find({ n: 0.5 }), 'SECOND')
     assert.equal(pm.toString(), 'n~>=0&<=1 -> <SECOND>')
     assert.deepStrictEqual(pm.list(), [
-      { match: { n: '>=0&<=1' }, data: 'SECOND', find: void 0 },
+      { pattern: { n: '>=0&<=1' }, data: 'SECOND', find: void 0 },
     ])
     assert.equal(pm.top().g.n.length, 1)
 
@@ -765,7 +765,7 @@ describe('rank', function () {
       .add({ a: 'a*' }, 'TWO')
       .add({ a: 'a**' }, 'STAR-ITSELF')
     assert.deepStrictEqual(
-      pg.list().map((found) => [found.match.a, found.data]),
+      pg.list().map((found) => [found.pattern.a, found.data]),
       [
         ['a**', 'STAR-ITSELF'],
         ['a*', 'TWO'],

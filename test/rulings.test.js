@@ -68,8 +68,8 @@ describe('rulings', function () {
       assert.equal(listed.length, 2, String(value))
       assert.ok(Object.is(listed[0].data, value), String(value))
       assert.ok(Object.is(listed[1].data, value), String(value))
-      assert.deepStrictEqual(listed[0].match, {})
-      assert.deepStrictEqual(listed[1].match, { a: '1' })
+      assert.deepStrictEqual(listed[0].pattern, {})
+      assert.deepStrictEqual(listed[1].pattern, { a: '1' })
     })
   })
 
@@ -630,7 +630,7 @@ describe('rulings', function () {
     )
     assert.deepStrictEqual(
       Object.keys(JSON.parse(plain.toJSON()).v),
-      plain.list().map((found) => found.match.a),
+      plain.list().map((found) => found.pattern.a),
     )
 
     // A customizer's functions are written as before.

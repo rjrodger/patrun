@@ -16,7 +16,7 @@ find	{"a":"abx"}	TWO
 find	{"a":"ax"}	ONE
 find	{"a":"x"}	null
 collect	{"a":"abcd"}	["THREE","TWO","ONE"]
-list	{}	[{"match":{"a":"abc*"},"data":"THREE"},{"match":{"a":"ab*"},"data":"TWO"},{"match":{"a":"a*"},"data":"ONE"}]
+list	{}	[{"pattern":{"a":"abc*"},"data":"THREE"},{"pattern":{"a":"ab*"},"data":"TWO"},{"pattern":{"a":"a*"},"data":"ONE"}]
 clear	{}		{"gex":true}
 
 # The same globs added in the other order give the same answers
@@ -26,7 +26,7 @@ add	{"a":"a*"}	ONE
 find	{"a":"abcd"}	THREE
 find	{"a":"abx"}	TWO
 collect	{"a":"abcd"}	["THREE","TWO","ONE"]
-list	{}	[{"match":{"a":"abc*"},"data":"THREE"},{"match":{"a":"ab*"},"data":"TWO"},{"match":{"a":"a*"},"data":"ONE"}]
+list	{}	[{"pattern":{"a":"abc*"},"data":"THREE"},{"pattern":{"a":"ab*"},"data":"TWO"},{"pattern":{"a":"a*"},"data":"ONE"}]
 clear	{}		{"gex":true}
 
 # With as many fixed characters, the one with more ?s: a? takes one
@@ -119,7 +119,7 @@ add	{"a":"?b"}	?b
 add	{"a":"abc"}	abc
 add	{"a":"*?"}	*?
 add	{"a":"**"}	**
-list	{}	[{"match":{"a":"a"},"data":"a"},{"match":{"a":"abc"},"data":"abc"},{"match":{"a":"ab?"},"data":"ab?"},{"match":{"a":"a*b"},"data":"a*b"},{"match":{"a":"ab*"},"data":"ab*"},{"match":{"a":"?b"},"data":"?b"},{"match":{"a":"a?"},"data":"a?"},{"match":{"a":"**"},"data":"**"},{"match":{"a":"*?"},"data":"*?"},{"match":{"a":"*b"},"data":"*b"},{"match":{"a":"a*"},"data":"a*"},{"match":{"a":"*a*"},"data":"*a*"},{"match":{"a":"??"},"data":"??"},{"match":{"a":"?"},"data":"?"},{"match":{"a":"*"},"data":"*"}]
+list	{}	[{"pattern":{"a":"a"},"data":"a"},{"pattern":{"a":"abc"},"data":"abc"},{"pattern":{"a":"ab?"},"data":"ab?"},{"pattern":{"a":"a*b"},"data":"a*b"},{"pattern":{"a":"ab*"},"data":"ab*"},{"pattern":{"a":"?b"},"data":"?b"},{"pattern":{"a":"a?"},"data":"a?"},{"pattern":{"a":"**"},"data":"**"},{"pattern":{"a":"*?"},"data":"*?"},{"pattern":{"a":"*b"},"data":"*b"},{"pattern":{"a":"a*"},"data":"a*"},{"pattern":{"a":"*a*"},"data":"*a*"},{"pattern":{"a":"??"},"data":"??"},{"pattern":{"a":"?"},"data":"?"},{"pattern":{"a":"*"},"data":"*"}]
 collect	{"a":"ab"}	["a*b","ab*","?b","a?","*b","a*","*a*","??","*"]
 collect	{"a":"*"}	["**","?","*"]
 find	{"a":"?"}	*?
@@ -210,7 +210,7 @@ add	{"n":"=1"}	EQUAL
 add	{"n":"[1,1]"}	BRACKETS
 find	{"n":"1"}	BRACKETS
 collect	{"n":"1"}	["BRACKETS","EQUAL"]
-list	{}	[{"match":{"n":"[1,1]"},"data":"BRACKETS"},{"match":{"n":"=1"},"data":"EQUAL"}]
+list	{}	[{"pattern":{"n":"[1,1]"},"data":"BRACKETS"},{"pattern":{"n":"=1"},"data":"EQUAL"}]
 clear	{}		{"interval":true}
 
 # ... added in the other order
@@ -226,8 +226,8 @@ add	{"n":"[0,1]"}	FIRST
 add	{"n":">=0&<=1"}	SECOND
 find	{"n":"0.5"}	SECOND
 collect	{"n":"0.5"}	["SECOND"]
-list	{}	[{"match":{"n":">=0&<=1"},"data":"SECOND"}]
-list	{"n":"0..1"}	[{"match":{"n":">=0&<=1"},"data":"SECOND"}]
+list	{}	[{"pattern":{"n":">=0&<=1"},"data":"SECOND"}]
+list	{"n":"0..1"}	[{"pattern":{"n":">=0&<=1"},"data":"SECOND"}]
 list	{"n":"[0,1)"}	[]
 remove	{"n":"0..1"}
 find	{"n":"0.5"}	null
@@ -239,7 +239,7 @@ add	{"n":"> 10.0"}	OVER
 add	{"n":"10..2e1"}	RANGE
 add	{"n":"=<1.5e1"}	UP-TO
 collect	{"n":"15"}	["RANGE","OVER","UP-TO"]
-list	{"n":">10"}	[{"match":{"n":"> 10.0"},"data":"OVER"}]
+list	{"n":">10"}	[{"pattern":{"n":"> 10.0"},"data":"OVER"}]
 clear	{}		{"interval":true}
 
 # The lengths of [0,1] and [1e-17,1] round to the same number, and the
@@ -271,7 +271,7 @@ add	{"n":"[10,20]"}	RANGE
 collect	{"n":"15"}	["EXACT","RANGE","OVER","STAR"]
 collect	{"n":"15.0"}	["RANGE","OVER","STAR"]
 collect	{"n":"x"}	["STAR"]
-list	{}	[{"match":{"n":"15"},"data":"EXACT"},{"match":{"n":"[10,20]"},"data":"RANGE"},{"match":{"n":">10"},"data":"OVER"},{"match":{"n":"*"},"data":"STAR"}]
+list	{}	[{"pattern":{"n":"15"},"data":"EXACT"},{"pattern":{"n":"[10,20]"},"data":"RANGE"},{"pattern":{"n":">10"},"data":"OVER"},{"pattern":{"n":"*"},"data":"STAR"}]
 clear	{}		{"interval":true}
 
 # A longer list, added in no order
@@ -288,7 +288,7 @@ add	{"n":"<=15"}	<=15
 add	{"n":"[15,15]"}	[15,15]
 add	{"n":">0||<1"}	>0||<1
 add	{"n":"[10,20)"}	[10,20)
-list	{}	[{"match":{"n":"[15,15]"},"data":"[15,15]"},{"match":{"n":"=15"},"data":"=15"},{"match":{"n":"14..16"},"data":"14..16"},{"match":{"n":"(10,20)"},"data":"(10,20)"},{"match":{"n":"[10,20)"},"data":"[10,20)"},{"match":{"n":"[10,20]"},"data":"[10,20]"},{"match":{"n":"[0,100]"},"data":"[0,100]"},{"match":{"n":">=15"},"data":">=15"},{"match":{"n":">10"},"data":">10"},{"match":{"n":"<=15"},"data":"<=15"},{"match":{"n":"<20"},"data":"<20"},{"match":{"n":"<10||>12"},"data":"<10||>12"},{"match":{"n":">0||<1"},"data":">0||<1"}]
+list	{}	[{"pattern":{"n":"[15,15]"},"data":"[15,15]"},{"pattern":{"n":"=15"},"data":"=15"},{"pattern":{"n":"14..16"},"data":"14..16"},{"pattern":{"n":"(10,20)"},"data":"(10,20)"},{"pattern":{"n":"[10,20)"},"data":"[10,20)"},{"pattern":{"n":"[10,20]"},"data":"[10,20]"},{"pattern":{"n":"[0,100]"},"data":"[0,100]"},{"pattern":{"n":">=15"},"data":">=15"},{"pattern":{"n":">10"},"data":">10"},{"pattern":{"n":"<=15"},"data":"<=15"},{"pattern":{"n":"<20"},"data":"<20"},{"pattern":{"n":"<10||>12"},"data":"<10||>12"},{"pattern":{"n":">0||<1"},"data":">0||<1"}]
 collect	{"n":"15"}	["[15,15]","=15","14..16","(10,20)","[10,20)","[10,20]","[0,100]",">=15",">10","<=15","<20","<10||>12",">0||<1"]
 find	{"n":"11"}	(10,20)
 find	{"n":"10"}	[10,20)
@@ -312,7 +312,7 @@ find	{"a":"10.5"}	GLOB
 find	{"a":"2e1"}	RANGE
 find	{"a":"x"}	STAR
 collect	{"a":"15"}	["EXACT","GLOB","TWO-CHARS","POINT","RANGE","STAR"]
-list	{}	[{"match":{"a":"15"},"data":"EXACT"},{"match":{"a":"1*"},"data":"GLOB"},{"match":{"a":"??"},"data":"TWO-CHARS"},{"match":{"a":"=15"},"data":"POINT"},{"match":{"a":"[10,20]"},"data":"RANGE"},{"match":{"a":"*"},"data":"STAR"}]
+list	{}	[{"pattern":{"a":"15"},"data":"EXACT"},{"pattern":{"a":"1*"},"data":"GLOB"},{"pattern":{"a":"??"},"data":"TWO-CHARS"},{"pattern":{"a":"=15"},"data":"POINT"},{"pattern":{"a":"[10,20]"},"data":"RANGE"},{"pattern":{"a":"*"},"data":"STAR"}]
 clear	{}		{"gex":true,"interval":true}
 
 # ... in another order of adding
@@ -334,18 +334,18 @@ add	{"a":"x*","b":"1"}	GLOB-B
 add	{"a":"*"}	STAR
 add	{"a":">5"}	OVER
 add	{"b":"1"}	B
-list	{}	[{"match":{"a":"x"},"data":"X"},{"match":{"a":"x*"},"data":"GLOB"},{"match":{"a":"x*","b":"1"},"data":"GLOB-B"},{"match":{"a":">5"},"data":"OVER"},{"match":{"a":"*"},"data":"STAR"},{"match":{"b":"1"},"data":"B"}]
-list	{"a":"x*"}	[{"match":{"a":"x*"},"data":"GLOB"},{"match":{"a":"x*","b":"1"},"data":"GLOB-B"}]
-list	{"a":"x"}	[{"match":{"a":"x"},"data":"X"}]
+list	{}	[{"pattern":{"a":"x"},"data":"X"},{"pattern":{"a":"x*"},"data":"GLOB"},{"pattern":{"a":"x*","b":"1"},"data":"GLOB-B"},{"pattern":{"a":">5"},"data":"OVER"},{"pattern":{"a":"*"},"data":"STAR"},{"pattern":{"b":"1"},"data":"B"}]
+list	{"a":"x*"}	[{"pattern":{"a":"x*"},"data":"GLOB"},{"pattern":{"a":"x*","b":"1"},"data":"GLOB-B"}]
+list	{"a":"x"}	[{"pattern":{"a":"x"},"data":"X"}]
 list	{"a":"xy"}	[]
 list	{"a":"y*"}	[]
-list	{"a":">5.0"}	[{"match":{"a":">5"},"data":"OVER"}]
+list	{"a":">5.0"}	[{"pattern":{"a":">5"},"data":"OVER"}]
 list	{"a":">6"}	[]
-list	{"a":"*"}	[{"match":{"a":"x"},"data":"X"},{"match":{"a":"x*"},"data":"GLOB"},{"match":{"a":"x*","b":"1"},"data":"GLOB-B"},{"match":{"a":">5"},"data":"OVER"},{"match":{"a":"*"},"data":"STAR"}]
-list	{"b":"1"}	[{"match":{"a":"x*","b":"1"},"data":"GLOB-B"},{"match":{"b":"1"},"data":"B"}]
-list	{"a":"x*","b":"*"}	[{"match":{"a":"x*","b":"1"},"data":"GLOB-B"}]
+list	{"a":"*"}	[{"pattern":{"a":"x"},"data":"X"},{"pattern":{"a":"x*"},"data":"GLOB"},{"pattern":{"a":"x*","b":"1"},"data":"GLOB-B"},{"pattern":{"a":">5"},"data":"OVER"},{"pattern":{"a":"*"},"data":"STAR"}]
+list	{"b":"1"}	[{"pattern":{"a":"x*","b":"1"},"data":"GLOB-B"},{"pattern":{"b":"1"},"data":"B"}]
+list	{"a":"x*","b":"*"}	[{"pattern":{"a":"x*","b":"1"},"data":"GLOB-B"}]
 remove	{"a":"x*"}
-list	{"a":"x*"}	[{"match":{"a":"x*","b":"1"},"data":"GLOB-B"}]
+list	{"a":"x*"}	[{"pattern":{"a":"x*","b":"1"},"data":"GLOB-B"}]
 clear
 
 # With no matcher on, x* and >5 are exact values like any other, listed
@@ -356,5 +356,5 @@ add	{"a":">5"}	TEXT-OVER
 add	{"a":"*"}	STAR
 find	{"a":"xy"}	STAR
 find	{"a":"x*"}	TEXT-GLOB
-list	{}	[{"match":{"a":">5"},"data":"TEXT-OVER"},{"match":{"a":"x"},"data":"X"},{"match":{"a":"x*"},"data":"TEXT-GLOB"},{"match":{"a":"*"},"data":"STAR"}]
+list	{}	[{"pattern":{"a":">5"},"data":"TEXT-OVER"},{"pattern":{"a":"x"},"data":"X"},{"pattern":{"a":"x*"},"data":"TEXT-GLOB"},{"pattern":{"a":"*"},"data":"STAR"}]
 clear

@@ -245,8 +245,8 @@ func runTSVFile(t *testing.T, fpath string) {
 					result := pr.List(op.pat)
 
 					type listExpected struct {
-						Match map[string]string `json:"match"`
-						Data  string            `json:"data"`
+						Pattern map[string]string `json:"pattern"`
+						Data    string            `json:"data"`
 					}
 					var expected []listExpected
 					if err := json.Unmarshal([]byte(op.data), &expected); err != nil {
@@ -262,10 +262,10 @@ func runTSVFile(t *testing.T, fpath string) {
 								t.Errorf("L%d: list(%v)[%d].data expected %q, got %q",
 									op.line, op.pat, i, expected[i].Data, result[i].Data)
 							}
-							// Compare match maps
-							if !mapsEqual(result[i].Match, expected[i].Match) {
-								t.Errorf("L%d: list(%v)[%d].match expected %v, got %v",
-									op.line, op.pat, i, expected[i].Match, result[i].Match)
+							// Compare the patterns
+							if !mapsEqual(result[i].Pattern, expected[i].Pattern) {
+								t.Errorf("L%d: list(%v)[%d].pattern expected %v, got %v",
+									op.line, op.pat, i, expected[i].Pattern, result[i].Pattern)
 							}
 						}
 					}
@@ -811,7 +811,7 @@ func TestNoDataAndRemove(t *testing.T) {
 		if res, ok := pm.Find(map[string]string{"z": "1"}); !ok || *res != "" {
 			t.Errorf("%+v: Find(z=1) expected the empty pattern's empty data", opts)
 		}
-		if l := pm.List(nil); len(l) != 3 || l[0].Data != "" || len(l[0].Match) != 0 {
+		if l := pm.List(nil); len(l) != 3 || l[0].Data != "" || len(l[0].Pattern) != 0 {
 			t.Errorf("%+v: List(nil) expected the empty pattern first, got %v", opts, l)
 		}
 		pm.Remove(map[string]string{})

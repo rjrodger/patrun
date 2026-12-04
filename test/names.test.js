@@ -4,7 +4,7 @@
 // The names that this port shares with the definition and the Go port:
 // findExact, collect and collectExact are methods, as they are there. The
 // flags of find that they name, and the earlier spelling findexact, still
-// answer the same.
+// answer the same. An entry of list names its pattern `pattern`.
 
 const { describe, it } = require('node:test')
 const assert = require('node:assert')
@@ -166,5 +166,43 @@ describe('names', function () {
         names[i],
       )
     }
+  })
+
+  it('an-entry-names-its-pattern', async () => {
+    // Each entry of list has its pattern as `pattern`, its data, and the
+    // customizer's function, if there is one. It has no other member:
+    // the pattern was `match` before.
+    var pm = Patrun().add({ a: 1 }, 'A').add({ a: 1, b: '*' }, 'AB').add({}, 'R')
+    var entries = pm.list()
+
+    assert.deepStrictEqual(entries, [
+      { pattern: {}, data: 'R', find: void 0 },
+      { pattern: { a: '1' }, data: 'A', find: void 0 },
+      { pattern: { a: '1', b: '*' }, data: 'AB', find: void 0 },
+    ])
+
+    for (var i = 0; i < entries.length; i++) {
+      assert.deepStrictEqual(Object.keys(entries[i]), ['pattern', 'data', 'find'])
+      assert.equal('match' in entries[i], false)
+
+      // A pattern that list gives is one that get can be asked for, and
+      // that makes the same router again.
+      assert.equal(pm.get(entries[i].pattern), entries[i].data)
+    }
+
+    var copy = Patrun()
+    entries.forEach((entry) => copy.add(entry.pattern, entry.data))
+    assert.equal(copy.toJSON(), pm.toJSON())
+
+    // With a customizer, the entry has the function that find calls.
+    var custom = Patrun(function () {
+      return function (query, data) {
+        return data + '!'
+      }
+    }).add({ a: 1 }, 'A')
+    var entry = custom.list()[0]
+    assert.deepStrictEqual(Object.keys(entry), ['pattern', 'data', 'find'])
+    assert.deepStrictEqual(entry.pattern, { a: '1' })
+    assert.equal(entry.find({ a: 1 }, entry.data), 'A!')
   })
 })

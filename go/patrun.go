@@ -82,8 +82,8 @@ type Options struct {
 
 // ListEntry is one result from List: a pattern with the data it holds.
 type ListEntry struct {
-	Match map[string]string
-	Data  string
+	Pattern map[string]string
+	Data    string
 }
 
 // Entry is ListEntry, by the name that the TypeScript port and the
@@ -738,8 +738,8 @@ func (p *Patrun) List(part map[string]string) []ListEntry {
 	// pattern only when that has none.
 	if len(part) == 0 && p.top.d != nil {
 		acc = append(acc, ListEntry{
-			Match: map[string]string{},
-			Data:  *p.top.d,
+			Pattern: map[string]string{},
+			Data:    *p.top.d,
 		})
 	}
 
@@ -792,11 +792,11 @@ func (l *lister) value(key, val string, next *keymap, missing int) {
 	l.path = append(l.path, key, val)
 
 	if missing == 0 && next.d != nil {
-		match := make(map[string]string, len(l.path)/2)
+		pattern := make(map[string]string, len(l.path)/2)
 		for i := 0; i < len(l.path); i += 2 {
-			match[l.path[i]] = l.path[i+1]
+			pattern[l.path[i]] = l.path[i+1]
 		}
-		l.acc = append(l.acc, ListEntry{Match: match, Data: *next.d})
+		l.acc = append(l.acc, ListEntry{Pattern: pattern, Data: *next.d})
 	}
 
 	l.descend(next, missing)

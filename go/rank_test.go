@@ -474,7 +474,7 @@ func TestMatchersAnyOrderOfAdding(t *testing.T) {
 		var b strings.Builder
 		b.WriteString(pm.String() + "\n" + pm.ToJSON() + "\n")
 		for _, e := range pm.List(nil) {
-			b.WriteString(e.Match["a"] + "," + e.Match["b"] + "=" + e.Data + ";")
+			b.WriteString(e.Pattern["a"] + "," + e.Pattern["b"] + "=" + e.Data + ";")
 		}
 		for _, val := range queries {
 			if res, ok := pm.Find(map[string]string{"a": val}); ok {
@@ -539,8 +539,8 @@ func TestListWithMatchers(t *testing.T) {
 	listed := func(part map[string]string) string {
 		var out []string
 		for _, e := range pm.List(part) {
-			entry := e.Data + ":a=" + e.Match["a"]
-			if b, has := e.Match["b"]; has {
+			entry := e.Data + ":a=" + e.Pattern["a"]
+			if b, has := e.Pattern["b"]; has {
 				entry += ",b=" + b
 			}
 			out = append(out, entry)
@@ -592,7 +592,7 @@ func TestListWithMatchers(t *testing.T) {
 	// the same.
 	other := New(Options{Gex: true, Interval: true})
 	for _, e := range pm.List(nil) {
-		other.Add(e.Match, sp(e.Data))
+		other.Add(e.Pattern, sp(e.Data))
 	}
 	if other.String() != pm.String() {
 		t.Errorf("a router made from List expected\n%s\ngot\n%s", pm.String(), other.String())
