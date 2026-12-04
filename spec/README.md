@@ -209,8 +209,38 @@ make spec
 ```
 
 That checks every proof, checks every row in `test/data/` that the
-definition covers, and writes `test/data/spec.tsv`. The CI job then
-fails if that file differs from the committed one.
+definition covers, and writes `test/data/spec.tsv`. The build fails on
+a warning, and so on a proof left as `sorry`. The CI job then fails if
+`test/data/spec.tsv` differs from the committed one.
+
+## Requiring it from another package
+
+Another Lean package can state and prove things about patterns, queries
+and routers from the definition. Require it in that package's
+`lakefile.toml`, at a commit of this repository:
+
+```toml
+[[require]]
+name = "patrun-spec"
+git = "https://github.com/rjrodger/patrun"
+rev = "<commit>"
+subDir = "spec"
+```
+
+`<commit>` is the full hash of the commit to pin. `import Patrun` then
+gives the definition, the proofs and the model, in the namespace
+`Patrun`.
+
+Lake builds a required package with the toolchain of the package that
+requires it. The definition is checked with Lean 4.36.0 only, so pin
+that version in the `lean-toolchain` of the package that requires it.
+
+`Matches` is decidable, so `decide` proves whether a pattern matches a
+query that `queryOf` makes from its pairs:
+
+```lean
+example : Matches [("a", "1"), ("b", "*")] (queryOf [("a", "1"), ("b", "2")]) := by decide
+```
 
 ## The rows
 

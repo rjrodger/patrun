@@ -5,16 +5,22 @@ own list in [go/CHANGELOG.md](https://github.com/rjrodger/patrun/blob/master/go/
 
 ## Unreleased
 
-No answer changes, and nothing that a caller has.
+No answer changes, and no call.
+
+### Added
+
+- `Matches`, which is how the definition in `spec/` states that a
+  pattern matches a query, is decidable. Lean code that imports `Patrun`
+  can prove an example of a match `by decide`.
+- [`spec/README.md`](https://github.com/rjrodger/patrun/tree/master/spec)
+  says how another Lean package requires the definition.
 
 ### Changed
 
-- The definition in `spec/` is checked with Lean 4.36.0. It was checked
-  with Lean 4.24.1. No statement changes, and the rows that it writes
-  into `test/data/` are the same.
-- Lean can decide whether a pattern matches a query, as the definition
-  states a match. A Lean package that requires the definition can prove
-  an example of a match `by decide`.
+- The definition is checked with Lean 4.36.0. It was checked with Lean
+  4.24.1. No statement changes, and the rows that it writes into
+  `test/data/` are the same.
+- `make spec` fails on a warning, and so on a proof left as `sorry`.
 
 ## 9.0.0
 

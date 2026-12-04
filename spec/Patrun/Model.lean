@@ -224,6 +224,12 @@ instance (p : Pattern) (q : Query) : Decidable (Matches p q) :=
 def queryOf (pairs : List (Key × Value)) : Query :=
   fun k => pairs.lookup k
 
+/-! So `decide` proves whether a pattern matches a finite query. -/
+
+example : Matches [("a", "1"), ("b", "*")] (queryOf [("a", "1"), ("b", "2")]) := by decide
+
+example : ¬ Matches [("a", "1"), ("b", "*")] (queryOf [("a", "1")]) := by decide
+
 /-- Whether a pattern has every key of a finite query, computed. -/
 def covers (p : Pattern) (pairs : List (Key × Value)) : Bool :=
   pairs.all (fun kv => kv.1 ∈ p.keys)

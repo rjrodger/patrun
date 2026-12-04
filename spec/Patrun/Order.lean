@@ -11,15 +11,9 @@ router can have.
 
 namespace Patrun
 
-/-! The facts about `<` on strings that the lexicographic order on lists
-of strings needs, from the core lemmas. -/
-
-instance : Std.Irrefl (α := String) (· < ·) := ⟨fun _ => Std.lt_irrefl⟩
-
-instance : Std.Asymm (α := String) (· < ·) := ⟨Std.Asymm.asymm⟩
-
-instance : Trans (α := String) (β := String) (γ := String) (· < ·) (· < ·) (· < ·) :=
-  ⟨Std.lt_trans⟩
+/-! The one fact about `<` on strings that the lexicographic order on
+lists of strings needs and that Lean's core does not give as an instance,
+from the core lemmas. -/
 
 instance : Std.Antisymm (α := String) (¬ · < ·) :=
   ⟨fun _ _ h₁ h₂ => Std.le_antisymm (Std.not_lt.mp h₂) (Std.not_lt.mp h₁)⟩
