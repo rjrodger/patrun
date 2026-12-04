@@ -1,4 +1,4 @@
-# A matcher's order of keys. The keys that its order option names come
+# A router's key order. The keys that its order option names come
 # first, in the order given, and every other key after them, in the order
 # of strings. It decides between patterns with as many pairs.
 # Columns: operation	pattern (JSON)	data	expected	options (JSON, optional)
@@ -14,7 +14,7 @@ find	{"cmd":"list"}	CMD
 find	{"srv":"user"}	SRV
 findexact	{"cmd":"list","srv":"user"}	null
 collect	{"cmd":"list","srv":"user"}	["SRV","CMD"]
-list	{}	[{"match":{"srv":"user"},"data":"SRV"},{"match":{"cmd":"list"},"data":"CMD"}]
+list	{}	[{"pattern":{"srv":"user"},"data":"SRV"},{"pattern":{"cmd":"list"},"data":"CMD"}]
 clear
 
 # The same patterns with no order: the order of strings decides
@@ -22,7 +22,7 @@ add	{"cmd":"list"}	CMD
 add	{"srv":"user"}	SRV
 find	{"cmd":"list","srv":"user"}	CMD
 collect	{"cmd":"list","srv":"user"}	["CMD","SRV"]
-list	{}	[{"match":{"cmd":"list"},"data":"CMD"},{"match":{"srv":"user"},"data":"SRV"}]
+list	{}	[{"pattern":{"cmd":"list"},"data":"CMD"},{"pattern":{"srv":"user"},"data":"SRV"}]
 clear	{}		{"order":["srv"]}
 
 # The patterns added in the other order give the same answers
@@ -30,7 +30,7 @@ add	{"srv":"user"}	SRV
 add	{"cmd":"list"}	CMD
 find	{"cmd":"list","srv":"user"}	SRV
 collect	{"cmd":"list","srv":"user"}	["SRV","CMD"]
-list	{}	[{"match":{"srv":"user"},"data":"SRV"},{"match":{"cmd":"list"},"data":"CMD"}]
+list	{}	[{"pattern":{"srv":"user"},"data":"SRV"},{"pattern":{"cmd":"list"},"data":"CMD"}]
 clear	{}		{"order":["srv"]}
 
 # More pairs still come first, whatever their keys
@@ -42,18 +42,18 @@ find	{"role":"admin","srv":"user"}	SRV
 clear	{}		{"order":["srv"]}
 
 # Among patterns with as many pairs, the one whose keys come first in the
-# matcher's order
+# router's order
 add	{"a":"1","b":"1"}	A-B
 add	{"srv":"user","z":"1"}	SRV-Z
 add	{"a":"1","z":"1"}	A-Z
 find	{"a":"1","b":"1","srv":"user","z":"1"}	SRV-Z
 find	{"a":"1","b":"1","z":"1"}	A-B
 collect	{"a":"1","b":"1","srv":"user","z":"1"}	["SRV-Z","A-B","A-Z"]
-list	{}	[{"match":{"srv":"user","z":"1"},"data":"SRV-Z"},{"match":{"a":"1","b":"1"},"data":"A-B"},{"match":{"a":"1","z":"1"},"data":"A-Z"}]
+list	{}	[{"pattern":{"srv":"user","z":"1"},"data":"SRV-Z"},{"pattern":{"a":"1","b":"1"},"data":"A-B"},{"pattern":{"a":"1","z":"1"},"data":"A-Z"}]
 clear	{}		{"order":["srv"]}
 
 # With the same keys, an exact value comes before the star at the first key
-# in the matcher's order that differs
+# in the router's order that differs
 add	{"cmd":"*","srv":"user"}	SRV-EXACT
 add	{"cmd":"list","srv":"*"}	CMD-EXACT
 find	{"cmd":"list","srv":"user"}	SRV-EXACT
@@ -78,7 +78,7 @@ find	{"a":"1","cmd":"sum","role":"math","srv":"user"}	SRV
 find	{"a":"1","cmd":"sum","role":"math"}	ROLE
 find	{"a":"1","cmd":"sum"}	A
 collect	{"a":"1","cmd":"sum","role":"math","srv":"user"}	["SRV","ROLE","A","CMD"]
-list	{}	[{"match":{"srv":"user"},"data":"SRV"},{"match":{"role":"math"},"data":"ROLE"},{"match":{"a":"1"},"data":"A"},{"match":{"cmd":"sum"},"data":"CMD"}]
+list	{}	[{"pattern":{"srv":"user"},"data":"SRV"},{"pattern":{"role":"math"},"data":"ROLE"},{"pattern":{"a":"1"},"data":"A"},{"pattern":{"cmd":"sum"},"data":"CMD"}]
 clear	{}		{"order":["role","srv"]}
 
 # The same keys named the other way round
@@ -97,7 +97,7 @@ add	{"role":"math","srv":"user"}	ROLE-SRV
 add	{"cmd":"sum","srv":"user"}	CMD-SRV
 find	{"cmd":"sum","role":"math","srv":"user"}	ALL
 collect	{"cmd":"sum","role":"math","srv":"user"}	["ROLE-SRV","ALL","CMD-SRV","CMD-ROLE"]
-list	{"role":"*"}	[{"match":{"srv":"user","role":"math"},"data":"ROLE-SRV"},{"match":{"srv":"user","role":"math","cmd":"sum"},"data":"ALL"},{"match":{"role":"math","cmd":"sum"},"data":"CMD-ROLE"}]
+list	{"role":"*"}	[{"pattern":{"srv":"user","role":"math"},"data":"ROLE-SRV"},{"pattern":{"srv":"user","role":"math","cmd":"sum"},"data":"ALL"},{"pattern":{"role":"math","cmd":"sum"},"data":"CMD-ROLE"}]
 clear	{}		{"order":["srv"]}
 
 # remove, and add with no data, find a pattern by its keys in any order

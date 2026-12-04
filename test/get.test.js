@@ -45,7 +45,7 @@ describe('get', function () {
     assert.equal(pm.get({ c: true }), null)
     assert.equal(pm.get({ z: 1 }), null)
 
-    // An empty matcher holds nothing, not even at the empty pattern.
+    // An empty router holds nothing, not even at the empty pattern.
     assert.equal(Patrun().get({}), null)
     assert.equal(Patrun().get({ a: 1 }), null)
   })
@@ -58,7 +58,7 @@ describe('get', function () {
       .add({ a: 'x**' }, 'ESCAPED')
       .add({ a: 'xy' }, 'XY')
 
-    // find answers for a subject, and get for a pattern.
+    // find answers for a query, and get for a pattern.
     assert.equal(pm.find({ a: 'xy' }), 'XY')
     assert.equal(pm.find({ a: 'xz' }), 'ONE')
     assert.equal(pm.find({ a: 'x*' }), 'ESCAPED')
@@ -99,10 +99,10 @@ describe('get', function () {
   })
 
   it('the-data-as-it-was-added', async () => {
-    // A customizer's find function answers for a subject. get gives the
+    // A customizer's find function answers for a query. get gives the
     // data itself.
     var pm = Patrun(function (pat, data) {
-      return function (subject, found) {
+      return function (query, found) {
         return 'FOUND:' + found
       }
     })
@@ -236,7 +236,7 @@ describe('get', function () {
         var stars = Object.keys(pat).filter((key) => '*' === pat[key])
         var listed = pm
           .list(pat, true)
-          .filter((entry) => stars.every((key) => '*' === entry.match[key]))
+          .filter((entry) => stars.every((key) => '*' === entry.pattern[key]))
 
         assert.ok(listed.length <= 1)
         assert.strictEqual(
@@ -309,7 +309,7 @@ describe('list-cost', function () {
       0,
     )
     assert.deepStrictEqual(listed, [
-      { match: { kind: 'k0', topic: 't250' }, data: 'T250', find: void 0 },
+      { pattern: { kind: 'k0', topic: 't250' }, data: 'T250', find: void 0 },
     ])
 
     assert.equal(
@@ -377,7 +377,7 @@ describe('list-cost', function () {
     }
 
     assert.deepStrictEqual(pm.list({ [name(count - 1)]: 1 }), [
-      { match: { [name(count - 1)]: '1' }, data: count - 1, find: void 0 },
+      { pattern: { [name(count - 1)]: '1' }, data: count - 1, find: void 0 },
     ])
     assert.equal(pm.list({ [name(count - 1)]: 1 }, true).length, 1)
     assert.equal(pm.list({ [name(7)]: '*' }).length, 1)
@@ -433,7 +433,7 @@ describe('list-cost', function () {
     assert.deepStrictEqual(data(pm.list({ [name(1)]: 'v' }, true)), [])
 
     // Each pattern is listed with every pair it has, in key order.
-    var listed = pm.list(long)[0].match
+    var listed = pm.list(long)[0].pattern
     assert.equal(Object.keys(listed).length, count)
     assert.equal(Object.keys(listed)[count - 1], name(count - 1))
     assert.deepStrictEqual(listed, long)
@@ -462,7 +462,7 @@ describe('list-cost', function () {
     assert.doesNotThrow(() => pm.remove({ a: long }))
     assert.doesNotThrow(() => pm.add({ a: long }, null))
 
-    // A subject's value is text to the globs that are held.
+    // A query's value is text to the globs that are held.
     assert.equal(pm.find({ a: long }), 'GLOB')
     assert.equal(pm.list().length, 2)
   })

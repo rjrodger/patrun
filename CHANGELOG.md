@@ -3,6 +3,60 @@
 What each release of the npm package changed. The Go module has its
 own list in [go/CHANGELOG.md](go/CHANGELOG.md).
 
+## Unreleased
+
+One set of names, shared with the Go module and the definition in
+[`spec/`](https://github.com/rjrodger/patrun/tree/master/spec). One of
+them breaks: an entry of `list` names its pattern `pattern`, where it
+was `match`. That makes the release that carries it a major version.
+Nothing else that a caller has changes, and no answer of `find` does.
+
+### Changed: the entries of `list`
+
+- An entry of `list` is `{ pattern, data, find }`, where it was
+  `{ match, data, find }`. Only the name changes: the pattern is given
+  as before, with its values as strings. The name is the one that every
+  other part of the package gives a pattern. The Go module's entry takes
+  it too, and so do the `list` rows in `test/data/`.
+- **Code that reads `entry.match` breaks.** It now reads `undefined`,
+  and in TypeScript it no longer compiles. Change it to `entry.pattern`.
+  `match` is not kept as a second name. Seneca 3.38.0 reads it in two
+  places, where it lists the patterns of its actions.
+
+### Added
+
+- `findExact(query)`, `collect(query)` and `collectExact(query)`, by the
+  names that the Go module and `spec/` give them. Each answers as `find`
+  does with its flags: `find(query, true)`, `find(query, false, true)`
+  and `find(query, true, true)`. The flags still work, and so does
+  `findexact`, the earlier spelling of `findExact`.
+
+### Changed
+
+- What `find` is asked about is called a **query**: in the README, in
+  the types, and in `spec/`, where `Subject` is now `Query`. It was
+  called a subject here, while the Go module's documents called it a
+  query. The type is `PatrunQuery`, and the entries below say subject as
+  they did when they were written.
+- What `patrun()` makes is called a **router**, as its type,
+  `PatrunRouter`, has called it. The README and `spec/` mostly called it
+  a matcher, which is now only what reads a glob or an interval. The
+  order of a router's keys is its **key order**, and what it builds is
+  its **tree**. The entries below say matcher as they did when they were
+  written.
+- The definition in `spec/` takes the ports' names: `Val` is now
+  `Value`, and `Got` is now `Get`. A pattern with its data is an
+  `Entry`. No statement and no proof changes.
+- The functions name a pattern `pattern`, where they said `pat`. What
+  `list` is asked is named `part`, as `spec/` and the Go module name
+  it. It was `pat` in the function and `partial` in the types. The
+  documents still call it a partial pattern. No call changes.
+
+### Deprecated
+
+- `PatrunSubject` is the earlier name of `PatrunQuery`. It stays as an
+  alias, so code that names it still compiles.
+
 ## 8.1.0
 
 A new method, `get`, and a `list` that looks up the exact values it is

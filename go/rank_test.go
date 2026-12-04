@@ -468,15 +468,15 @@ func TestMatchersAnyOrderOfAdding(t *testing.T) {
 		"a", "*", "=1", "[1,1]", ">0", ">=0", "<5", "[0,2]", "(0,2)", "0..3",
 		"<0||>1", "<1||>0", "1", "1.5", ">1e0", "1*", "?.5",
 	}
-	subjects := []string{"a", "ab", "abc", "ba", "b", "1", "1.5", "2", "0", "-1", "*", "?", "", "10", "2.5"}
+	queries := []string{"a", "ab", "abc", "ba", "b", "1", "1.5", "2", "0", "-1", "*", "?", "", "10", "2.5"}
 
 	answers := func(pm *Patrun) string {
 		var b strings.Builder
 		b.WriteString(pm.String() + "\n" + pm.ToJSON() + "\n")
 		for _, e := range pm.List(nil) {
-			b.WriteString(e.Match["a"] + "," + e.Match["b"] + "=" + e.Data + ";")
+			b.WriteString(e.Pattern["a"] + "," + e.Pattern["b"] + "=" + e.Data + ";")
 		}
-		for _, val := range subjects {
+		for _, val := range queries {
 			if res, ok := pm.Find(map[string]string{"a": val}); ok {
 				b.WriteString(*res)
 			}
@@ -536,11 +536,11 @@ func TestListWithMatchers(t *testing.T) {
 	pm.Add(map[string]string{"a": "10"}, sp("TEN"))
 	pm.Add(map[string]string{"b": "1"}, sp("B"))
 
-	listed := func(filter map[string]string) string {
+	listed := func(part map[string]string) string {
 		var out []string
-		for _, e := range pm.List(filter) {
-			entry := e.Data + ":a=" + e.Match["a"]
-			if b, has := e.Match["b"]; has {
+		for _, e := range pm.List(part) {
+			entry := e.Data + ":a=" + e.Pattern["a"]
+			if b, has := e.Pattern["b"]; has {
 				entry += ",b=" + b
 			}
 			out = append(out, entry)
@@ -549,15 +549,15 @@ func TestListWithMatchers(t *testing.T) {
 	}
 
 	cases := []struct {
-		filter map[string]string
-		want   string
+		part map[string]string
+		want string
 	}{
 		// For one key: the exact values, whole numbers first, then the
 		// globs, then the intervals, then the star.
 		{nil, "TEN:a=10 X:a=x GLOB:a=x* GLOB-B:a=x*,b=1 RANGE:a=[1,5] OVER:a=>5 STAR:a=* B:a=,b=1"},
 
-		// A value of the filter asks for that glob or interval itself. It
-		// is never a test of other values.
+		// A value of the partial pattern asks for that glob or interval
+		// itself. It is never a test of other values.
 		{map[string]string{"a": "x*"}, "GLOB:a=x* GLOB-B:a=x*,b=1"},
 		{map[string]string{"a": "x"}, "X:a=x"},
 		{map[string]string{"a": "xy"}, ""},
@@ -576,8 +576,8 @@ func TestListWithMatchers(t *testing.T) {
 		{map[string]string{"a": "*", "b": "1"}, "GLOB-B:a=x*,b=1"},
 	}
 	for _, c := range cases {
-		if got := listed(c.filter); got != c.want {
-			t.Errorf("List(%v) expected %q, got %q", c.filter, c.want, got)
+		if got := listed(c.part); got != c.want {
+			t.Errorf("List(%v) expected %q, got %q", c.part, c.want, got)
 		}
 	}
 
@@ -588,14 +588,14 @@ func TestListWithMatchers(t *testing.T) {
 		t.Errorf("List after Remove expected the longer pattern alone, got %q", got)
 	}
 
-	// What List gives can be added to another matcher, which then lists
+	// What List gives can be added to another router, which then lists
 	// the same.
 	other := New(Options{Gex: true, Interval: true})
 	for _, e := range pm.List(nil) {
-		other.Add(e.Match, sp(e.Data))
+		other.Add(e.Pattern, sp(e.Data))
 	}
 	if other.String() != pm.String() {
-		t.Errorf("a matcher made from List expected\n%s\ngot\n%s", pm.String(), other.String())
+		t.Errorf("a router made from List expected\n%s\ngot\n%s", pm.String(), other.String())
 	}
 
 	// With no matcher on, the same texts are exact values.

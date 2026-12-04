@@ -11,7 +11,7 @@ const tax: PatrunRouter<number> = patrun<number>({ order: ['country'] })
 tax.add({ country: 'IE' }, 0.25).add({ country: 'IE', type: 'food' }, 0.048)
 
 const rate: number | null = tax.find({ country: 'IE', type: 'food' })
-const rates: number[] = tax.find({ country: 'IE' }, false, true)
+const rates: number[] = tax.collect({ country: 'IE' })
 void rate
 void rates
 
@@ -21,7 +21,7 @@ tax.add({ country: 'IE' }, 'high')
 tax.add({ country: ['IE'] }, 0.25)
 
 // A customizer whose function changes what find answers gives that as a
-// second type: this matcher holds strings and finds lists of them.
+// second type: this router holds strings and finds lists of them.
 const many = patrun<string, string[]>(function (pattern, data) {
   const items: string[] = this.find(pattern, true) || []
   if (null != data) {

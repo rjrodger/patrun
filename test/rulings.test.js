@@ -68,8 +68,8 @@ describe('rulings', function () {
       assert.equal(listed.length, 2, String(value))
       assert.ok(Object.is(listed[0].data, value), String(value))
       assert.ok(Object.is(listed[1].data, value), String(value))
-      assert.deepStrictEqual(listed[0].match, {})
-      assert.deepStrictEqual(listed[1].match, { a: '1' })
+      assert.deepStrictEqual(listed[0].pattern, {})
+      assert.deepStrictEqual(listed[1].pattern, { a: '1' })
     })
   })
 
@@ -123,7 +123,7 @@ describe('rulings', function () {
   })
 
   it('pattern-values', async () => {
-    // A pattern's value is a string, a number or a boolean, as a subject's
+    // A pattern's value is a string, a number or a boolean, as a query's
     // must be to match. A number or a boolean is stored as its text.
     var pm = Patrun()
     pm.add({ s: 'x', n: 1, b: true, f: 1.5, z: 0, e: '' }, 'OK')
@@ -202,7 +202,7 @@ describe('rulings', function () {
 
   it('exact-collect', async () => {
     // find with both exact and collect gives the data of every pattern that
-    // matches the subject and has every key of it, in the order of find.
+    // matches the query and has every key of it, in the order of find.
     var pm = Patrun()
     pm.add({}, 'ROOT')
     pm.add({ a: 1 }, 'A')
@@ -227,17 +227,17 @@ describe('rulings', function () {
 
     // Its first is what findexact gives.
     ;[{ a: 1, b: 2 }, { a: 1 }, { a: 7 }, {}, { b: 2 }, { c: 3 }].forEach(
-      function (subject) {
-        var all = pm.find(subject, true, true)
+      function (query) {
+        var all = pm.find(query, true, true)
         assert.equal(
-          pm.findexact(subject),
+          pm.findexact(query),
           0 < all.length ? all[0] : null,
-          JSON.stringify(subject),
+          JSON.stringify(query),
         )
       },
     )
 
-    // A key of the subject with no value is no pair of it.
+    // A key of the query with no value is no pair of it.
     assert.deepStrictEqual(pm.find({ a: 1, b: void 0 }, true, true), [
       'A',
       'AS',
@@ -630,12 +630,12 @@ describe('rulings', function () {
     )
     assert.deepStrictEqual(
       Object.keys(JSON.parse(plain.toJSON()).v),
-      plain.list().map((found) => found.match.a),
+      plain.list().map((found) => found.pattern.a),
     )
 
     // A customizer's functions are written as before.
     var custom = Patrun(function () {
-      return { find: (subject, data) => data, remove: () => true }
+      return { find: (query, data) => data, remove: () => true }
     })
     custom.add({ a: 1 }, 'A')
     assert.equal(
@@ -719,10 +719,10 @@ describe('rulings', function () {
   })
 
   it('tojson-in-stringify', async () => {
-    // JSON.stringify calls the toJSON of a matcher that it comes to, with
-    // the key that the matcher is the value of. A key is not an indent.
-    // Before, the text of a matcher inside another value was indented with
-    // its key: with the letter r for { r: matcher }.
+    // JSON.stringify calls the toJSON of a router that it comes to, with
+    // the key that the router is the value of. A key is not an indent.
+    // Before, the text of a router inside another value was indented with
+    // its key: with the letter r for { r: router }.
     var pm = Patrun({ gex: true })
       .add({ a: 1 }, 'A')
       .add({ a: 1, b: 2 }, 'AB')
@@ -741,7 +741,7 @@ describe('rulings', function () {
       JSON.stringify({ 'not blank': text, 0: text }, null, '\t'),
     )
 
-    // What is written for the matcher is its text, which is the tree.
+    // What is written for the router is its text, which is the tree.
     assert.deepStrictEqual(
       JSON.parse(JSON.parse(JSON.stringify({ r: pm })).r),
       JSON.parse(text),

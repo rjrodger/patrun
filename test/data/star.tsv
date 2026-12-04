@@ -1,4 +1,4 @@
-# The star: a pattern value of * takes any value. A subject matches it if it
+# The star: a pattern value of * takes any value. A query matches it if it
 # has a value for the key, whatever the value, and does not if it has none.
 # It is the same with or without gex, which does not treat a lone * as a glob.
 # Columns: operation	pattern (JSON)	data	expected	options (JSON, optional)
@@ -16,7 +16,7 @@ findexact	{"a":"1","b":"2"}	null
 findexact	{}	null
 collect	{"a":"1"}	["AS"]
 collect	{"b":"1"}	[]
-list	{}	[{"match":{"a":"*"},"data":"AS"}]
+list	{}	[{"pattern":{"a":"*"},"data":"AS"}]
 clear
 
 # With equally many pairs, an exact value comes before the star
@@ -29,7 +29,7 @@ findexact	{"a":"1"}	A1
 findexact	{"a":"2"}	AS
 collect	{"a":"1"}	["A1","AS"]
 collect	{"a":"2"}	["AS"]
-list	{}	[{"match":{"a":"1"},"data":"A1"},{"match":{"a":"*"},"data":"AS"}]
+list	{}	[{"pattern":{"a":"1"},"data":"A1"},{"pattern":{"a":"*"},"data":"AS"}]
 clear
 
 # The order of adding makes no difference, to list either
@@ -38,7 +38,7 @@ add	{"a":"1"}	A1
 find	{"a":"1"}	A1
 find	{"a":"2"}	AS
 collect	{"a":"1"}	["A1","AS"]
-list	{}	[{"match":{"a":"1"},"data":"A1"},{"match":{"a":"*"},"data":"AS"}]
+list	{}	[{"pattern":{"a":"1"},"data":"A1"},{"pattern":{"a":"*"},"data":"AS"}]
 clear
 
 # A star is a matched pair, so a longer pattern with a star beats a shorter
@@ -69,7 +69,7 @@ findexact	{"a":"1","b":"2"}	A1BS
 findexact	{"a":"5","b":"3"}	ASBS
 collect	{"a":"1","b":"2"}	["A1BS","ASB2","ASBS"]
 collect	{"a":"5","b":"3"}	["ASBS"]
-list	{}	[{"match":{"a":"1","b":"*"},"data":"A1BS"},{"match":{"a":"*","b":"2"},"data":"ASB2"},{"match":{"a":"*","b":"*"},"data":"ASBS"}]
+list	{}	[{"pattern":{"a":"1","b":"*"},"data":"A1BS"},{"pattern":{"a":"*","b":"2"},"data":"ASB2"},{"pattern":{"a":"*","b":"*"},"data":"ASBS"}]
 clear
 
 # A pattern with an earlier key comes first, star or not
@@ -83,7 +83,7 @@ find	{"c":"1"}	CS
 collect	{"a":"1","b":"1","c":"1"}	["AS","B1","CS"]
 clear
 
-# The star as a subject's value is a value like any other
+# The star as a query's value is a value like any other
 add	{"a":"1"}	A1
 add	{"a":"*"}	AS
 add	{"b":"*","c":"1"}	BSC1
@@ -98,11 +98,11 @@ add	{"a":"1"}	A1
 add	{"a":"2","b":"1"}	A2B1
 add	{"a":"*","c":"1"}	ASC1
 add	{"b":"1"}	B1
-list	{"a":"*"}	[{"match":{"a":"1"},"data":"A1"},{"match":{"a":"2","b":"1"},"data":"A2B1"},{"match":{"a":"*","c":"1"},"data":"ASC1"}]
-list	{"a":"1"}	[{"match":{"a":"1"},"data":"A1"}]
-list	{"b":"*"}	[{"match":{"a":"2","b":"1"},"data":"A2B1"},{"match":{"b":"1"},"data":"B1"}]
-list	{"a":"*","c":"*"}	[{"match":{"a":"*","c":"1"},"data":"ASC1"}]
-list	{"c":"1"}	[{"match":{"a":"*","c":"1"},"data":"ASC1"}]
+list	{"a":"*"}	[{"pattern":{"a":"1"},"data":"A1"},{"pattern":{"a":"2","b":"1"},"data":"A2B1"},{"pattern":{"a":"*","c":"1"},"data":"ASC1"}]
+list	{"a":"1"}	[{"pattern":{"a":"1"},"data":"A1"}]
+list	{"b":"*"}	[{"pattern":{"a":"2","b":"1"},"data":"A2B1"},{"pattern":{"b":"1"},"data":"B1"}]
+list	{"a":"*","c":"*"}	[{"pattern":{"a":"*","c":"1"},"data":"ASC1"}]
+list	{"c":"1"}	[{"pattern":{"a":"*","c":"1"},"data":"ASC1"}]
 list	{"d":"*"}	[]
 clear
 
@@ -117,7 +117,7 @@ find	{"a":"2","b":"2"}	ASB2
 remove	{"a":"1"}
 find	{"a":"1"}	null
 find	{"a":"1","b":"2"}	ASB2
-list	{}	[{"match":{"a":"*","b":"2"},"data":"ASB2"}]
+list	{}	[{"pattern":{"a":"*","b":"2"},"data":"ASB2"}]
 clear	{}		{"gex":true}
 
 # gex: the star is the same, and is not a glob
@@ -133,8 +133,8 @@ find	{}	null
 find	{"b":"2"}	null
 findexact	{"a":"2"}	AS
 collect	{"a":"1","b":"2"}	["A1","AS","ASB2"]
-list	{}	[{"match":{"a":"1"},"data":"A1"},{"match":{"a":"*"},"data":"AS"},{"match":{"a":"*","b":"2"},"data":"ASB2"}]
-list	{"a":"*"}	[{"match":{"a":"1"},"data":"A1"},{"match":{"a":"*"},"data":"AS"},{"match":{"a":"*","b":"2"},"data":"ASB2"}]
+list	{}	[{"pattern":{"a":"1"},"data":"A1"},{"pattern":{"a":"*"},"data":"AS"},{"pattern":{"a":"*","b":"2"},"data":"ASB2"}]
+list	{"a":"*"}	[{"pattern":{"a":"1"},"data":"A1"},{"pattern":{"a":"*"},"data":"AS"},{"pattern":{"a":"*","b":"2"},"data":"ASB2"}]
 remove	{"a":"*"}
 find	{"a":"2"}	null
 find	{"a":"2","b":"2"}	ASB2

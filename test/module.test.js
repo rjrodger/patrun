@@ -13,7 +13,7 @@ const patrun = require('..')
 
 describe('module', function () {
   it('require', function () {
-    // The module is the function that makes a matcher.
+    // The module is the function that makes a router.
     assert.equal(typeof patrun, 'function')
     assert.equal(patrun().add({ a: 1 }, 'A').find({ a: 1 }), 'A')
 

@@ -6,7 +6,7 @@
 
 A fast pattern matcher on JavaScript object properties. Builds a
 decision tree so you can pick out the most-specific match for a given
-subject without writing chains of `if` statements. Used by the
+query without writing chains of `if` statements. Used by the
 [Seneca](http://senecajs.org) framework to dispatch actions.
 
 A Go port is also available — see [`go/README.md`](./go/README.md).
@@ -40,7 +40,7 @@ pm.find({ a: 1, b: 2 })     // → 'C'
 pm.find({ a: 1, z: 9 })     // → 'A'   (unknown keys ignored)
 ```
 
-The matcher stores patterns in a trie keyed by sorted property names,
+The router stores patterns in a tree keyed by sorted property names,
 so `find` makes the minimum number of comparisons needed to pick out
 the most specific match. It's _query-by-example_ for property sets.
 
@@ -87,7 +87,7 @@ pm.find({ a: 1, b: 2 })        // → 'A'   (only {a:1} matches)
 
 ### Know which pattern wins when several match
 
-For any subject, the patterns that match it come in one order, and
+For any query, the patterns that match it come in one order, and
 `find` gives the first. The order does not depend on the order in which
 the patterns were added. It is decided by these three tests, in turn:
 
@@ -97,7 +97,7 @@ the patterns were added. It is decided by these three tests, in turn:
 3. Of patterns with the same keys, the one with an exact value at the
    first key where the other has a `'*'`.
 
-Two different patterns that match the same subject always differ in
+Two different patterns that match the same query always differ in
 one of the three, so there is never a tie.
 
 With `gex` or `interval` on, test 3 has more steps. At the first key
@@ -106,12 +106,12 @@ then an interval, then `'*'`, and of two globs or two intervals the
 narrower. See [Match values with glob expressions](#match-values-with-glob-expressions)
 and [Match numbers by interval](#match-numbers-by-interval).
 
-The order of keys is alphabetical unless you say which keys come
+The key order is alphabetical unless you say which keys come
 first: see [Choose which keys come first](#choose-which-keys-come-first).
 
 The order always puts the narrower pattern first. One pattern is
 narrower than another when it has every pair of the other, or, where
-the other has a `'*'`, the key: every subject that matches it then
+the other has a `'*'`, the key: every query that matches it then
 matches the other too. So `{ a: 1, b: 2 }` comes before `{ a: 1 }`, and
 `{ a: 1, b: 2 }` before `{ a: 1, b: '*' }`. The tests only ever choose
 between patterns of which neither is the narrower, and that holds for
@@ -129,7 +129,7 @@ pm.find({ a: 1, b: 2, c: 3, d: 4 })  // → 'AD'  a, d comes before b, c
 ```
 
 The order between two unrelated patterns is fixed, but it is only
-alphabetical. If a subject that matches both should get something
+alphabetical. If a query that matches both should get something
 else, say so with a pattern for the two together. It has more pairs,
 so it wins:
 
@@ -162,11 +162,11 @@ const pm = patrun({ order: ['srv'] })
 pm.find({ cmd: 'list', srv: 'user' })     // → 'SRV'  srv comes first
 ```
 
-With `{ order: ['srv', 'role'] }` the order of keys is `srv`, then
+With `{ order: ['srv', 'role'] }` the key order is `srv`, then
 `role`, then the rest alphabetically. So of two patterns with as many
 pairs, one that has `srv` comes before one that lacks it.
 
-The order of keys is all that the option changes. A pattern with more
+The key order is all that the option changes. A pattern with more
 pairs still comes first, whatever its keys, and so does the narrower of
 two patterns:
 
@@ -191,8 +191,8 @@ stars.find({ cmd: 'list', srv: 'user' })  // → 'ANY-CMD'  exact at srv
 
 With no order the first key is `cmd`, and the answer is `'ANY-SRV'`.
 
-A matcher keeps the order it was made with. It is the order in which
-collect and `list` give patterns, and the order of the keys that
+A router keeps the order it was made with. It is the order in which
+`collect` and `list` give patterns, and the order of the keys that
 `toString` prints.
 
 The option is an array that names each key once. A key is a string
@@ -201,23 +201,26 @@ may name keys that no pattern has, which changes nothing.
 
 ### Require all keys to match
 
-Pass `true` as the second argument to `find` for exact matching. The
-pattern must then have every key that the subject has a value for:
+Use `findExact` for exact matching. The pattern must then have every
+key that the query has a value for:
 
 ```js
 const pm = patrun()
   .add({ a: 0 },          'A')
   .add({ a: 0, b: 1 },    'AB')
 
-pm.find({ a: 0, b: 1 }, true)  // → 'AB'
-pm.find({ a: 0, b: 9 }, true)  // → null  (b doesn't match)
-pm.find({ a: 0, z: 9 }, true)  // → null  (no pattern has both a and z)
-pm.find({ a: 0, z: 9 })        // → 'A'   (without it, z is ignored)
+pm.findExact({ a: 0, b: 1 })  // → 'AB'
+pm.findExact({ a: 0, b: 9 })  // → null  (b doesn't match)
+pm.findExact({ a: 0, z: 9 })  // → null  (no pattern has both a and z)
+pm.find({ a: 0, z: 9 })       // → 'A'   (without it, z is ignored)
 ```
+
+`find(query, true)` does the same, and `findexact` is the earlier
+spelling of `findExact`.
 
 ### Require a key, whatever its value
 
-A pattern value of `'*'` takes any value. The subject must have a
+A pattern value of `'*'` takes any value. The query must have a
 value for the key, and it does not matter what the value is:
 
 ```js
@@ -238,8 +241,8 @@ comes before the one with a star.
 
 ### Collect every match along the path
 
-Pass `true` as the third argument to `find` to get the data of *every*
-pattern that matches, a pattern before those that add pairs to it:
+Use `collect` to get the data of *every* pattern that matches, a
+pattern before those that add pairs to it:
 
 ```js
 const pm = patrun()
@@ -248,18 +251,20 @@ const pm = patrun()
   .add({ a: 1, b: 1 },     'AB')
   .add({ a: '*', b: 1 },   'SB')
 
-pm.find({ a: 1, b: 1 }, false, true)
+pm.collect({ a: 1, b: 1 })
 // → ['ROOT', 'A', 'AB', 'SB']
 ```
 
-With `exact` as well, you get only the patterns that have every key of
-the subject, in the order `find` would pick them. The first is what
-`findexact` returns:
+With `collectExact`, you get only the patterns that have every key of
+the query, in the order `find` would pick them. The first is what
+`findExact` returns:
 
 ```js
-pm.find({ a: 1, b: 1 }, true, true)
+pm.collectExact({ a: 1, b: 1 })
 // → ['AB', 'SB']
 ```
+
+`find(query, false, true)` and `find(query, true, true)` do the same.
 
 ### Match values with glob expressions
 
@@ -349,7 +354,7 @@ A value needs an operator or a range to be an interval. A number on
 its own, such as `10` or `1.0`, is an exact value, and is matched as
 text: write `=10` to match the number.
 
-A subject's value matches an interval when it is a number in it. It is
+A query's value matches an interval when it is a number in it. It is
 a number only when the whole of it is a decimal number: an optional
 sign, digits with an optional fraction, and an optional exponent, as
 in `15`, `-1.5` or `2e3`. A value with spaces, or with anything after
@@ -444,8 +449,8 @@ const pm = patrun()
   .add({ a: 1, b: 2 }, 'B2')
 
 pm.list({ a: 1 })
-// [ { match: { a: '1', b: '1' }, data: 'B1' },
-//   { match: { a: '1', b: '2' }, data: 'B2' } ]
+// [ { pattern: { a: '1', b: '1' }, data: 'B1' },
+//   { pattern: { a: '1', b: '2' }, data: 'B2' } ]
 
 pm.list({ a: 1, b: '*' })   // the patterns with a:1 that have a b
 pm.list({ a: 1, c: 1 })     // []  (no matches)
@@ -460,7 +465,7 @@ asked for by any of its spellings. Omitted keys are *not* equivalent to
 pattern `{}` has no pairs, so it is listed only when the partial
 pattern has none.
 
-Patterns are listed key by key, in the matcher's order of keys, and
+Patterns are listed key by key, in the router's key order, and
 the values of a key in ranking order: the exact values, whole numbers
 first, in numeric order, and then the others as text; then the globs;
 then the intervals; then `'*'`. A pattern comes before those that add
@@ -488,7 +493,7 @@ asked for is left.
 
 ### Get the data of one pattern
 
-`find` answers for a subject: it gives the data of the pattern that
+`find` answers for a query: it gives the data of the pattern that
 matches best. To ask what one pattern itself holds, use `get`:
 
 ```js
@@ -550,8 +555,8 @@ runs at `add` time and may return a transform applied at `find` time
 Add a constant property to every stored pattern:
 
 ```js
-const alwaysAddFoo = patrun(function (pat) {
-  pat.foo = true
+const alwaysAddFoo = patrun(function (pattern) {
+  pattern.foo = true
 })
 
 alwaysAddFoo.add({ a: 1 }, 'bar')
@@ -562,8 +567,8 @@ alwaysAddFoo.find({ a: 1, foo: true })  // 'bar'
 Transform found data:
 
 ```js
-const upperify = patrun(function (pat) {
-  return function (args, data) {
+const upperify = patrun(function (pattern) {
+  return function (query, data) {
     return ('' + data).toUpperCase()
   }
 })
@@ -575,13 +580,13 @@ upperify.find({ a: 1 })  // 'BAR'
 Allow multiple matches per pattern:
 
 ```js
-const many = patrun(function (pat, data) {
-  const items = this.find(pat, true) || []
+const many = patrun(function (pattern, data) {
+  const items = this.findExact(pattern) || []
   items.push(data)
 
   return {
-    find:   (args, data) => items.length ? items : null,
-    remove: (args, data) => { items.pop(); return items.length === 0 }
+    find:   (query, data) => items.length ? items : null,
+    remove: (pattern, data) => { items.pop(); return items.length === 0 }
   }
 })
 
@@ -595,11 +600,11 @@ many.find({ a: 1 })   // ['A']
 The patterns alone decide which pattern matches. `find` picks the most
 specific pattern as always, and only then calls that pattern's
 function on its data. Whatever the function returns is the answer,
-`null` included: `find` does not go on to another pattern. collect,
+`null` included: `find` does not go on to another pattern. `collect`,
 `get` and `list` give the data as it was stored, and each entry of
 `list` has the pattern's function as `find`.
 
-### Inspect the decision tree
+### Inspect the tree
 
 `toString` renders the tree as a flat list of patterns and their
 data, optionally with a custom formatter:
@@ -613,13 +618,13 @@ console.log(salestax.toString(f => f.name + ':' + f.val))
 // ...
 ```
 
-`toJSON(indent)` returns the raw internal trie as JSON, useful for
+`toJSON(indent)` returns the raw internal tree as JSON, useful for
 debugging. The text is the same for the same patterns and data, in
-whatever order they were added, so two matchers can be compared by it.
+whatever order they were added, so two routers can be compared by it.
 
 ### Use it from TypeScript
 
-The package has its own types. A matcher can be told what its patterns
+The package has its own types. A router can be told what its patterns
 hold, and `find` then answers that, or `null`:
 
 ```ts
@@ -631,7 +636,7 @@ const tax: PatrunRouter<number> = patrun<number>({ order: ['country'] })
 tax.add({ country: 'IE' }, 0.25).add({ country: 'IE', type: 'food' }, 0.048)
 
 const rate: number | null = tax.find({ country: 'IE', type: 'food' })
-const rates: number[] = tax.find({ country: 'IE' }, false, true)
+const rates: number[] = tax.collect({ country: 'IE' })
 
 tax.add({ country: 'IE' }, 'high')    // does not compile: the data is a number
 tax.add({ country: ['IE'] }, 0.25)    // does not compile: a value is not an array
@@ -639,7 +644,7 @@ tax.add({ country: ['IE'] }, 0.25)    // does not compile: a value is not an arr
 
 A pattern may be an object of any type whose members are all strings,
 numbers or booleans, so one typed by an interface will do as well as a
-literal. With no type given, a matcher holds anything, as before.
+literal. With no type given, a router holds anything, as before.
 
 A customizer whose function changes what `find` answers gives that as a
 second type: `patrun<string, string[]>(...)` holds strings and finds
@@ -651,12 +656,12 @@ lists of them. See [Types](#types).
 
 ### `patrun(custom?)`
 
-Create a new pattern matcher. The module is this function:
+Create a new router. The module is this function:
 `require('patrun')`, or `import patrun from 'patrun'`. It is also
 exported by name as `Patrun`, and both can be called with `new`. `Gex`
 is the glob library that the `gex` option uses. `custom` may be:
 
-- omitted — plain matcher. A pattern value of `'*'` takes any value,
+- omitted — plain router. A pattern value of `'*'` takes any value,
   here and with every option.
 - `{ gex: true }` — enable glob matching on values that have a `*` or
   a `?` in them. A `*` on its own is not a glob.
@@ -665,7 +670,7 @@ is the glob library that the `gex` option uses. `custom` may be:
   [Match numbers by interval](#match-numbers-by-interval). Both options
   can be on at once.
 - `{ order: ['srv', 'role'] }` — the keys that come first in the
-  matcher's order of keys, in the order given. Every other key comes
+  router's key order, in the order given. Every other key comes
   after them, in alphabetical order. The option is an array of strings,
   none empty and none twice, or `patrun` throws a `TypeError`. It goes
   with the other options. See
@@ -677,7 +682,7 @@ is the glob library that the `gex` option uses. `custom` may be:
 
 ### `.add(pattern, data)`
 
-Register `pattern` and its associated `data`. Returns the matcher for
+Register `pattern` and its associated `data`. Returns the router for
 chaining. A value of `'*'` takes any value: see
 [Require a key, whatever its value](#require-a-key-whatever-its-value).
 
@@ -691,27 +696,39 @@ throws a `TypeError` and changes nothing: see
 with either, `add` leaves the pattern holding nothing, as `remove`
 does.
 
-### `.find(subject, exact?, collect?)`
+### `.find(query, exact?, collect?)`
 
-Look up the most-specific match for `subject`. Unknown keys in
-`subject` are ignored. Only string, number and boolean values in
-`subject` can match: see [Strings everywhere](#strings-everywhere).
-Nothing matches a `subject` that is not a map: see
+Look up the most-specific match for `query`. Unknown keys in
+`query` are ignored. Only string, number and boolean values in
+`query` can match: see [Strings everywhere](#strings-everywhere).
+Nothing matches a `query` that is not a map: see
 [Maps only](#maps-only).
 
 - `exact` *(boolean, default `false`)* — require the pattern to have
-  every key that `subject` has a value for.
+  every key that `query` has a value for.
 - `collect` *(boolean, default `false`)* — return an array with the
   data of every pattern that matches, instead of the data of the most
   specific one. With `exact` as well, of every pattern that matches
-  and has every key that `subject` has a value for.
+  and has every key that `query` has a value for.
 
 Returns the data, or `null` if no pattern matched. With `collect`,
 returns an array, which is empty if no pattern matched.
 
-### `.findexact(subject)`
+### `.findExact(query)`
 
-Shorthand for `.find(subject, true)`.
+The same as `.find(query, true)`: the data of the most specific pattern
+that matches `query` and has every key that it has a value for, or
+`null`. `.findexact(query)` is its earlier spelling, and still works.
+
+### `.collect(query)`
+
+The same as `.find(query, false, true)`: an array with the data of
+every pattern that matches `query`, which is empty if none does.
+
+### `.collectExact(query)`
+
+The same as `.find(query, true, true)`: an array with the data of every
+pattern that matches `query` and has every key that it has a value for.
 
 ### `.get(pattern)`
 
@@ -723,19 +740,19 @@ added, and a customizer's function is not called.
 A `pattern` that `add` would refuse holds nothing: the answer for it is
 `null`, where `add` throws.
 
-### `.list(partial?, exact?)`
+### `.list(part?, exact?)`
 
-Return the registered patterns that have every pair of `partial`, a
+Return the registered patterns that have every pair of `part`, a
 partial pattern. A value of it is had exactly, or is `'*'` for any
 value. Omitted keys are *not* wildcards. With no argument, or `null`,
 lists every registered pattern. Returns an array of
-`{ match, data, find }`, in the order given under
+`{ pattern, data, find }`, in the order given under
 [List every registered pattern](#list-every-registered-pattern).
 
 - `exact` *(boolean, default `false`)* — list only the patterns that
-  have no other keys than those of `partial`.
+  have no other keys than those of `part`.
 
-A `partial` that is not a map, or that has a pair no pattern can have,
+A `part` that is not a map, or that has a pair no pattern can have,
 with the empty string as its key or a value that is not a string, a
 number or a boolean, lists nothing.
 
@@ -747,7 +764,7 @@ added changes nothing. Like `add`, it throws a `TypeError` for a
 
 ### `.toString(formatter?, tree?)`
 
-Render the decision tree.
+Render the tree.
 
 - `formatter(data)` — optional custom formatter for stored values.
 - `tree` *(boolean, default `false`)* — if `true`, print as an
@@ -757,7 +774,7 @@ Render the decision tree.
 
 ### `.toJSON(indent?)`
 
-Return the internal trie as JSON text, indented as `JSON.stringify`
+Return the internal tree as JSON text, indented as `JSON.stringify`
 would with `indent`: a number of spaces, or a string of spaces and
 tabs. A node has, in this order, `k`, its key; `v`, the
 node of each exact value of the key and of the `*`; `g`, the matchers'
@@ -771,11 +788,11 @@ the patterns and their data, and not on the order of adding. An
 interval that was written in more than one way shows as it was last
 written. A function is written as `"[Function]"`.
 
-`JSON.stringify` calls `toJSON` itself for a matcher that it comes to,
-with the key that the matcher is the value of. A key is not an indent,
-so a string that is not blank is not taken for one. The matcher is
+`JSON.stringify` calls `toJSON` itself for a router that it comes to,
+with the key that the router is the value of. A key is not an indent,
+so a string that is not blank is not taken for one. The router is
 then written as its text with no indent, as a string:
-`JSON.stringify({ r: matcher })` gives `{"r":"{\"k\": ... }"}`.
+`JSON.stringify({ r: router })` gives `{"r":"{\"k\": ... }"}`.
 
 ### Types
 
@@ -784,24 +801,26 @@ For TypeScript. Each is exported by name:
 
 | Type | What it is |
 | --- | --- |
-| `PatrunRouter<Data, Found>` | A matcher. `Data` is what a pattern holds, and `Found` what `find` answers, which is `Data` unless a customizer's function answers otherwise. Both are `any` if not given. |
+| `PatrunRouter<Data, Found>` | A router. `Data` is what a pattern holds, and `Found` what `find` answers, which is `Data` unless a customizer's function answers otherwise. Both are `any` if not given. |
 | `PatrunOptions` | The options: `gex`, `interval` and `order`. |
 | `PatrunPattern` | A pattern: a map of keys to values. |
 | `PatrunValue` | A value of a pattern: a string, a number or a boolean. `null` and `undefined` are in the type too, as a key with either is left out. |
 | `PatrunPatternOf<P>` | What an object of type `P` must be for `add`, `remove`, `get` and `list` to take it: each of its members a `PatrunValue`. |
-| `PatrunSubject` | What `find` is asked about: any map. |
-| `PatrunEntry<Data, Found>` | One of the patterns that `list` gives: `match`, the pattern with its values as strings, `data`, and `find`, the customizer's function if there is one. |
+| `PatrunQuery` | What `find` is asked about: any map. |
+| `PatrunSubject` | The earlier name of `PatrunQuery`, kept so that code that names it still compiles. Deprecated. |
+| `PatrunEntry<Data, Found>` | One of the patterns that `list` gives: `pattern`, the pattern with its values as strings, `data`, and `find`, the customizer's function if there is one. |
 | `PatrunCustomizer<Data, Found>` | A customizer: the function that `add` calls with each pattern and its data. The data is `null` or `undefined` when `add` is given none. |
 | `PatrunFind<Data, Found>`, `PatrunRemove<Data>` | The two functions that a customizer may give for a pattern. |
 | `PatrunMaker` | The type of `patrun` and of `Patrun`: called, or made with `new`, with the options or a customizer. |
 
-`find` with `collect` given as `true` answers `Data[]`, and otherwise
-`Found | null`. `get` answers `Data | null`.
+`find` with `collect` given as `true` answers `Data[]`, as `collect` and
+`collectExact` do, and otherwise `Found | null`, as `findExact` does.
+`get` answers `Data | null`.
 
 What compiles is not in every case what a function takes when it
-runs. A subject may be any object to the types, so an array or an
+runs. A query may be any object to the types, so an array or an
 instance of a class compiles, and matches nothing. A string compiles
-neither as a subject nor as a pattern, though `find` would answer
+neither as a query nor as a pattern, though `find` would answer
 `null` for it, and `list` `[]`. An instance of a class with no methods
 compiles as a pattern, and `add` throws a `TypeError` for it: see
 [Maps only](#maps-only).
@@ -821,7 +840,7 @@ compiles as a pattern, and `add` throws a `TypeError` for it: see
    names are the same, a match on an exact value comes before a match
    on a `*`.
 
-Rule 2 is what makes the trie layout independent of how callers build
+Rule 2 is what makes the tree layout independent of how callers build
 their patterns. `add({a:1, b:2})` and `add({b:2, a:1})` produce the
 exact same internal structure.
 
@@ -829,19 +848,19 @@ The `order` option puts the names you choose before the others in that
 order. Any one fixed order of names does what rule 2 needs. The option
 picks one where some names matter more than their spelling says.
 
-Together the rules put the patterns that match a subject in one
+Together the rules put the patterns that match a query in one
 order, with no ties, so `find` has one answer and it never depends on
 the order of adding. [`spec/`](spec/) proves this for exact values and
 the `*`. See
 [Know which pattern wins when several match](#know-which-pattern-wins-when-several-match).
 
-### Why a trie?
+### Why a tree?
 
-A linear scan of N patterns is O(N) per lookup. In the trie, `find`
-follows only the branches that the subject matches. When one pattern
-accounts for all of the subject's keys, that is O(K) in the number of
+A linear scan of N patterns is O(N) per lookup. In the tree, `find`
+follows only the branches that the query matches. When one pattern
+accounts for all of the query's keys, that is O(K) in the number of
 *distinct* keys in that pattern. When several patterns match the same
-subject, `find` visits each of them to compare their sizes, and stops
+query, `find` visits each of them to compare their sizes, and stops
 as soon as no remaining branch could match more pairs. For workloads
 with many patterns sharing a common prefix — Seneca's plugin actions
 are the canonical example — this is a significant win.
@@ -870,20 +889,20 @@ keeps the matching logic simple and avoids surprises around `==` vs
 turn on the interval matcher: see
 [Match numbers by interval](#match-numbers-by-interval).
 
-Only a string, a number or a boolean in a subject can match. A number
+Only a string, a number or a boolean in a query can match. A number
 or a boolean matches as the string it converts to, so `{ a: 1 }`
 matches the pattern `{ a: '1' }`. Any other value, such as `null`, an
 object or an array, matches nothing, not even a `*`: for matching, the
-subject has no value there.
+query has no value there.
 
 Keys and values that name members of `Object.prototype`, such as
 `__proto__`, `constructor` or `toString`, are strings like any other.
-They are stored inside the matcher only, so adding them cannot change
-other objects. A subject has such a key only if it sets it.
+They are stored inside the router only, so adding them cannot change
+other objects. A query has such a key only if it sets it.
 
 ### Maps only
 
-A pattern is a map, and so is a subject. In JavaScript that is an
+A pattern is a map, and so is a query. In JavaScript that is an
 object written as a literal, such as `{ a: 1 }` or what `JSON.parse`
 returns, or an object with no prototype, made with
 `Object.create(null)`. Nothing else is one: not `null`, not an array,
@@ -891,7 +910,7 @@ a string, a number or a function, and not an instance of a class, a
 `Map` among them.
 
 Only what a map holds itself is part of it. A pattern's pairs are the
-keys that `Object.keys` lists. A subject has a value for a key when the
+keys that `Object.keys` lists. A query has a value for a key when the
 key is its own, and the value is a string, a number or a boolean.
 Nothing that an object inherits counts.
 
@@ -899,22 +918,22 @@ The empty string is not a key. No pattern can have it.
 
 What happens to anything else depends on what was asked:
 
-- `add` and `remove`, which change the matcher, throw a `TypeError`
+- `add` and `remove`, which change the router, throw a `TypeError`
   and change nothing. They do the same for a pattern with a value that
   is not a string, a number or a boolean.
-- `find` and `findexact` answer `null`, and collect answers `[]`.
-  Nothing matches a subject that is not a map, not even the empty
+- `find` and `findExact` answer `null`, and `collect` answers `[]`.
+  Nothing matches a query that is not a map, not even the empty
   pattern `{}`.
 - `list` answers `[]`, as no pattern has the pairs of such a partial
   pattern. `list()` and `list(null)` still list everything: there is
   no partial pattern then.
 - `get` answers `null`: what cannot be a pattern holds nothing.
 
-A subject may have the empty string as a key. No pattern asks for it,
-so `find` passes over it, and `findexact` finds nothing, as no pattern
-has every key of that subject.
+A query may have the empty string as a key. No pattern asks for it,
+so `find` passes over it, and `findExact` finds nothing, as no pattern
+has every key of that query.
 
-A subject must give the same value each time one of its keys is read.
+A query must give the same value each time one of its keys is read.
 `find` may read a key more than once, so a getter, or a `Proxy`, that
 answers differently each time has no defined match.
 
@@ -929,17 +948,17 @@ pm.find({ length: 3 })   // → 'LEN3'
 pm.find({})              // → 'ROOT'
 ```
 
-Inside, nothing that the matcher keeps inherits from
+Inside, nothing that the router keeps inherits from
 `Object.prototype`: not the nodes of its tree, nor its maps of values,
 nor its matchers' records. So a member that other code adds to
-`Object.prototype` is never read as part of the tree. The matcher
+`Object.prototype` is never read as part of the tree. The router
 itself, and what `list` returns, are ordinary objects.
 
 ### The definition
 
-[`spec/`](spec/) defines what a matcher answers for exact values and
+[`spec/`](spec/) defines what a router answers for exact values and
 the `*`, in Lean 4: which patterns match, which one `find` picks, and what
-`findexact`, collect, `list` and `get` give. A model computes those answers,
+`findExact`, `collect`, `list` and `get` give. A model computes those answers,
 with a proof for each operation, and checks the rows that both ports
 share in `test/data/`. It also writes `test/data/spec.tsv`, which both
 ports run. [spec/README.md](spec/README.md) lists where the ports still

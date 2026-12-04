@@ -3,6 +3,45 @@
 What each release of the Go module changed. The npm package has its
 own list in [CHANGELOG.md](../CHANGELOG.md).
 
+## Unreleased
+
+One set of names, shared with the npm package and the definition in
+[`spec/`](https://github.com/rjrodger/patrun/tree/master/spec). One of
+them breaks: a `ListEntry` names its pattern `Pattern`, where it was
+`Match`. No answer changes, and no call.
+
+### Changed: the entries of `List`
+
+- `ListEntry.Match` is now `ListEntry.Pattern`. Only the name changes.
+  It is the one that every other part of the module gives a pattern. The
+  npm package's entry takes it too, and so do the `list` rows in
+  `test/data/`.
+- **Code that reads `e.Match` no longer compiles.** Change it to
+  `e.Pattern`. `Match` is not kept as a second name.
+
+### Added
+
+- `Router` is another name for `Patrun`, and `Entry` for `ListEntry`.
+  `spec/` names them so, and the npm package names them `PatrunRouter`
+  and `PatrunEntry`. Each is an alias, so a `*Router` is a `*Patrun`,
+  with nothing to convert.
+
+### Changed
+
+- `Find`, `FindExact`, `Collect` and `CollectExact` name their parameter
+  `query`, as these documents call it. It was `pat`, though it is no
+  pattern. The npm package and `spec/`, which said subject, now say
+  query too.
+- `Add`, `Remove` and `Get` name their parameter `pattern`. `List`
+  names its own `part`, for the partial pattern that it is asked, as
+  `spec/` and the npm package name it. Each was `pat`.
+- These documents call a `Patrun` a **router**, its order of keys its
+  **key order**, and what it builds its **tree**. They said matcher and
+  trie. A matcher is now only what reads a glob or an interval. What
+  `List` is asked is a **partial pattern**, which some comments called a
+  filter. The entries below say matcher as they did when they were
+  written.
+
 ## 0.3.0
 
 A new method, `Get`, and a `List` that looks up the exact values it is

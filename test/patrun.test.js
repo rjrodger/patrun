@@ -145,7 +145,7 @@ a:
     r.add({}, 'R')
     assert.equal('' + r, ' -> <R>')
     assert.equal(rs(r), '<R>')
-    assert.equal(JSON.stringify(r.list()), '[{"match":{},"data":"R"}]')
+    assert.equal(JSON.stringify(r.list()), '[{"pattern":{},"data":"R"}]')
 
     assert.equal(r.find({}), 'R')
     assert.equal(r.find({ x: 1 }), 'R')
@@ -175,7 +175,7 @@ a:
 
     assert.equal(
       JSON.stringify(r.list()),
-      '[{"match":{},"data":"R"},{"match":{"a":"1"},"data":"r1"},{"match":{"a":"1","b":"1"},"data":"r2"},{"match":{"x":"1","y":"1"},"data":"r3"}]',
+      '[{"pattern":{},"data":"R"},{"pattern":{"a":"1"},"data":"r1"},{"pattern":{"a":"1","b":"1"},"data":"r2"},{"pattern":{"x":"1","y":"1"},"data":"r3"}]',
     )
   })
 
@@ -189,7 +189,7 @@ a:
 
     assert.equal(
       JSON.stringify(r.list()),
-      '[{"match":{"a":"1"},"data":"r1"}]',
+      '[{"pattern":{"a":"1"},"data":"r1"}]',
     )
 
     r = Patrun()
@@ -221,7 +221,7 @@ a:
 
     assert.equal(
       JSON.stringify(r.list()),
-      '[{"match":{"a":"1","b":"3"},"data":"r2"},{"match":{"a":"1","c":"2"},"data":"r1"}]',
+      '[{"pattern":{"a":"1","b":"3"},"data":"r2"},{"pattern":{"a":"1","c":"2"},"data":"r1"}]',
     )
   })
 
@@ -326,7 +326,7 @@ a:
     assert.deepStrictEqual(rt1.find({ p1: 'v1', p2: 'v2' }, false, true), ['r1', 'r2'])
     assert.deepStrictEqual(rt1.find({ p1: 'v1', p3: 'v3' }, false, true), ['r1', 'r3'])
 
-    // with exact as well, only the patterns that have every key of the subject
+    // with exact as well, only the patterns that have every key of the query
     assert.deepStrictEqual(rt1.find({ p1: 'v1', p2: 'v2' }, true, true), ['r2'])
     assert.deepStrictEqual(rt1.find({ p1: 'v1', p3: 'v3' }, true, true), ['r3'])
     assert.deepStrictEqual(rt1.find({ p1: 'v1', p2: 'v2', p3: 'v3' }, true, true), [])
@@ -390,7 +390,7 @@ a:
 
     assert.deepStrictEqual(rt1.find({ q1: 'x' }, false, true), ['t'])
     assert.deepStrictEqual(rt1.find({ q1: 'w1' }, false, true), ['t', 's1'])
-    // the empty pattern is exact only for a subject with no pairs
+    // the empty pattern is exact only for a query with no pairs
     assert.deepStrictEqual(rt1.find({}, true, true), ['t'])
     assert.deepStrictEqual(rt1.find({ q1: 'x' }, true, true), [])
     assert.deepStrictEqual(rt1.find({ q1: 'w1' }, true, true), ['s1'])
@@ -445,15 +445,15 @@ a:
 
       var found = rt1.list({ p1: 'v1' })
       assert.deepStrictEqual(found, [
-        { match: { p1: 'v1' }, data: 'r0', find: undefined },
-        { match: { p1: 'v1', p2: 'v2a' }, data: 'r1', find: undefined },
-        { match: { p1: 'v1', p2: 'v2b' }, data: 'r2', find: undefined },
+        { pattern: { p1: 'v1' }, data: 'r0', find: undefined },
+        { pattern: { p1: 'v1', p2: 'v2a' }, data: 'r1', find: undefined },
+        { pattern: { p1: 'v1', p2: 'v2b' }, data: 'r2', find: undefined },
       ])
 
       found = rt1.list({ p1: 'v1', p2: '*' })
       assert.deepStrictEqual(found, [
-        { match: { p1: 'v1', p2: 'v2a' }, data: 'r1', find: undefined },
-        { match: { p1: 'v1', p2: 'v2b' }, data: 'r2', find: undefined },
+        { pattern: { p1: 'v1', p2: 'v2a' }, data: 'r1', find: undefined },
+        { pattern: { p1: 'v1', p2: 'v2b' }, data: 'r2', find: undefined },
       ])
 
       rt1.add({ p1: 'v1', p2: 'v2c', p3: 'v3a' }, 'r3a')
@@ -461,7 +461,7 @@ a:
       found = rt1.list({ p1: 'v1', p2: '*', p3: 'v3a' })
       assert.deepStrictEqual(found, [
         {
-          match: { p1: 'v1', p2: 'v2c', p3: 'v3a' },
+          pattern: { p1: 'v1', p2: 'v2c', p3: 'v3a' },
           data: 'r3a',
           find: undefined,
         },
@@ -582,7 +582,7 @@ a:
 
     assert.equal(
       JSON.stringify(p.list()),
-      '[{"match":{"a":"1"},"data":"X"},{"match":{"b":"2"},"data":"Y"}]',
+      '[{"pattern":{"a":"1"},"data":"X"},{"pattern":{"b":"2"},"data":"Y"}]',
     )
   })
 
@@ -653,7 +653,7 @@ a:
       // handle previous patterns that match this pattern
       var prev = this.list(pat)
       var prevfind = prev[0] && prev[0].find
-      var prevdata = prev[0] && this.findexact(prev[0].match)
+      var prevdata = prev[0] && this.findexact(prev[0].pattern)
 
       return function (args, data) {
         var out = data
@@ -724,9 +724,9 @@ a:
     p1.add({ a: 1, b: 2 }, 'B')
     p1.add({ a: 1, b: 2, c: 3 }, 'C')
 
-    var mA = '{"match":{"a":"1"},"data":"A"}'
-    var mB = '{"match":{"a":"1","b":"2"},"data":"B"}'
-    var mC = '{"match":{"a":"1","b":"2","c":"3"},"data":"C"}'
+    var mA = '{"pattern":{"a":"1"},"data":"A"}'
+    var mB = '{"pattern":{"a":"1","b":"2"},"data":"B"}'
+    var mC = '{"pattern":{"a":"1","b":"2","c":"3"},"data":"C"}'
 
     assert.equal(JSON.stringify(p1.list()), '[' + [mA, mB, mC] + ']')
 
@@ -760,7 +760,7 @@ a:
     // test star descent
 
     p1.add({ a: 1, d: 4 }, 'D')
-    var mD = '{"match":{"a":"1","d":"4"},"data":"D"}'
+    var mD = '{"pattern":{"a":"1","d":"4"},"data":"D"}'
 
     assert.equal(JSON.stringify(p1.list()), '[' + [mA, mB, mC, mD] + ']')
     assert.equal(
@@ -773,7 +773,7 @@ a:
     assert.equal(JSON.stringify(p1.list({ d: '*' })), '[' + [mD] + ']')
 
     p1.add({ a: 1, c: 33 }, 'CC')
-    var mCC = '{"match":{"a":"1","c":"33"},"data":"CC"}'
+    var mCC = '{"pattern":{"a":"1","c":"33"},"data":"CC"}'
 
     assert.equal(
       JSON.stringify(p1.list()),
@@ -1389,7 +1389,7 @@ a:
     assert.equal(p1.find({ d: 4 }), 'R/R')
   })
 
-  it('most-specific-subjects', async () => {
+  it('most-specific-queries', async () => {
     var p1 = Patrun()
     p1.add({ a: 1 }, 'A')
     p1.add({ b: 2, c: 3 }, 'BC')
@@ -1398,7 +1398,7 @@ a:
     assert.equal(p1.find({ a: 1, b: undefined, c: 3 }), 'A')
     assert.equal(p1.find({ a: undefined, b: 2, c: 3 }), 'BC')
 
-    // a subject is a map: an object literal, or an object with no prototype
+    // a query is a map: an object literal, or an object with no prototype
     function Msg() {
       this.a = 1
     }
@@ -1461,7 +1461,7 @@ a:
     assert.equal(p2.find({ a: 1, toString: 'T', x: 1, y: 2 }), 'TXY')
     assert.equal(p2.find({ a: 1, constructor: 'C', d: 4, x: 1, y: 2 }), 'CD')
 
-    // ... and a subject that lacks that key is still found exactly
+    // ... and a query that lacks that key is still found exactly
     var p3 = Patrun()
     p3.add({ constructor: 'C' }, 'C')
     p3.add({ d: 4 }, 'D')
@@ -1506,7 +1506,7 @@ a:
       Object.prototype.hasOwnProperty.call(o, k) ? o[k] : void 0
 
     ;[false, true].forEach(function (gex) {
-      // a key that every plain subject inherits a value for
+      // a key that every plain query inherits a value for
       names = gex ? ['a', 'b', 'c', 'd', 'e'] : ['a', 'b', 'c', 'd', 'toString']
 
       // How a pattern's value matches, in ranking order: 0 exactly, 1 as a
@@ -1556,11 +1556,11 @@ a:
 
         for (var q = 0; q < 6; q++) {
           // now and then a value that is the star's own text
-          var subject = obj(5, ['1', '2', '1', '2', '1', '2', '*'])
+          var query = obj(5, ['1', '2', '1', '2', '1', '2', '*'])
 
           var found = pats
             .filter((p) =>
-              p.keys.every((k) => matches(p.pat[k], own(subject, k))),
+              p.keys.every((k) => matches(p.pat[k], own(query, k))),
             )
             .sort(function (x, y) {
               if (x.keys.length !== y.keys.length) {
@@ -1582,25 +1582,25 @@ a:
               return 0
             })
 
-          var where = ' of ' + id(subject) + ' in ' + JSON.stringify(pm.list())
+          var where = ' of ' + id(query) + ' in ' + JSON.stringify(pm.list())
 
           assert.equal(
-            pm.find(subject),
+            pm.find(query),
             found.length ? found[0].name : null,
             'find' + where,
           )
 
           var exact = found.find(
-            (p) => p.keys.length === Object.keys(subject).length,
+            (p) => p.keys.length === Object.keys(query).length,
           )
           assert.equal(
-            pm.findexact(subject),
+            pm.findexact(query),
             exact ? exact.name : null,
             'findexact' + where,
           )
 
           assert.deepStrictEqual(
-            pm.find(subject, false, true).sort(),
+            pm.find(query, false, true).sort(),
             found.map((p) => p.name).sort(),
             'collect' + where,
           )

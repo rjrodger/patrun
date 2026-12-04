@@ -57,7 +57,7 @@ remove	{}
 find	{}	null
 find	{"b":"9"}	null
 find	{"a":"1"}	A1
-list	{}	[{"match":{"a":"1"},"data":"A1"}]
+list	{}	[{"pattern":{"a":"1"},"data":"A1"}]
 clear
 
 # Removing a pattern that was never added changes nothing, though it shares
@@ -71,7 +71,7 @@ remove	{"a":"2"}
 remove	{"a":"1","b":"3"}
 find	{"a":"1"}	A
 find	{"a":"1","b":"2"}	AB
-list	{}	[{"match":{"a":"1"},"data":"A"},{"match":{"a":"1","b":"2"},"data":"AB"}]
+list	{}	[{"pattern":{"a":"1"},"data":"A"},{"pattern":{"a":"1","b":"2"},"data":"AB"}]
 clear
 
 # A key that the pattern lacks is not a key with the empty value
@@ -97,7 +97,7 @@ find	{"a":"1"}	null
 add	{"c":"3"}	null
 add	{"a":"1","c":"3"}	null
 find	{"a":"1","b":"2"}	AB
-list	{}	[{"match":{"a":"1","b":"2"},"data":"AB"}]
+list	{}	[{"pattern":{"a":"1","b":"2"},"data":"AB"}]
 clear
 
 # The star is removed as the value it is, and no other pattern with it

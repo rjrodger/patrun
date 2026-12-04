@@ -489,7 +489,7 @@ describe('rank', function () {
       '1*',
       '?.5',
     ]
-    var subjects = [
+    var queries = [
       'a',
       'ab',
       'abc',
@@ -509,8 +509,8 @@ describe('rank', function () {
 
     function answers(pm) {
       var out = [pm.toString(), pm.toString(true), pm.toJSON()]
-      out.push(pm.list().map((found) => [found.match, found.data]))
-      subjects.forEach(function (val) {
+      out.push(pm.list().map((found) => [found.pattern, found.data]))
+      queries.forEach(function (val) {
         out.push(pm.find({ a: val }), pm.findexact({ a: val }))
         out.push(
           pm.find({ a: val }, false, true),
@@ -559,7 +559,7 @@ describe('rank', function () {
 
   it('find-takes-the-first-in-order', async () => {
     // Over random sets of globs and intervals for one key: find gives the
-    // first, in the order of the values, of those that take the subject's
+    // first, in the order of the values, of those that take the query's
     // value, and collect gives them all in that order.
     var pool = [
       'a*',
@@ -589,7 +589,7 @@ describe('rank', function () {
       '[10,10]',
       '10..12',
     ]
-    var subjects = [
+    var queries = [
       'a',
       'ab',
       'abb',
@@ -615,7 +615,7 @@ describe('rank', function () {
         .map((val) => gm.make('k', val) || im.make('k', val))
         .sort(Matchers.mvcmp)
 
-      subjects.forEach(function (val) {
+      queries.forEach(function (val) {
         var want = mvs.filter((mv) => mv.match(val)).map((mv) => mv.fix)
 
         assert.deepStrictEqual(pm.find({ k: val }, false, true), want, val)
@@ -638,7 +638,7 @@ describe('rank', function () {
       .add({ b: 1 }, 'B')
 
     var listed = (part, exact) =>
-      pm.list(part, exact).map((found) => [found.match, found.data])
+      pm.list(part, exact).map((found) => [found.pattern, found.data])
 
     // For one key: the exact values, whole numbers first, then the globs,
     // then the intervals, then the star.
@@ -694,12 +694,12 @@ describe('rank', function () {
       [{ a: 'x*', b: '1' }, 'GLOB-B'],
     ])
 
-    // What list gives can be added to another matcher, which then lists
+    // What list gives can be added to another router, which then lists
     // the same.
     var copy = Patrun({ gex: true, interval: true })
-    pm.list().forEach((found) => copy.add(found.match, found.data))
+    pm.list().forEach((found) => copy.add(found.pattern, found.data))
     assert.deepStrictEqual(
-      copy.list().map((found) => [found.match, found.data]),
+      copy.list().map((found) => [found.pattern, found.data]),
       listed(),
     )
     assert.equal(copy.toString(), pm.toString())
@@ -729,7 +729,7 @@ describe('rank', function () {
     assert.equal(pm.find({ n: 0.5 }), 'SECOND')
     assert.equal(pm.toString(), 'n~>=0&<=1 -> <SECOND>')
     assert.deepStrictEqual(pm.list(), [
-      { match: { n: '>=0&<=1' }, data: 'SECOND', find: void 0 },
+      { pattern: { n: '>=0&<=1' }, data: 'SECOND', find: void 0 },
     ])
     assert.equal(pm.top().g.n.length, 1)
 
@@ -765,7 +765,7 @@ describe('rank', function () {
       .add({ a: 'a*' }, 'TWO')
       .add({ a: 'a**' }, 'STAR-ITSELF')
     assert.deepStrictEqual(
-      pg.list().map((found) => [found.match.a, found.data]),
+      pg.list().map((found) => [found.pattern.a, found.data]),
       [
         ['a**', 'STAR-ITSELF'],
         ['a*', 'TWO'],

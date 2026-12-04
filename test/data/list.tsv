@@ -1,47 +1,47 @@
 # List tests
 # Columns: operation	pattern (JSON)	data	expected
-# For list operations, expected is a JSON array of {match, data} objects
+# For list operations, expected is a JSON array of {pattern, data} objects
 
 # Basic list
 add	{"a":"1"}	A1
 add	{"a":"2"}	A2
-list	{}	[{"match":{"a":"1"},"data":"A1"},{"match":{"a":"2"},"data":"A2"}]
+list	{}	[{"pattern":{"a":"1"},"data":"A1"},{"pattern":{"a":"2"},"data":"A2"}]
 clear
 
 # List with filter
 add	{"a":"1"}	A1
 add	{"a":"2"}	A2
 add	{"b":"1"}	B1
-list	{"a":"1"}	[{"match":{"a":"1"},"data":"A1"}]
+list	{"a":"1"}	[{"pattern":{"a":"1"},"data":"A1"}]
 clear
 
 # List multi-key
 add	{"a":"1","b":"1"}	AB11
 add	{"a":"1","b":"2"}	AB12
 add	{"a":"2","b":"1"}	AB21
-list	{"a":"1"}	[{"match":{"a":"1","b":"1"},"data":"AB11"},{"match":{"a":"1","b":"2"},"data":"AB12"}]
+list	{"a":"1"}	[{"pattern":{"a":"1","b":"1"},"data":"AB11"},{"pattern":{"a":"1","b":"2"},"data":"AB12"}]
 clear
 
 # List with root data
 add	{}	ROOT
 add	{"a":"1"}	A1
-list	{}	[{"match":{},"data":"ROOT"},{"match":{"a":"1"},"data":"A1"}]
+list	{}	[{"pattern":{},"data":"ROOT"},{"pattern":{"a":"1"},"data":"A1"}]
 clear
 
 # List all empty filter
 add	{"a":"1","b":"1"}	AB11
-list	{}	[{"match":{"a":"1","b":"1"},"data":"AB11"}]
+list	{}	[{"pattern":{"a":"1","b":"1"},"data":"AB11"}]
 clear
 
 # The empty pattern has no pairs, so only a partial pattern with none lists it
 add	{}	ROOT
 add	{"a":"1"}	A1
 add	{"a":"1","b":"2"}	A1B2
-list	{"a":"1"}	[{"match":{"a":"1"},"data":"A1"},{"match":{"a":"1","b":"2"},"data":"A1B2"}]
-list	{"a":"*"}	[{"match":{"a":"1"},"data":"A1"},{"match":{"a":"1","b":"2"},"data":"A1B2"}]
-list	{"b":"2"}	[{"match":{"a":"1","b":"2"},"data":"A1B2"}]
+list	{"a":"1"}	[{"pattern":{"a":"1"},"data":"A1"},{"pattern":{"a":"1","b":"2"},"data":"A1B2"}]
+list	{"a":"*"}	[{"pattern":{"a":"1"},"data":"A1"},{"pattern":{"a":"1","b":"2"},"data":"A1B2"}]
+list	{"b":"2"}	[{"pattern":{"a":"1","b":"2"},"data":"A1B2"}]
 list	{"c":"3"}	[]
-list	{}	[{"match":{},"data":"ROOT"},{"match":{"a":"1"},"data":"A1"},{"match":{"a":"1","b":"2"},"data":"A1B2"}]
+list	{}	[{"pattern":{},"data":"ROOT"},{"pattern":{"a":"1"},"data":"A1"},{"pattern":{"a":"1","b":"2"},"data":"A1B2"}]
 clear
 
 # The values of a key: whole numbers first, in numeric order, then the
@@ -57,7 +57,7 @@ add	{"a":"-1"}	MINUS-ONE
 add	{"a":"0"}	ZERO
 add	{"a":"1.5"}	ONE-AND-A-HALF
 add	{"a":""}	EMPTY
-list	{}	[{"match":{"a":"0"},"data":"ZERO"},{"match":{"a":"9"},"data":"NINE"},{"match":{"a":"10"},"data":"TEN"},{"match":{"a":"100"},"data":"HUNDRED"},{"match":{"a":""},"data":"EMPTY"},{"match":{"a":"-1"},"data":"MINUS-ONE"},{"match":{"a":"07"},"data":"ZERO-SEVEN"},{"match":{"a":"1.5"},"data":"ONE-AND-A-HALF"},{"match":{"a":"x"},"data":"X"},{"match":{"a":"y"},"data":"Y"},{"match":{"a":"*"},"data":"STAR"}]
+list	{}	[{"pattern":{"a":"0"},"data":"ZERO"},{"pattern":{"a":"9"},"data":"NINE"},{"pattern":{"a":"10"},"data":"TEN"},{"pattern":{"a":"100"},"data":"HUNDRED"},{"pattern":{"a":""},"data":"EMPTY"},{"pattern":{"a":"-1"},"data":"MINUS-ONE"},{"pattern":{"a":"07"},"data":"ZERO-SEVEN"},{"pattern":{"a":"1.5"},"data":"ONE-AND-A-HALF"},{"pattern":{"a":"x"},"data":"X"},{"pattern":{"a":"y"},"data":"Y"},{"pattern":{"a":"*"},"data":"STAR"}]
 clear
 
 # The same values added in another order are listed in the same order
@@ -72,7 +72,7 @@ add	{"a":"-1"}	MINUS-ONE
 add	{"a":"y"}	Y
 add	{"a":"07"}	ZERO-SEVEN
 add	{"a":"10"}	TEN
-list	{}	[{"match":{"a":"0"},"data":"ZERO"},{"match":{"a":"9"},"data":"NINE"},{"match":{"a":"10"},"data":"TEN"},{"match":{"a":"100"},"data":"HUNDRED"},{"match":{"a":""},"data":"EMPTY"},{"match":{"a":"-1"},"data":"MINUS-ONE"},{"match":{"a":"07"},"data":"ZERO-SEVEN"},{"match":{"a":"1.5"},"data":"ONE-AND-A-HALF"},{"match":{"a":"x"},"data":"X"},{"match":{"a":"y"},"data":"Y"},{"match":{"a":"*"},"data":"STAR"}]
+list	{}	[{"pattern":{"a":"0"},"data":"ZERO"},{"pattern":{"a":"9"},"data":"NINE"},{"pattern":{"a":"10"},"data":"TEN"},{"pattern":{"a":"100"},"data":"HUNDRED"},{"pattern":{"a":""},"data":"EMPTY"},{"pattern":{"a":"-1"},"data":"MINUS-ONE"},{"pattern":{"a":"07"},"data":"ZERO-SEVEN"},{"pattern":{"a":"1.5"},"data":"ONE-AND-A-HALF"},{"pattern":{"a":"x"},"data":"X"},{"pattern":{"a":"y"},"data":"Y"},{"pattern":{"a":"*"},"data":"STAR"}]
 clear
 
 # Each key's values are in that order, and a pattern comes before those
@@ -82,16 +82,16 @@ add	{"a":"10"}	A10
 add	{"a":"2","b":"9"}	A2-B9
 add	{"b":"3"}	B3
 add	{"a":"2"}	A2
-list	{}	[{"match":{"a":"2"},"data":"A2"},{"match":{"a":"2","b":"9"},"data":"A2-B9"},{"match":{"a":"2","b":"10"},"data":"A2-B10"},{"match":{"a":"10"},"data":"A10"},{"match":{"b":"3"},"data":"B3"}]
+list	{}	[{"pattern":{"a":"2"},"data":"A2"},{"pattern":{"a":"2","b":"9"},"data":"A2-B9"},{"pattern":{"a":"2","b":"10"},"data":"A2-B10"},{"pattern":{"a":"10"},"data":"A10"},{"pattern":{"b":"3"},"data":"B3"}]
 clear
 
 # A value of the partial pattern is had exactly, or is the star: it is no glob
 add	{"a":"x1"}	AX1
 add	{"a":"x*"}	AXSTAR
 add	{"a":"1"}	A1
-list	{"a":"x*"}	[{"match":{"a":"x*"},"data":"AXSTAR"}]
+list	{"a":"x*"}	[{"pattern":{"a":"x*"},"data":"AXSTAR"}]
 list	{"a":"x?"}	[]
-list	{"a":"*"}	[{"match":{"a":"1"},"data":"A1"},{"match":{"a":"x*"},"data":"AXSTAR"},{"match":{"a":"x1"},"data":"AX1"}]
+list	{"a":"*"}	[{"pattern":{"a":"1"},"data":"A1"},{"pattern":{"a":"x*"},"data":"AXSTAR"},{"pattern":{"a":"x1"},"data":"AX1"}]
 clear
 
 # A key is gone through from its first value, whatever came before it,
@@ -105,30 +105,30 @@ add	{"a":"*","b":"1"}	ASB1
 add	{"a":"*","b":"*"}	ASBS
 add	{"a":"3"}	A3
 add	{"b":"2","c":"1"}	B2C1
-list	{}	[{"match":{"a":"1","b":"1"},"data":"A1B1"},{"match":{"a":"1","b":"2"},"data":"A1B2"},{"match":{"a":"2","b":"1"},"data":"A2B1"},{"match":{"a":"2","b":"2"},"data":"A2B2"},{"match":{"a":"3"},"data":"A3"},{"match":{"a":"*","b":"1"},"data":"ASB1"},{"match":{"a":"*","b":"*"},"data":"ASBS"},{"match":{"b":"2","c":"1"},"data":"B2C1"}]
-list	{"b":"2"}	[{"match":{"a":"1","b":"2"},"data":"A1B2"},{"match":{"a":"2","b":"2"},"data":"A2B2"},{"match":{"b":"2","c":"1"},"data":"B2C1"}]
-list	{"b":"*"}	[{"match":{"a":"1","b":"1"},"data":"A1B1"},{"match":{"a":"1","b":"2"},"data":"A1B2"},{"match":{"a":"2","b":"1"},"data":"A2B1"},{"match":{"a":"2","b":"2"},"data":"A2B2"},{"match":{"a":"*","b":"1"},"data":"ASB1"},{"match":{"a":"*","b":"*"},"data":"ASBS"},{"match":{"b":"2","c":"1"},"data":"B2C1"}]
-list	{"a":"*","b":"1"}	[{"match":{"a":"1","b":"1"},"data":"A1B1"},{"match":{"a":"2","b":"1"},"data":"A2B1"},{"match":{"a":"*","b":"1"},"data":"ASB1"}]
-list	{"a":"2"}	[{"match":{"a":"2","b":"1"},"data":"A2B1"},{"match":{"a":"2","b":"2"},"data":"A2B2"}]
-list	{"c":"1"}	[{"match":{"b":"2","c":"1"},"data":"B2C1"}]
-list	{"a":"*","b":"*"}	[{"match":{"a":"1","b":"1"},"data":"A1B1"},{"match":{"a":"1","b":"2"},"data":"A1B2"},{"match":{"a":"2","b":"1"},"data":"A2B1"},{"match":{"a":"2","b":"2"},"data":"A2B2"},{"match":{"a":"*","b":"1"},"data":"ASB1"},{"match":{"a":"*","b":"*"},"data":"ASBS"}]
+list	{}	[{"pattern":{"a":"1","b":"1"},"data":"A1B1"},{"pattern":{"a":"1","b":"2"},"data":"A1B2"},{"pattern":{"a":"2","b":"1"},"data":"A2B1"},{"pattern":{"a":"2","b":"2"},"data":"A2B2"},{"pattern":{"a":"3"},"data":"A3"},{"pattern":{"a":"*","b":"1"},"data":"ASB1"},{"pattern":{"a":"*","b":"*"},"data":"ASBS"},{"pattern":{"b":"2","c":"1"},"data":"B2C1"}]
+list	{"b":"2"}	[{"pattern":{"a":"1","b":"2"},"data":"A1B2"},{"pattern":{"a":"2","b":"2"},"data":"A2B2"},{"pattern":{"b":"2","c":"1"},"data":"B2C1"}]
+list	{"b":"*"}	[{"pattern":{"a":"1","b":"1"},"data":"A1B1"},{"pattern":{"a":"1","b":"2"},"data":"A1B2"},{"pattern":{"a":"2","b":"1"},"data":"A2B1"},{"pattern":{"a":"2","b":"2"},"data":"A2B2"},{"pattern":{"a":"*","b":"1"},"data":"ASB1"},{"pattern":{"a":"*","b":"*"},"data":"ASBS"},{"pattern":{"b":"2","c":"1"},"data":"B2C1"}]
+list	{"a":"*","b":"1"}	[{"pattern":{"a":"1","b":"1"},"data":"A1B1"},{"pattern":{"a":"2","b":"1"},"data":"A2B1"},{"pattern":{"a":"*","b":"1"},"data":"ASB1"}]
+list	{"a":"2"}	[{"pattern":{"a":"2","b":"1"},"data":"A2B1"},{"pattern":{"a":"2","b":"2"},"data":"A2B2"}]
+list	{"c":"1"}	[{"pattern":{"b":"2","c":"1"},"data":"B2C1"}]
+list	{"a":"*","b":"*"}	[{"pattern":{"a":"1","b":"1"},"data":"A1B1"},{"pattern":{"a":"1","b":"2"},"data":"A1B2"},{"pattern":{"a":"2","b":"1"},"data":"A2B1"},{"pattern":{"a":"2","b":"2"},"data":"A2B2"},{"pattern":{"a":"*","b":"1"},"data":"ASB1"},{"pattern":{"a":"*","b":"*"},"data":"ASBS"}]
 clear	{}		{"gex":true}
 
 # A glob that one key was asked for is not asked of the next key
 add	{"a":"1","c":"x*"}	A1
 add	{"a":"2","b":"q*","c":"x*"}	A2
-list	{"c":"x*"}	[{"match":{"a":"1","c":"x*"},"data":"A1"},{"match":{"a":"2","b":"q*","c":"x*"},"data":"A2"}]
-list	{"b":"q*"}	[{"match":{"a":"2","b":"q*","c":"x*"},"data":"A2"}]
-list	{}	[{"match":{"a":"1","c":"x*"},"data":"A1"},{"match":{"a":"2","b":"q*","c":"x*"},"data":"A2"}]
+list	{"c":"x*"}	[{"pattern":{"a":"1","c":"x*"},"data":"A1"},{"pattern":{"a":"2","b":"q*","c":"x*"},"data":"A2"}]
+list	{"b":"q*"}	[{"pattern":{"a":"2","b":"q*","c":"x*"},"data":"A2"}]
+list	{}	[{"pattern":{"a":"1","c":"x*"},"data":"A1"},{"pattern":{"a":"2","b":"q*","c":"x*"},"data":"A2"}]
 clear	{}		{"gex":true}
 
 # Each key is gone through from its first glob
 add	{"a":"1","b":"x*"}	X
 add	{"a":"2","b":"y*"}	Y
 add	{"a":"3","b":"x*"}	X3
-list	{}	[{"match":{"a":"1","b":"x*"},"data":"X"},{"match":{"a":"2","b":"y*"},"data":"Y"},{"match":{"a":"3","b":"x*"},"data":"X3"}]
-list	{"b":"x*"}	[{"match":{"a":"1","b":"x*"},"data":"X"},{"match":{"a":"3","b":"x*"},"data":"X3"}]
-list	{"b":"y*"}	[{"match":{"a":"2","b":"y*"},"data":"Y"}]
+list	{}	[{"pattern":{"a":"1","b":"x*"},"data":"X"},{"pattern":{"a":"2","b":"y*"},"data":"Y"},{"pattern":{"a":"3","b":"x*"},"data":"X3"}]
+list	{"b":"x*"}	[{"pattern":{"a":"1","b":"x*"},"data":"X"},{"pattern":{"a":"3","b":"x*"},"data":"X3"}]
+list	{"b":"y*"}	[{"pattern":{"a":"2","b":"y*"},"data":"Y"}]
 clear	{}		{"gex":true}
 
 # A key that was left for one of its globs is taken up again with the
@@ -140,12 +140,12 @@ add	{"a":"y*","b":"1"}	YB
 add	{"a":"*","b":"1"}	SB
 add	{"a":"k","b":"1"}	KB
 add	{"a":"w*","b":"2"}	WB
-list	{"a":"x*"}	[{"match":{"a":"x*"},"data":"X"},{"match":{"a":"x*","b":"1"},"data":"XB"}]
-list	{}	[{"match":{"a":"k","b":"1"},"data":"KB"},{"match":{"a":"w*","b":"2"},"data":"WB"},{"match":{"a":"x*"},"data":"X"},{"match":{"a":"x*","b":"1"},"data":"XB"},{"match":{"a":"y*","b":"1"},"data":"YB"},{"match":{"a":"*","b":"1"},"data":"SB"}]
-list	{"b":"1"}	[{"match":{"a":"k","b":"1"},"data":"KB"},{"match":{"a":"x*","b":"1"},"data":"XB"},{"match":{"a":"y*","b":"1"},"data":"YB"},{"match":{"a":"*","b":"1"},"data":"SB"}]
-list	{"a":"*"}	[{"match":{"a":"k","b":"1"},"data":"KB"},{"match":{"a":"w*","b":"2"},"data":"WB"},{"match":{"a":"x*"},"data":"X"},{"match":{"a":"x*","b":"1"},"data":"XB"},{"match":{"a":"y*","b":"1"},"data":"YB"},{"match":{"a":"*","b":"1"},"data":"SB"}]
-list	{"a":"y*"}	[{"match":{"a":"y*","b":"1"},"data":"YB"}]
-list	{"a":"x*","b":"1"}	[{"match":{"a":"x*","b":"1"},"data":"XB"}]
+list	{"a":"x*"}	[{"pattern":{"a":"x*"},"data":"X"},{"pattern":{"a":"x*","b":"1"},"data":"XB"}]
+list	{}	[{"pattern":{"a":"k","b":"1"},"data":"KB"},{"pattern":{"a":"w*","b":"2"},"data":"WB"},{"pattern":{"a":"x*"},"data":"X"},{"pattern":{"a":"x*","b":"1"},"data":"XB"},{"pattern":{"a":"y*","b":"1"},"data":"YB"},{"pattern":{"a":"*","b":"1"},"data":"SB"}]
+list	{"b":"1"}	[{"pattern":{"a":"k","b":"1"},"data":"KB"},{"pattern":{"a":"x*","b":"1"},"data":"XB"},{"pattern":{"a":"y*","b":"1"},"data":"YB"},{"pattern":{"a":"*","b":"1"},"data":"SB"}]
+list	{"a":"*"}	[{"pattern":{"a":"k","b":"1"},"data":"KB"},{"pattern":{"a":"w*","b":"2"},"data":"WB"},{"pattern":{"a":"x*"},"data":"X"},{"pattern":{"a":"x*","b":"1"},"data":"XB"},{"pattern":{"a":"y*","b":"1"},"data":"YB"},{"pattern":{"a":"*","b":"1"},"data":"SB"}]
+list	{"a":"y*"}	[{"pattern":{"a":"y*","b":"1"},"data":"YB"}]
+list	{"a":"x*","b":"1"}	[{"pattern":{"a":"x*","b":"1"},"data":"XB"}]
 clear	{}		{"gex":true,"interval":true}
 
 # Exact values, then globs, then intervals, then the star, each with
@@ -156,13 +156,13 @@ add	{"n":">5","z":"1"}	NI
 add	{"n":"*","z":"1"}	NS
 add	{"n":">5"}	I
 add	{"n":"<3","z":"2"}	NL
-list	{}	[{"match":{"n":"5","z":"1"},"data":"N5"},{"match":{"n":"g*","z":"1"},"data":"NG"},{"match":{"n":">5"},"data":"I"},{"match":{"n":">5","z":"1"},"data":"NI"},{"match":{"n":"<3","z":"2"},"data":"NL"},{"match":{"n":"*","z":"1"},"data":"NS"}]
-list	{"n":">5"}	[{"match":{"n":">5"},"data":"I"},{"match":{"n":">5","z":"1"},"data":"NI"}]
-list	{"n":"> 5"}	[{"match":{"n":">5"},"data":"I"},{"match":{"n":">5","z":"1"},"data":"NI"}]
-list	{"z":"1"}	[{"match":{"n":"5","z":"1"},"data":"N5"},{"match":{"n":"g*","z":"1"},"data":"NG"},{"match":{"n":">5","z":"1"},"data":"NI"},{"match":{"n":"*","z":"1"},"data":"NS"}]
-list	{"n":"g*"}	[{"match":{"n":"g*","z":"1"},"data":"NG"}]
-list	{"n":"*","z":"1"}	[{"match":{"n":"5","z":"1"},"data":"N5"},{"match":{"n":"g*","z":"1"},"data":"NG"},{"match":{"n":">5","z":"1"},"data":"NI"},{"match":{"n":"*","z":"1"},"data":"NS"}]
-list	{"n":"5"}	[{"match":{"n":"5","z":"1"},"data":"N5"}]
+list	{}	[{"pattern":{"n":"5","z":"1"},"data":"N5"},{"pattern":{"n":"g*","z":"1"},"data":"NG"},{"pattern":{"n":">5"},"data":"I"},{"pattern":{"n":">5","z":"1"},"data":"NI"},{"pattern":{"n":"<3","z":"2"},"data":"NL"},{"pattern":{"n":"*","z":"1"},"data":"NS"}]
+list	{"n":">5"}	[{"pattern":{"n":">5"},"data":"I"},{"pattern":{"n":">5","z":"1"},"data":"NI"}]
+list	{"n":"> 5"}	[{"pattern":{"n":">5"},"data":"I"},{"pattern":{"n":">5","z":"1"},"data":"NI"}]
+list	{"z":"1"}	[{"pattern":{"n":"5","z":"1"},"data":"N5"},{"pattern":{"n":"g*","z":"1"},"data":"NG"},{"pattern":{"n":">5","z":"1"},"data":"NI"},{"pattern":{"n":"*","z":"1"},"data":"NS"}]
+list	{"n":"g*"}	[{"pattern":{"n":"g*","z":"1"},"data":"NG"}]
+list	{"n":"*","z":"1"}	[{"pattern":{"n":"5","z":"1"},"data":"N5"},{"pattern":{"n":"g*","z":"1"},"data":"NG"},{"pattern":{"n":">5","z":"1"},"data":"NI"},{"pattern":{"n":"*","z":"1"},"data":"NS"}]
+list	{"n":"5"}	[{"pattern":{"n":"5","z":"1"},"data":"N5"}]
 clear
 
 # A key that is left is taken up again with as many pairs still asked for
@@ -171,10 +171,10 @@ add	{"a":"1","b":"1","c":"1"}	ABC
 add	{"b":"1","c":"1","d":"1"}	BCD
 add	{"b":"1","d":"2"}	BD
 add	{"b":"2","d":"2"}	B2D
-list	{"b":"1"}	[{"match":{"a":"1","b":"1","c":"1"},"data":"ABC"},{"match":{"b":"1","c":"1","d":"1"},"data":"BCD"},{"match":{"b":"1","d":"2"},"data":"BD"}]
-list	{"b":"1","d":"*"}	[{"match":{"b":"1","c":"1","d":"1"},"data":"BCD"},{"match":{"b":"1","d":"2"},"data":"BD"}]
-list	{"d":"2"}	[{"match":{"b":"1","d":"2"},"data":"BD"},{"match":{"b":"2","d":"2"},"data":"B2D"}]
-list	{}	[{"match":{"a":"1","b":"1","c":"1"},"data":"ABC"},{"match":{"b":"1","c":"1","d":"1"},"data":"BCD"},{"match":{"b":"1","d":"2"},"data":"BD"},{"match":{"b":"2","d":"2"},"data":"B2D"}]
+list	{"b":"1"}	[{"pattern":{"a":"1","b":"1","c":"1"},"data":"ABC"},{"pattern":{"b":"1","c":"1","d":"1"},"data":"BCD"},{"pattern":{"b":"1","d":"2"},"data":"BD"}]
+list	{"b":"1","d":"*"}	[{"pattern":{"b":"1","c":"1","d":"1"},"data":"BCD"},{"pattern":{"b":"1","d":"2"},"data":"BD"}]
+list	{"d":"2"}	[{"pattern":{"b":"1","d":"2"},"data":"BD"},{"pattern":{"b":"2","d":"2"},"data":"B2D"}]
+list	{}	[{"pattern":{"a":"1","b":"1","c":"1"},"data":"ABC"},{"pattern":{"b":"1","c":"1","d":"1"},"data":"BCD"},{"pattern":{"b":"1","d":"2"},"data":"BD"},{"pattern":{"b":"2","d":"2"},"data":"B2D"}]
 clear	{}		{"gex":true}
 
 # A key that is left is taken up again with its own globs, whichever key
@@ -184,9 +184,9 @@ add	{"a":"p*"}	AP
 add	{"b":"1","z":"1"}	B1Z
 add	{"b":"q*"}	BQ
 add	{"b":"r*"}	BR
-list	{}	[{"match":{"a":"1","z":"1"},"data":"A1Z"},{"match":{"a":"p*"},"data":"AP"},{"match":{"b":"1","z":"1"},"data":"B1Z"},{"match":{"b":"q*"},"data":"BQ"},{"match":{"b":"r*"},"data":"BR"}]
-list	{"b":"*"}	[{"match":{"b":"1","z":"1"},"data":"B1Z"},{"match":{"b":"q*"},"data":"BQ"},{"match":{"b":"r*"},"data":"BR"}]
-list	{"z":"1"}	[{"match":{"a":"1","z":"1"},"data":"A1Z"},{"match":{"b":"1","z":"1"},"data":"B1Z"}]
+list	{}	[{"pattern":{"a":"1","z":"1"},"data":"A1Z"},{"pattern":{"a":"p*"},"data":"AP"},{"pattern":{"b":"1","z":"1"},"data":"B1Z"},{"pattern":{"b":"q*"},"data":"BQ"},{"pattern":{"b":"r*"},"data":"BR"}]
+list	{"b":"*"}	[{"pattern":{"b":"1","z":"1"},"data":"B1Z"},{"pattern":{"b":"q*"},"data":"BQ"},{"pattern":{"b":"r*"},"data":"BR"}]
+list	{"z":"1"}	[{"pattern":{"a":"1","z":"1"},"data":"A1Z"},{"pattern":{"b":"1","z":"1"},"data":"B1Z"}]
 clear	{}		{"gex":true}
 
 # A key that is not asked for is taken up again with every one of its
@@ -195,8 +195,8 @@ add	{"a":"1","b":"x*","c":"1"}	A1
 add	{"a":"2","aa":"1","b":"x*"}	A2
 add	{"a":"2","aa":"q*","b":"x*"}	A2Q
 add	{"a":"2","aa":"r*","b":"y*"}	A2R
-list	{"b":"x*"}	[{"match":{"a":"1","b":"x*","c":"1"},"data":"A1"},{"match":{"a":"2","aa":"1","b":"x*"},"data":"A2"},{"match":{"a":"2","aa":"q*","b":"x*"},"data":"A2Q"}]
-list	{"b":"y*"}	[{"match":{"a":"2","aa":"r*","b":"y*"},"data":"A2R"}]
-list	{"a":"2","b":"x*"}	[{"match":{"a":"2","aa":"1","b":"x*"},"data":"A2"},{"match":{"a":"2","aa":"q*","b":"x*"},"data":"A2Q"}]
-list	{}	[{"match":{"a":"1","b":"x*","c":"1"},"data":"A1"},{"match":{"a":"2","aa":"1","b":"x*"},"data":"A2"},{"match":{"a":"2","aa":"q*","b":"x*"},"data":"A2Q"},{"match":{"a":"2","aa":"r*","b":"y*"},"data":"A2R"}]
+list	{"b":"x*"}	[{"pattern":{"a":"1","b":"x*","c":"1"},"data":"A1"},{"pattern":{"a":"2","aa":"1","b":"x*"},"data":"A2"},{"pattern":{"a":"2","aa":"q*","b":"x*"},"data":"A2Q"}]
+list	{"b":"y*"}	[{"pattern":{"a":"2","aa":"r*","b":"y*"},"data":"A2R"}]
+list	{"a":"2","b":"x*"}	[{"pattern":{"a":"2","aa":"1","b":"x*"},"data":"A2"},{"pattern":{"a":"2","aa":"q*","b":"x*"},"data":"A2Q"}]
+list	{}	[{"pattern":{"a":"1","b":"x*","c":"1"},"data":"A1"},{"pattern":{"a":"2","aa":"1","b":"x*"},"data":"A2"},{"pattern":{"a":"2","aa":"q*","b":"x*"},"data":"A2Q"},{"pattern":{"a":"2","aa":"r*","b":"y*"},"data":"A2R"}]
 clear

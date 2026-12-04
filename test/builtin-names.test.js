@@ -1,7 +1,7 @@
 /* Copyright (c) 2026 Richard Rodger and other contributors, MIT License */
 'use strict'
 
-// Keys and values that name members of Object.prototype, and subject values
+// Keys and values that name members of Object.prototype, and query values
 // of other types than string. Shared cases for both ports are in
 // data/builtin-names.tsv; these need JavaScript.
 
@@ -118,7 +118,7 @@ describe('builtin-names', function () {
     assert.deepStrictEqual(res.others, Array(8).fill(null))
   })
 
-  it('values-are-not-shared-between-matchers', async () => {
+  it('values-are-not-shared-between-routers', async () => {
     var res = isolated(`
       var one = Patrun()
       one.add({ a: '1' }, 'ONE')
@@ -146,7 +146,7 @@ describe('builtin-names', function () {
     // The key __proto__ sorts before a, so its pattern comes first.
     var list = pm.list()
     assert.deepStrictEqual(
-      list.map((x) => [x.match, x.data]),
+      list.map((x) => [x.pattern, x.data]),
       [
         [JSON.parse('{"__proto__":"1","b":"2"}'), 'PB'],
         [{ a: '__proto__' }, 'P'],
@@ -155,7 +155,7 @@ describe('builtin-names', function () {
     )
 
     // A match is a plain object, with __proto__ as an ordinary key.
-    var match = list[0].match
+    var match = list[0].pattern
     assert.equal(Object.getPrototypeOf(match), Object.prototype)
     assert.deepStrictEqual(Object.keys(match), ['__proto__', 'b'])
 
@@ -172,8 +172,8 @@ describe('builtin-names', function () {
     assert.ok(pm.toString().includes('a=__proto__ -> <P>'))
   })
 
-  it('subject-keys-from-object-prototype', async () => {
-    // A subject has constructor, toString and so on only if it sets them,
+  it('query-keys-from-object-prototype', async () => {
+    // A query has constructor, toString and so on only if it sets them,
     // as a key a pattern names must be set for a glob to match it.
     var pm = Patrun({ gex: true })
     pm.add({ toString: '*' }, 'T')
@@ -189,7 +189,7 @@ describe('builtin-names', function () {
     assert.deepStrictEqual(pm.find({ x: '1' }, true, true), ['X'])
 
     // Nothing that an object inherits counts. An object that inherits
-    // from anything but Object.prototype is not a map, and is no subject.
+    // from anything but Object.prototype is not a map, and is no query.
     assert.equal(pm.find(Object.create({ toString: 'y' })), null)
     function Msg() {}
     Msg.prototype.toString = 'msg'
@@ -202,8 +202,8 @@ describe('builtin-names', function () {
     assert.equal(pm.find(bare), 'T')
   })
 
-  it('subject-keys-from-polluted-prototype', async () => {
-    // If other code adds a key to Object.prototype, plain subjects do not
+  it('query-keys-from-polluted-prototype', async () => {
+    // If other code adds a key to Object.prototype, plain queries do not
     // gain it as a value.
     var res = isolated(`
       var pm = Patrun()
@@ -222,7 +222,7 @@ describe('builtin-names', function () {
     assert.deepStrictEqual(res, [null, 'A', 'A', 'A', ['A'], ['Z']])
   })
 
-  it('subject-values-without-text', async () => {
+  it('query-values-without-text', async () => {
     // A value that cannot become a string matches nothing, and nothing
     // throws.
     var untextable = [
@@ -262,7 +262,7 @@ describe('builtin-names', function () {
     })
   })
 
-  it('subject-value-types', async () => {
+  it('query-value-types', async () => {
     // Only a string, a number or a boolean can match, a number or boolean as
     // the string it converts to. Any other value matches nothing, not even
     // the glob *. Before, any object or array matched any glob, and an
@@ -406,11 +406,11 @@ describe('builtin-names', function () {
         }
 
         for (var q = 0; q < 6; q++) {
-          var subject = obj(4, ['1', '__proto__', 'constructor', 'toString'])
+          var query = obj(4, ['1', '__proto__', 'constructor', 'toString'])
 
           var found = pats
             .filter((p) =>
-              p.keys.every((k) => matches(p.pat[k], own(subject, k))),
+              p.keys.every((k) => matches(p.pat[k], own(query, k))),
             )
             .sort(function (x, y) {
               if (x.keys.length !== y.keys.length) {
@@ -428,25 +428,25 @@ describe('builtin-names', function () {
               return 0
             })
 
-          var where = ' of ' + id(subject) + ' in ' + JSON.stringify(pm.list())
+          var where = ' of ' + id(query) + ' in ' + JSON.stringify(pm.list())
 
           assert.equal(
-            pm.find(subject),
+            pm.find(query),
             found.length ? found[0].name : null,
             'find' + where,
           )
 
           var exact = found.find(
-            (p) => p.keys.length === Object.keys(subject).length,
+            (p) => p.keys.length === Object.keys(query).length,
           )
           assert.equal(
-            pm.findexact(subject),
+            pm.findexact(query),
             exact ? exact.name : null,
             'findexact' + where,
           )
 
           assert.deepStrictEqual(
-            pm.find(subject, false, true).sort(),
+            pm.find(query, false, true).sort(),
             found.map((p) => p.name).sort(),
             'collect' + where,
           )

@@ -92,7 +92,7 @@ add	{"b":"2","c":"3"}	BC
 collect	{"a":"1","b":"2","c":"3"}	["A","BC"]
 clear
 
-# A key that the subject does not have never matches
+# A key that the query does not have never matches
 add	{"a":""}	EMPTY
 find	{}	null
 find	{"b":"1"}	null

@@ -23,7 +23,7 @@ clear
 
 # Not a pattern with more pairs, which list gives
 add	{"a":"1","b":"2"}	A1B2
-list	{"a":"1"}	[{"match":{"a":"1","b":"2"},"data":"A1B2"}]
+list	{"a":"1"}	[{"pattern":{"a":"1","b":"2"},"data":"A1B2"}]
 get	{"a":"1"}	null
 get	{"b":"2"}	null
 get	{}	null
@@ -49,7 +49,7 @@ get	{}	null
 get	{"a":"1"}	A1
 clear
 
-# An empty matcher holds nothing
+# An empty router holds nothing
 get	{"a":"1"}	null
 find	{"a":"1"}	null
 clear
@@ -88,7 +88,7 @@ clear
 
 # A star where the pattern has a value is another pattern
 add	{"a":"1","b":"2"}	A1B2
-list	{"a":"*","b":"2"}	[{"match":{"a":"1","b":"2"},"data":"A1B2"}]
+list	{"a":"*","b":"2"}	[{"pattern":{"a":"1","b":"2"},"data":"A1B2"}]
 get	{"a":"*","b":"2"}	null
 get	{"a":"1","b":"*"}	null
 clear

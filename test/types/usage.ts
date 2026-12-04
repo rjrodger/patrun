@@ -11,6 +11,7 @@ import type {
   PatrunOptions,
   PatrunEntry,
   PatrunPattern,
+  PatrunQuery,
   PatrunSubject,
   PatrunValue,
   PatrunCustomizer,
@@ -119,7 +120,7 @@ class Doer {
 // @ts-expect-error an object with methods is not a pattern
 plain.add(new Doer(), 'A')
 
-// A matcher of one kind of data.
+// A router of one kind of data.
 const numbers = make<number>()
 numbers.add({ a: 1 }, 1)
 // @ts-expect-error the data is a number
@@ -141,6 +142,26 @@ const either: number | null | number[] = numbers.find(
 const notone: number | null = numbers.find({ a: 1 }, false, true)
 // @ts-expect-error with a collect that is not known, find may answer a list
 const notknown: number | null = numbers.find({ a: 1 }, false, collecting)
+
+// The methods that name what the flags of find ask for.
+const exactly: number | null = numbers.findExact({ a: 1 })
+const collected: number[] = numbers.collect({ a: 1 })
+const collectedexact: number[] = numbers.collectExact({ a: 1 })
+// @ts-expect-error collect answers a list
+const notlist: number | null = numbers.collect({ a: 1 })
+// @ts-expect-error collectExact answers a list
+const notexactlist: number | null = numbers.collectExact({ a: 1 })
+// @ts-expect-error findExact answers one, or null
+const notonly: number[] = numbers.findExact({ a: 1 })
+// @ts-expect-error a query is a map
+numbers.findExact('a:1')
+// @ts-expect-error a query is a map
+numbers.collect(1)
+// @ts-expect-error collectExact is asked about a query
+numbers.collectExact()
+void exactly
+void collected
+void collectedexact
 void found
 void exact
 void same
@@ -151,14 +172,14 @@ void either
 void notone
 void notknown
 
-// A subject is any map.
+// A query is any map.
 numbers.find({ a: 1, b: { c: [1, 2] }, d: null })
 numbers.findexact({ a: 1, b: { c: [1, 2] }, d: null })
-// @ts-expect-error a subject is a map
+// @ts-expect-error a query is a map
 numbers.find('a:1')
-// @ts-expect-error a subject is a map
+// @ts-expect-error a query is a map
 numbers.findexact(1)
-// @ts-expect-error find is asked about a subject
+// @ts-expect-error find is asked about a query
 numbers.find()
 
 numbers.remove({ a: 1 })
@@ -179,7 +200,7 @@ numbers.get('a:1')
 numbers.get({ a: ['x'] })
 
 // What compiles is not in every case what a function takes when it runs.
-// To the types a subject is any object, so an array or an instance of a
+// To the types a query is any object, so an array or an instance of a
 // class compiles, and matches nothing. An instance of a class with no
 // methods compiles as a pattern, and add throws a TypeError for it.
 class Fields {
@@ -195,14 +216,17 @@ numbers.list(['a'])
 
 // list gives each pattern with its values as strings, and its data.
 const entries: PatrunEntry<number>[] = numbers.list()
-const partial: PatrunPattern = { a: 1, b: '*' }
-numbers.list(partial)
-numbers.list(partial, true)
+const part: PatrunPattern = { a: 1, b: '*' }
+numbers.list(part)
+numbers.list(part, true)
 numbers.list(null)
-const key: string = entries[0].match.a
+const key: string = entries[0].pattern.a
 const data: number = entries[0].data
 void key
 void data
+
+// @ts-expect-error an entry's pattern is its pattern: it was match
+entries[0].match
 
 // What shows the tree.
 const text: string = numbers.toString()
@@ -242,16 +266,26 @@ make<string>(function (pattern, data) {
 const shouting = make<string, { shout: string }>(function (pattern, data) {
   void pattern
   void data
-  return function (subject, held) {
+  return function (query, held) {
     const self: PatrunRouter<string, { shout: string }> = this
     void self
-    void subject
+    void query
     return { shout: held.toUpperCase() }
   }
 })
 shouting.add({ a: 1 }, 'a')
 const shout: { shout: string } | null = shouting.find({ a: 1 })
 const quiet: string[] = shouting.find({ a: 1 }, false, true)
+// findExact answers as find does, and a collect gives the data as it was
+// added.
+const shoutexact: { shout: string } | null = shouting.findExact({ a: 1 })
+const quietall: string[] = shouting.collect({ a: 1 })
+const quietexact: string[] = shouting.collectExact({ a: 1 })
+// @ts-expect-error a collect gives the data, not what the function answers
+const loud: { shout: string }[] = shouting.collect({ a: 1 })
+void shoutexact
+void quietall
+void quietexact
 void shout
 void quiet
 
@@ -265,7 +299,7 @@ void shouted
 
 const keeping = make<string[]>(function () {
   return {
-    find: (subject, held) => held,
+    find: (query, held) => held,
     remove: (pattern, held) => 0 === held.length,
   }
 })
@@ -281,7 +315,11 @@ make(custom)
 // The types by name.
 const maker: PatrunMaker = Patrun
 const value: PatrunValue = 1
-const subject: PatrunSubject = { a: [1] }
+const query: PatrunQuery = { a: [1] }
+// The earlier name of PatrunQuery is the same type.
+const earlier: PatrunSubject = query
+const later: PatrunQuery = earlier
+void later
 const finder: PatrunFind<string, number> = function (asked, held) {
   void asked
   return held.length
@@ -291,10 +329,10 @@ const counting = maker<string, number>(() => ({
   find: finder,
   remove: remover,
 }))
-const count: number | null = counting.add({ a: value }, 'x').find(subject)
+const count: number | null = counting.add({ a: value }, 'x').find(query)
 void count
 
-// A matcher of no stated kind of data holds anything.
+// A router of no stated kind of data holds anything.
 const anything = make()
 anything.add({ a: 1 }, 1).add({ a: 2 }, 'two').add({ a: 3 }, { three: 3 })
 const whatever: { three: number } = anything.find({ a: 3 })

@@ -374,7 +374,7 @@ describe('matchers', function () {
     assert.equal(tm('>10&<0x20'), void 0)
     assert.equal(tm('10..0x20'), void 0)
 
-    // A subject's value is read the same way. Before, the number at its
+    // A query's value is read the same way. Before, the number at its
     // start was read and the rest ignored.
     var over = im.make('k', '>10')
     ;['50', '+50', '50.', '.5e2', '5e1', '5E+1', '050', 50, 1e21].forEach(
