@@ -602,11 +602,14 @@ test('the JavaScript examples give what the pages say', () => {
     for (const fence of fences(fill(page.markdown))) {
       if (fence.info.split(/\s/)[0] !== 'js') continue
       if ((fence.directive || '').startsWith('skip ')) continue
-      const lines = fence.directive === 'after' && previous ? [...previous, ...fence.lines] : fence.lines
+      const after = fence.directive === 'after' && previous
+      const lines = after ? [...previous, ...fence.lines] : fence.lines
+      // The assertions of the fences this one runs on from, already
+      // reported where they stand.
+      const before = after ? assertions(previous).length - 1 : 0
       previous = lines
       const where = `${page.origin}:${fence.line + page.offset}`
       const steps = assertions(lines)
-      const before = fence.directive === 'after' && previous ? assertions(previous).length - 1 : 0
       let src = ''
       steps.forEach((step, i) => {
         src += step.prefix + '\n'
@@ -624,7 +627,12 @@ test('the JavaScript examples give what the pages say', () => {
         }
       }
       const throws = (i, f) => {
-        if (i < before) return
+        if (i < before) {
+          try {
+            f()
+          } catch {}
+          return
+        }
         try {
           f()
           failures.push(`${where}: ${steps[i].expr.trim()} did not throw`)
