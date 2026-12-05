@@ -3,13 +3,13 @@ title: Why the most specific pattern wins
 description: The two rules that decide every match, why they give one answer for every query, and what the alphabetical order costs.
 order: 1
 ---
-patrun answers a query by two rules and nothing else. The first: a pattern that matches more of the query's properties beats one that matches fewer. The second: between patterns that match as many, the properties are compared one by one, with their keys in a fixed order, alphabetical unless the router names keys to come first. The first property where the two differ decides: by its key, or, at the same key, by the narrower value.
+patrun answers a query by two rules and nothing else. The first: a pattern that matches more of the query's properties beats one that matches fewer. The second: between patterns that match as many, the properties are compared one by one, with their keys in a fixed order, alphabetical unless the router names keys to come first. The first property where the two differ decides: by its key, or, at the same key, by its value, where an exact value beats `'*'`.
 
 ## Why more properties win
 
 The first rule is what lets special cases sit beside the general ones. A pattern for books in Ireland has one more property than the pattern for Ireland, so a sale of books gets its own rate and every other sale in Ireland still gets the general one. Nobody has to order the rules by hand, and nobody has to remember that the special case must come before the general one, as an `if` ladder needs.
 
-The rule also means that a pattern which is narrower than another, one that every query matching it also matches the other, always wins over it. A narrower pattern is a special case of the wider one, and the special case should win.
+The rule also means that a pattern which adds properties to another always wins over it. Every query that matches it also matches the other, which makes it a special case of the other, and the special case should win.
 
 ## Why a fixed order of keys
 

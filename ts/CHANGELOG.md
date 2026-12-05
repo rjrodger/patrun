@@ -26,10 +26,11 @@ No answer changes, and no call.
 
 - The pages, the comments of `find` and `collect`, and `spec/` now state
   the order as the package has it. Of two patterns with as many
-  properties, the first property at which they differ decides: by its
-  key in the key order, or, at the same key, by the narrower value. They
-  said that the keys decide first, and the values only between patterns
-  with the same keys. That is wrong for `{ a: '*', b: 'x' }` and
+  properties, the first property at which they differ decides. If its
+  keys differ, the key order decides. If its key is the same, its value
+  does: an exact value, then a glob, then an interval, then the star.
+  They said that the keys decide first, and the values only between
+  patterns with the same keys. That is wrong for `{ a: '*', b: 'x' }` and
   `{ a: 1, c: 'x' }`: `find({ a: 1, b: 'x', c: 'x' })` answers with the
   second, as `a` differs first.
 - `collect` and `list` compare patterns the same way, and the number of

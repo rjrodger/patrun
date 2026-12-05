@@ -25,13 +25,13 @@ The empty pattern, `{}`, has no keys and matches every query that is a map.
 The patterns that match a query come in one order, and `find` gives the first. The order does not depend on the order of adding. Two tests decide it, in turn:
 
 1. The pattern with more properties comes first.
-2. Of patterns with as many properties, the properties of each are compared one by one, with their keys in the router's key order. The first property at which the two differ decides. If the keys differ there, the pattern whose key comes first in the key order comes first. If the key is the same, the pattern with the narrower value comes first.
+2. Of patterns with as many properties, the properties of each are compared one by one, with their keys in the router's key order. The first property at which the two differ decides. If the keys differ there, the pattern whose key comes first in the key order comes first. If the key is the same, the value decides: an exact value comes first, then a glob, then an interval, then the star.
 
 Two different patterns that match the same query always differ in one of the two tests, so there is never a tie.
 
 The router's key order is the keys of the `order` option, in the order given, and then every other key in the order of its text, as code points: `Z` comes before `a`.
 
-At one key, an exact value comes first, then a glob, then an interval, then the star. Of two globs, or two intervals, the narrower comes first, in the orders below.
+Of two globs, or two intervals, the narrower comes first, in the orders below. A glob comes before an interval, whichever is the narrower.
 
 An earlier property decides before a later one. These two patterns differ first at `a`, where the exact value comes before the star, so `b` coming before `c` makes no difference:
 

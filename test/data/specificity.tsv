@@ -1,6 +1,7 @@
 # Most specific match: the pattern with the most matching key/value pairs
-# wins, wherever its keys come in the alphabet. Patterns with equally many
-# pairs are ranked by their keys in alphabetical order.
+# wins, wherever its keys come in the alphabet. Of patterns with equally
+# many pairs, the first pair where two differ decides: by its key, in
+# alphabetical order, or at the same key an exact value before the star.
 # Columns: operation	pattern (JSON)	data	expected	options (JSON, optional)
 
 # A longer pattern beats a shorter pattern on an earlier key

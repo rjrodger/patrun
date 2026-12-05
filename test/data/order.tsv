@@ -41,8 +41,8 @@ find	{"cmd":"list","srv":"user"}	SRV
 find	{"role":"admin","srv":"user"}	SRV
 clear	{}		{"order":["srv"]}
 
-# Among patterns with as many pairs, the one whose keys come first in the
-# router's order
+# Among patterns with as many pairs, the first pair where two differ
+# decides, by its key in the router's order
 add	{"a":"1","b":"1"}	A-B
 add	{"srv":"user","z":"1"}	SRV-Z
 add	{"a":"1","z":"1"}	A-Z

@@ -1,8 +1,9 @@
 # How the values of the matchers rank for one key: which pattern find
 # picks when two globs, or two intervals, or a glob and an interval, for
-# the same key both match. The narrower comes first, and never the one
-# that was added first. Neither matcher is in the definition yet, so
-# these rows say what both ports must answer.
+# the same key both match. Of two globs, or two intervals, the narrower
+# comes first, and a glob comes before an interval: never the one that
+# was added first. Neither matcher is in the definition yet, so these
+# rows say what both ports must answer.
 # Columns: operation	pattern (JSON)	data	expected	options (JSON, optional)
 # The options of a section are on the clear row before it.
 clear	{}		{"gex":true}
@@ -341,6 +342,16 @@ add	{"a":"1*"}	GLOB
 add	{"a":"*"}	STAR
 add	{"a":"[10,20]"}	RANGE
 collect	{"a":"15"}	["EXACT","GLOB","TWO-CHARS","POINT","RANGE","STAR"]
+clear	{}		{"gex":true,"interval":true}
+
+# A glob comes before an interval even where the interval is the
+# narrower: every value that [5,5] takes, ?* takes too
+add	{"a":"[5,5]"}	POINT
+add	{"a":"?*"}	GLOB
+find	{"a":"5"}	GLOB
+find	{"a":"05"}	GLOB
+find	{"a":"x"}	GLOB
+collect	{"a":"5"}	["GLOB","POINT"]
 clear	{}		{"gex":true,"interval":true}
 
 # The matcher's value for a decides before a later key: the glob comes
