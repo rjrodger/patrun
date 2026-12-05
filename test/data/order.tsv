@@ -41,8 +41,8 @@ find	{"cmd":"list","srv":"user"}	SRV
 find	{"role":"admin","srv":"user"}	SRV
 clear	{}		{"order":["srv"]}
 
-# Among patterns with as many pairs, the one whose keys come first in the
-# router's order
+# Among patterns with as many pairs, the first pair where two differ
+# decides, by its key in the router's order
 add	{"a":"1","b":"1"}	A-B
 add	{"srv":"user","z":"1"}	SRV-Z
 add	{"a":"1","z":"1"}	A-Z
@@ -67,6 +67,25 @@ add	{"cmd":"*","srv":"user"}	SRV-EXACT
 add	{"cmd":"list","srv":"*"}	CMD-EXACT
 find	{"cmd":"list","srv":"user"}	CMD-EXACT
 collectexact	{"cmd":"list","srv":"user"}	["CMD-EXACT","SRV-EXACT"]
+clear	{}		{"order":["b"]}
+
+# The first pair where two patterns differ decides. With b first, their
+# keys differ at the first pair, and the pattern with b comes first, though
+# the other has an exact value for a where it has the star
+add	{"a":"*","b":"x"}	ASBX
+add	{"a":"1","c":"x"}	A1CX
+find	{"a":"1","b":"x","c":"x"}	ASBX
+find	{"a":"1","c":"x"}	A1CX
+collect	{"a":"1","b":"x","c":"x"}	["ASBX","A1CX"]
+list	{}	[{"pattern":{"b":"x","a":"*"},"data":"ASBX"},{"pattern":{"a":"1","c":"x"},"data":"A1CX"}]
+clear	{}		{"order":["c"]}
+
+# ... and with c first, the pattern with c
+add	{"a":"*","b":"x"}	ASBX
+add	{"a":"1","c":"x"}	A1CX
+find	{"a":"1","b":"x","c":"x"}	A1CX
+collect	{"a":"1","b":"x","c":"x"}	["A1CX","ASBX"]
+list	{}	[{"pattern":{"c":"x","a":"1"},"data":"A1CX"},{"pattern":{"a":"*","b":"x"},"data":"ASBX"}]
 clear	{}		{"order":["srv","role"]}
 
 # Several keys: in the order given, which need not be the order of strings

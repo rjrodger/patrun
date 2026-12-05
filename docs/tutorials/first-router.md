@@ -79,14 +79,14 @@ The empty pattern has no properties, so every other pattern that matches is more
 
 ## See every pattern that matches
 
-`collect` gives the data of every pattern that matches a query, from the least specific to the most:
+`collect` gives the data of every pattern that matches a query:
 
 <!-- test: after -->
 ```js
 tax.collect({ country: 'IE', type: 'books' }) // → [0.2, 0.23, 0]
 ```
 
-That is the empty pattern, then Ireland, then books in Ireland. `find` answers with the last of them.
+That is the empty pattern, then Ireland, then books in Ireland. Each begins with the properties of the one before, so here they come from the least specific to the most. `find` answers with the one that has the most properties, books in Ireland.
 
 ## List what the router holds
 

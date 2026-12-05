@@ -22,6 +22,26 @@ No answer changes, and no call.
   `test/data/` are the same.
 - `make spec` fails on a warning, and so on a proof left as `sorry`.
 
+### Changed: how the order of the matches is stated
+
+- The pages, the comments of `find` and `collect`, and `spec/` now state
+  the order as the package has it. Of two patterns with as many
+  properties, the first property at which they differ decides. If its
+  keys differ, the key order decides. If its key is the same, its value
+  does: an exact value, then a glob, then an interval, then the star.
+  They said that the keys decide first, and the values only between
+  patterns with the same keys. That is wrong for `{ a: '*', b: 'x' }` and
+  `{ a: 1, c: 'x' }`: `find({ a: 1, b: 'x', c: 'x' })` answers with the
+  second, as `a` differs first.
+- `collect` and `list` compare patterns the same way, and the number of
+  properties does not decide: `{ a: 1, b: 2 }` comes before `{ b: 2 }`,
+  as `a` comes before `b`. A pattern comes before one that has all its
+  properties and more only when its properties begin the other's. The
+  pages said that a pattern comes before those that add properties to
+  it.
+- No answer changes. Rows in `test/data/` pin both orders, with a key
+  order, and with a glob or an interval where the patterns differ.
+
 ## 9.0.0
 
 One set of names, shared with the Go module and the definition in

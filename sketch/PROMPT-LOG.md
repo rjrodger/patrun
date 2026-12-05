@@ -42,3 +42,11 @@ The star: Take patrun's matching whole (Recommended)
 Found value: Use patrun's find (Recommended)
 Names: patrun is the source of truth - use patruns definitions and names
 ```
+
+## 2026-12-05 13:06 UTC, Claude Code, session_01U3n7wVLqJHc2m1dh3Fqswp
+
+Answer to the agent's question, whether to correct how patrun's pages word the order of find:
+
+```
+Yes
+```

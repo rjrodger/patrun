@@ -130,8 +130,8 @@ interface PatrunRouter<Data = any, Found = Data> {
   // still runs.
   findexact(query: PatrunQuery): Found | null
 
-  // The data of every pattern that matches the query, a pattern before
-  // those that add pairs to it: find with collect.
+  // The data of every pattern that matches the query, in the order of
+  // list, whatever their number of pairs: find with collect.
   collect(query: PatrunQuery): Data[]
 
   // The data of every pattern that matches the query and has every key
@@ -330,9 +330,9 @@ function pairsof(
 // strings alone.
 //
 // This is the order in which a pattern's keys are laid out in the tree, so
-// it is the order that decides between patterns with as many pairs: for
-// find, for collect and for list. A pattern with more pairs still comes
-// first, whatever its keys.
+// it is the order in which the pairs of two patterns are compared: for
+// find, for collect and for list. For find, a pattern with more pairs
+// still comes first, whatever its keys.
 //
 // The option is an array that names each key once, and a key is a string
 // that is not empty. Any other is refused, as it can only be a mistake. It
@@ -793,8 +793,8 @@ function Patrun(custom?: any) {
     return self.find(query, true)
   }
 
-  // The data of every pattern that matches the query, a pattern before
-  // those that add pairs to it: find with collect.
+  // The data of every pattern that matches the query, in the order of
+  // list, whatever their number of pairs: find with collect.
   self.collect = function (query: any) {
     return self.find(query, false, true)
   }
@@ -806,12 +806,12 @@ function Patrun(custom?: any) {
   }
 
   // Find the data of the most specific pattern that matches the query:
-  // the one with the most key/value pairs. Patterns with equally many pairs
-  // are ranked by their keys in the router's key order, which is
-  // alphabetical unless the order option names keys to come first, then by
-  // an exact value over a matcher's value, then by the matchers' values in
-  // their own order, a glob before an interval and the narrower of two
-  // globs or two intervals first, then by a matcher's value over the star.
+  // the one with the most key/value pairs. Of patterns with equally many
+  // pairs, the first pair at which two differ decides, by its key in the
+  // router's key order, which is alphabetical unless the order option names
+  // keys to come first. At the same key an exact value comes first, then
+  // the matchers' values in their own order, a glob before an interval and
+  // the narrower of two globs or two intervals first, then the star.
   //
   // The query is a map, and its pairs are its own keys that have a
   // string, a number or a boolean for a value. Nothing matches a query

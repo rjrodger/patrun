@@ -31,7 +31,7 @@ type Options struct {
 | `Add(pattern map[string]string, data *string) *Patrun` | Stores `data` under `pattern`, and returns the router. With `nil` data, clears the pattern as `Remove` does. Panics if the pattern is `nil` or has the empty string as a key. |
 | `Find(query map[string]string) (*string, bool)` | The data of the pattern that best matches, and `true`; or `nil` and `false`. Keys no pattern has are ignored. Nothing matches a `nil` query. |
 | `FindExact(query map[string]string) (*string, bool)` | As `Find`, taking only a pattern that has every key of the query. |
-| `Collect(query map[string]string) []string` | The data of every pattern that matches, each pattern before those that add properties to it. |
+| `Collect(query map[string]string) []string` | The data of every pattern that matches, in the [order of a list](/reference/matching.html#the-order-of-a-list). |
 | `CollectExact(query map[string]string) []string` | The data of every pattern that matches and has every key of the query, in the order of `Find`. |
 | `Get(pattern map[string]string) (*string, bool)` | The data stored at exactly the pattern, and whether it holds any. Does not panic. |
 | `List(part map[string]string) []ListEntry` | Every pattern that has every pair of `part`; `nil` lists them all. |

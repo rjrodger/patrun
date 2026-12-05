@@ -1,6 +1,7 @@
 # Most specific match: the pattern with the most matching key/value pairs
-# wins, wherever its keys come in the alphabet. Patterns with equally many
-# pairs are ranked by their keys in alphabetical order.
+# wins, wherever its keys come in the alphabet. Of patterns with equally
+# many pairs, the first pair where two differ decides: by its key, in
+# alphabetical order, or at the same key an exact value before the star.
 # Columns: operation	pattern (JSON)	data	expected	options (JSON, optional)
 
 # A longer pattern beats a shorter pattern on an earlier key
@@ -128,7 +129,9 @@ find	{"a":"1","b":"2","c":"6"}	A1B2
 find	{"a":"1","b":"3","c":"5"}	A1BSC5
 clear	{}		{"gex":true}
 
-# gex: with equally many pairs an exact value beats a glob
+# gex: with equally many pairs the first pair where two patterns differ
+# decides. An exact value for a beats the star there, whatever keys
+# follow, and the star is no glob
 add	{"a":"*","c":"3"}	ASC3
 add	{"a":"1","e":"5"}	A1E5
 add	{"a":"*"}	AS

@@ -401,7 +401,7 @@ describe('rulings', function () {
     }
 
     // Each key's values are in that order, and a pattern comes before
-    // those that add pairs to it.
+    // those that begin with its pairs.
     var nested = Patrun()
     nested.add({ a: 2, b: 10 }, 'A2-B10')
     nested.add({ a: 10 }, 'A10')

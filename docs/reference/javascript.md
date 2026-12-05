@@ -39,7 +39,7 @@ The same as `.find(query, true)`. `.findexact(query)` is its earlier spelling.
 
 ## `.collect(query)`
 
-The same as `.find(query, false, true)`: an array of the data of every pattern that matches `query`.
+The same as `.find(query, false, true)`: an array of the data of every pattern that matches `query`, in the [order of a list](/reference/matching.html#the-order-of-a-list).
 
 ## `.collectExact(query)`
 

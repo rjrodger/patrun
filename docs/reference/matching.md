@@ -22,17 +22,28 @@ The empty pattern, `{}`, has no keys and matches every query that is a map.
 
 ## The order of the matches
 
-The patterns that match a query come in one order, and `find` gives the first. The order does not depend on the order of adding. Three tests decide it, in turn:
+The patterns that match a query come in one order, and `find` gives the first. The order does not depend on the order of adding. Two tests decide it, in turn:
 
 1. The pattern with more properties comes first.
-2. Of patterns with as many properties, the one whose keys come first: the keys of each, in the router's key order, are compared one by one.
-3. Of patterns with the same keys, the one with the narrower value at the first key where the two differ.
+2. Of patterns with as many properties, the properties of each are compared one by one, with their keys in the router's key order. The first property at which the two differ decides. If the keys differ there, the pattern whose key comes first in the key order comes first. If the key is the same, the value decides: an exact value comes first, then a glob, then an interval, then the star.
 
-Two patterns that match the same query always differ in one of the three, so there is never a tie.
+Two different patterns that match the same query always differ in one of the two tests, so there is never a tie.
 
 The router's key order is the keys of the `order` option, in the order given, and then every other key in the order of its text, as code points: `Z` comes before `a`.
 
-At test 3, an exact value comes first, then a glob, then an interval, then the star. Of two globs, or two intervals, the narrower comes first, in the orders below.
+Of two globs, or two intervals, the narrower comes first, in the orders below. A glob comes before an interval, whichever is the narrower.
+
+An earlier property decides before a later one. These two patterns differ first at `a`, where the exact value comes before the star, so `b` coming before `c` makes no difference:
+
+```js
+const patrun = require('patrun')
+
+const pm = patrun()
+  .add({ a: '*', b: 'x' }, 'AB')
+  .add({ a: 1, c: 'x' }, 'AC')
+
+pm.find({ a: 1, b: 'x', c: 'x' }) // → 'AC'
+```
 
 One pattern is narrower than another when it has every property of the other, or, where the other has a star, the key: every query that matches it then matches the other. The order always puts the narrower pattern first.
 
@@ -75,7 +86,9 @@ An interval is one pattern however it is written: `[10,20]`, `10..20`, and `>=10
 
 ## The order of a list
 
-`list` and `collect` give patterns key by key, in the router's key order. The values of a key come in this order: the exact values, whole numbers first in numeric order and then the others as text; then the globs; then the intervals; then the star. A pattern comes before the patterns that add properties to it.
+`list` and `collect` give patterns in one order. Two patterns are compared property by property, as the second test of the order of the matches compares them: the first property at which they differ decides, by its key in the router's key order, or, at the same key, by its value. The number of properties does not decide. A pattern comes before every pattern that begins with its properties, so `{ a: 1 }` comes before `{ a: 1, b: 2 }`.
+
+The values of a key come in this order: the exact values, whole numbers first in numeric order and then the others as text; then the globs; then the intervals; then the star.
 
 ```js
 const patrun = require('patrun')
@@ -87,6 +100,22 @@ const pm = patrun()
   .add({ a: 9 }, 'NINE')
 
 pm.list().map((entry) => entry.data) // → ['NINE', 'TEN', 'X', 'ANY']
+```
+
+A pattern with more properties can come before one with fewer. Here `{ a: 1, b: 2 }` comes before `{ b: 2 }`, because `a` comes before `b`:
+
+```js
+const patrun = require('patrun')
+
+const pm = patrun()
+  .add({ b: 2 }, 'B')
+  .add({ a: 1, b: 2 }, 'AB')
+  .add({ a: 1 }, 'A')
+  .add({}, 'ROOT')
+  .add({ b: 2, c: 3 }, 'BC')
+
+pm.list().map((entry) => entry.data) // → ['ROOT', 'A', 'AB', 'B', 'BC']
+pm.collect({ a: 1, b: 2, c: 3 }) // → ['ROOT', 'A', 'AB', 'B', 'BC']
 ```
 
 ## The definition

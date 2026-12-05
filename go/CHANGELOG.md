@@ -3,6 +3,29 @@
 What each release of the Go module changed. The npm package has its
 own list in [ts/CHANGELOG.md](https://github.com/rjrodger/patrun/blob/master/ts/CHANGELOG.md).
 
+## Unreleased
+
+No answer changes, and no call.
+
+### Changed: how the order of the matches is stated
+
+- The package comment, the comment of `Collect`, the pages, and `spec/`
+  now state the order as the module has it. Of two patterns with as
+  many pairs, the first pair at which they differ decides. If its keys
+  differ, the key order decides. If its key is the same, its value does:
+  an exact value, then a glob, then an interval, then the star. They
+  said that the keys decide first, and the values only between patterns
+  with the same keys. That is wrong for `{"a": "*", "b": "x"}` and
+  `{"a": "1", "c": "x"}`: `Find` of `{"a": "1", "b": "x", "c": "x"}`
+  answers with the second, as `a` differs first.
+- `Collect` and `List` compare patterns the same way, and the number of
+  pairs does not decide: `{"a": "1", "b": "2"}` comes before
+  `{"b": "2"}`, as `a` comes before `b`. A pattern comes before one that
+  has all its pairs and more only when its pairs begin the other's. The
+  comment of `Collect` said from wider to narrower patterns.
+- Rows in `test/data/` pin both orders, with a key order, and with a
+  glob or an interval where the patterns differ.
+
 ## 0.4.0
 
 One set of names, shared with the npm package and the definition in

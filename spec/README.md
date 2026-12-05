@@ -56,20 +56,22 @@ none. The order in which patterns were added makes no difference.
 
 **`find`** answers the data of the matching pattern that comes first in
 this order: more pairs first, where a pair with the star counts as a
-pair. Among patterns with as many pairs, the one whose keys come first
-in the key order, compared key by key. Among patterns with the same
-keys, the one with an exact value at the first key where the other has
-the star. Two distinct patterns that match one query always come in
-one order or the other, since the query fixes their exact values, so
-no tie is left to break.
+pair. Between patterns with as many pairs, the first pair at which they
+differ decides. If its keys differ, the pattern whose key comes first
+in the key order is first. If its key is the same, the pattern with an
+exact value comes before the one with the star. Two distinct patterns
+that match one query always come in one order or the other, since the
+query fixes their exact values, so no tie is left to break.
 
 **`findExact`** answers the data of the matching pattern that has every
 key of the query. If several do, they differ only in where they have
 the star, and the first of them in the order of `find` is the answer.
 
-**`collect`** answers the data of every matching pattern, ordered by
-their keys compared key by key, then an exact value before the star,
-where a pattern whose pairs begin another's comes first.
+**`collect`** answers the data of every matching pattern, ordered pair
+by pair: the first pair at which two patterns differ decides, by its
+key in the key order, or, if its key is the same, an exact value before
+the star. A pattern whose pairs begin another's comes first, and the
+number of pairs does not decide.
 
 **`collectExact`** answers the data of every matching pattern that has
 every key of the query, in the same order. Those patterns have the same
@@ -253,7 +255,7 @@ the definition. A `refuse` row is an add that both ports must refuse: it
 checks that the definition cannot take that pattern either, and that it
 can take the pattern of every `add` and `remove` row. A section is
 checked for the key order that its options give, and a key order that
-no router can be made with is reported. All 496 of the hand-written
+no router can be made with is reported. All 518 of the hand-written
 rows it covers agree.
 
 `oracle rows` writes `test/data/spec.tsv`: 100 sections of patterns and
