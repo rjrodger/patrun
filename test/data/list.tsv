@@ -76,7 +76,7 @@ list	{}	[{"pattern":{"a":"0"},"data":"ZERO"},{"pattern":{"a":"9"},"data":"NINE"}
 clear
 
 # Each key's values are in that order, and a pattern comes before those
-# that add pairs to it
+# that begin with its pairs
 add	{"a":"2","b":"10"}	A2-B10
 add	{"a":"10"}	A10
 add	{"a":"2","b":"9"}	A2-B9
@@ -148,8 +148,8 @@ list	{"a":"y*"}	[{"pattern":{"a":"y*","b":"1"},"data":"YB"}]
 list	{"a":"x*","b":"1"}	[{"pattern":{"a":"x*","b":"1"},"data":"XB"}]
 clear	{}		{"gex":true,"interval":true}
 
-# Exact values, then globs, then intervals, then the star, each with
-# patterns that add pairs to it
+# Exact values, then globs, then intervals, then the star, each before
+# the patterns that begin with its pairs
 add	{"n":"5","z":"1"}	N5
 add	{"n":"g*","z":"1"}	NG
 add	{"n":">5","z":"1"}	NI

@@ -49,7 +49,7 @@ pm.Find(map[string]string{"a": "1", "b": "2", "c": "3"}) // → "BC"
 
 ## What to watch for
 
-When two patterns that match a query have as many properties as each other, the alphabetical order of their keys decides between them, not the order of adding. If that order gives the wrong answer for a query that matches both, add a pattern for the two together, which has more properties and so wins:
+When two patterns that match a query have as many properties as each other, the first property where they differ decides between them, not the order of adding. Their keys are compared in alphabetical order, and at the same key an exact value beats a star. If that order gives the wrong answer for a query that matches both, add a pattern for the two together, which has more properties and so wins:
 
 ```js
 const patrun = require('patrun')

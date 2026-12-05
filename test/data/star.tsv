@@ -83,6 +83,26 @@ find	{"c":"1"}	CS
 collect	{"a":"1","b":"1","c":"1"}	["AS","B1","CS"]
 clear
 
+# An earlier pair decides before a later one. The patterns differ first at
+# a, where an exact value comes before the star, though b comes before c
+add	{"a":"*","b":"x"}	ASBX
+add	{"a":"1","c":"x"}	A1CX
+find	{"a":"1","b":"x","c":"x"}	A1CX
+find	{"a":"2","b":"x","c":"x"}	ASBX
+find	{"a":"1","b":"x"}	ASBX
+collect	{"a":"1","b":"x","c":"x"}	["A1CX","ASBX"]
+list	{}	[{"pattern":{"a":"1","c":"x"},"data":"A1CX"},{"pattern":{"a":"*","b":"x"},"data":"ASBX"}]
+clear
+
+# ... added the other way round
+add	{"a":"1","c":"x"}	A1CX
+add	{"a":"*","b":"x"}	ASBX
+find	{"a":"1","b":"x","c":"x"}	A1CX
+find	{"a":"2","b":"x","c":"x"}	ASBX
+collect	{"a":"1","b":"x","c":"x"}	["A1CX","ASBX"]
+list	{}	[{"pattern":{"a":"1","c":"x"},"data":"A1CX"},{"pattern":{"a":"*","b":"x"},"data":"ASBX"}]
+clear
+
 # The star as a query's value is a value like any other
 add	{"a":"1"}	A1
 add	{"a":"*"}	AS
@@ -150,6 +170,19 @@ find	{"a":"13"}	AG
 find	{"a":"2"}	AS
 collect	{"a":"12"}	["AE","AG","AS"]
 collect	{"a":"13"}	["AG","AS"]
+clear	{}		{"gex":true}
+
+# gex: the first pair where two patterns differ decides, before any later
+# key. At a, the exact value comes before the glob and the glob before the
+# star, though b comes before c and c before d
+add	{"a":"*","b":"x"}	ASBX
+add	{"a":"1*","c":"x"}	AGCX
+add	{"a":"12","d":"x"}	AEDX
+find	{"a":"12","b":"x","c":"x","d":"x"}	AEDX
+find	{"a":"13","b":"x","c":"x","d":"x"}	AGCX
+find	{"a":"2","b":"x","c":"x","d":"x"}	ASBX
+collect	{"a":"12","b":"x","c":"x","d":"x"}	["AEDX","AGCX","ASBX"]
+list	{}	[{"pattern":{"a":"12","d":"x"},"data":"AEDX"},{"pattern":{"a":"1*","c":"x"},"data":"AGCX"},{"pattern":{"a":"*","b":"x"},"data":"ASBX"}]
 clear	{}		{"interval":true}
 
 # interval: an interval comes between an exact value and the star
@@ -162,4 +195,17 @@ find	{"a":"20"}	AS
 find	{"a":"x"}	AS
 find	{}	null
 collect	{"a":"5"}	["AE","AI","AS"]
+clear	{}		{"interval":true}
+
+# interval: the first pair where two patterns differ decides, before any
+# later key. At a, the exact value comes before the interval and the
+# interval before the star, though b comes before c and c before d
+add	{"a":"*","b":"x"}	ASBX
+add	{"a":"<10","c":"x"}	AICX
+add	{"a":"5","d":"x"}	AEDX
+find	{"a":"5","b":"x","c":"x","d":"x"}	AEDX
+find	{"a":"6","b":"x","c":"x","d":"x"}	AICX
+find	{"a":"20","b":"x","c":"x","d":"x"}	ASBX
+collect	{"a":"5","b":"x","c":"x","d":"x"}	["AEDX","AICX","ASBX"]
+list	{}	[{"pattern":{"a":"5","d":"x"},"data":"AEDX"},{"pattern":{"a":"<10","c":"x"},"data":"AICX"},{"pattern":{"a":"*","b":"x"},"data":"ASBX"}]
 clear

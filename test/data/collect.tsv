@@ -1,6 +1,7 @@
 # Collect mode tests (find with collect=true returns array of all matching data)
 # Columns: operation	pattern (JSON)	data	expected
 # For collect operations, expected is a JSON array
+# The options of a section are on the clear row before it.
 
 # Basic collect
 add	{"a":"1"}	A1
@@ -28,4 +29,33 @@ clear
 # Collect with no matches
 add	{"a":"1"}	A1
 collect	{"b":"1"}	[]
+clear
+
+# Not from the fewest pairs to the most: {a:1,b:2} comes before {b:2}, as
+# a comes before b. A pattern comes before one that has all its pairs and
+# more only when its pairs begin the other's
+add	{"b":"2"}	B2
+add	{"a":"1","b":"2"}	A1B2
+add	{"a":"1"}	A1
+add	{}	ROOT
+add	{"b":"2","c":"3"}	B2C3
+collect	{"a":"1","b":"2","c":"3"}	["ROOT","A1","A1B2","B2","B2C3"]
+collect	{"a":"1","b":"2"}	["ROOT","A1","A1B2","B2"]
+list	{}	[{"pattern":{},"data":"ROOT"},{"pattern":{"a":"1"},"data":"A1"},{"pattern":{"a":"1","b":"2"},"data":"A1B2"},{"pattern":{"b":"2"},"data":"B2"},{"pattern":{"b":"2","c":"3"},"data":"B2C3"}]
+clear
+
+# The general pattern after the special one: city comes before country
+add	{}	DEFAULT
+add	{"country":"IE"}	IE
+add	{"country":"IE","city":"Cork"}	IE-CORK
+collect	{"city":"Cork","country":"IE"}	["DEFAULT","IE-CORK","IE"]
+clear	{}		{"order":["country","city"]}
+
+# With country first in the key order, the general pattern begins the
+# special one, and comes before it
+add	{}	DEFAULT
+add	{"country":"IE"}	IE
+add	{"country":"IE","city":"Cork"}	IE-CORK
+collect	{"city":"Cork","country":"IE"}	["DEFAULT","IE","IE-CORK"]
+find	{"city":"Cork","country":"IE"}	IE-CORK
 clear

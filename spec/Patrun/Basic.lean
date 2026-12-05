@@ -110,10 +110,10 @@ def Matches (p : Pattern) (q : Query) : Prop :=
 
 /-- Where a pattern comes among patterns with as many pairs: its pairs in
 order, each as the label of its key and then `0` for an exact value or
-`1` for the star. Compared item by item, the pattern whose keys come
-first in the key order is first, and of two patterns with the same keys,
-the one with an exact value at the first key where the other has the
-star. -/
+`1` for the star. Compared item by item, the first pair at which two
+patterns differ decides: the pattern whose key there comes first in the
+key order is first, and with the same key there, the one with an exact
+value. -/
 def Pattern.rank (o : KeyOrder) (p : Pattern) : List String :=
   p.flatMap (fun kv => [o.label kv.1, if kv.2 = star then "1" else "0"])
 

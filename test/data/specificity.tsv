@@ -128,7 +128,9 @@ find	{"a":"1","b":"2","c":"6"}	A1B2
 find	{"a":"1","b":"3","c":"5"}	A1BSC5
 clear	{}		{"gex":true}
 
-# gex: with equally many pairs an exact value beats a glob
+# gex: with equally many pairs the first pair where two patterns differ
+# decides. An exact value for a beats the star there, whatever keys
+# follow, and the star is no glob
 add	{"a":"*","c":"3"}	ASC3
 add	{"a":"1","e":"5"}	A1E5
 add	{"a":"*"}	AS

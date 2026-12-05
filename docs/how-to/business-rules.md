@@ -35,4 +35,4 @@ The last rule shows why the data is a function: a rate in New York that depends 
 
 ## What to watch for
 
-Each rule is added and removed on its own, so a new case is a new line, not a change to a branch of an `if` ladder. When two rules match a sale with as many properties, the key order decides between them: name the key that matters most with the `order` option, as [Choose which keys come first](/how-to/choose-key-order.html) shows. In Go, where a pattern's data is a string, store a key into your own table of functions.
+Each rule is added and removed on its own, so a new case is a new line, not a change to a branch of an `if` ladder. When two rules match a sale with as many properties, the first property where they differ decides between them, with keys in the key order: name the key that matters most with the `order` option, as [Choose which keys come first](/how-to/choose-key-order.html) shows. In Go, where a pattern's data is a string, store a key into your own table of functions.

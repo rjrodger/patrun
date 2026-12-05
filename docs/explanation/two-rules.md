@@ -3,7 +3,7 @@ title: Why the most specific pattern wins
 description: The two rules that decide every match, why they give one answer for every query, and what the alphabetical order costs.
 order: 1
 ---
-patrun answers a query by two rules and nothing else. The first: a pattern that matches more of the query's properties beats one that matches fewer. The second: between patterns that match as many, the keys are compared in a fixed order, alphabetical unless the router names keys to come first.
+patrun answers a query by two rules and nothing else. The first: a pattern that matches more of the query's properties beats one that matches fewer. The second: between patterns that match as many, the properties are compared one by one, with their keys in a fixed order, alphabetical unless the router names keys to come first. The first property where the two differ decides: by its key, or, at the same key, by the narrower value.
 
 ## Why more properties win
 
@@ -13,7 +13,7 @@ The rule also means that a pattern which is narrower than another, one that ever
 
 ## Why a fixed order of keys
 
-The first rule leaves ties: two patterns can match a query with as many properties each, with neither a special case of the other. `{ a: 1 }` and `{ b: 2 }` both match `{ a: 1, b: 2 }`. Something has to decide, and patrun decides by the keys, in a fixed order.
+The first rule leaves ties: two patterns can match a query with as many properties each, with neither a special case of the other. `{ a: 1 }` and `{ b: 2 }` both match `{ a: 1, b: 2 }`. Something has to decide, and patrun decides by the properties, with their keys in a fixed order.
 
 The order of adding would decide too, but then a router's answers would depend on how the code that built it ran: on the order modules loaded, or plugins registered. With a fixed order of keys, a router's answers depend on its patterns alone. `add({ a: 1, b: 2 })` and `add({ b: 2, a: 1 })` build the same tree, and two routers that hold the same patterns give the same answers.
 

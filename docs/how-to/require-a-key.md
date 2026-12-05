@@ -32,4 +32,4 @@ pm.Find(map[string]string{"role": "math"})                   // → not found
 
 ## What to watch for
 
-The star needs no option, and means the same with globs turned on. It counts as a matched property, so a pattern with a star and another property beats one with a single exact property. Between two patterns with the same keys, the one with an exact value beats the one with a star. A query value that is not a string, a number, or a boolean is no value, and a star does not match it: see [What patterns and queries hold](/reference/values.html).
+The star needs no option, and means the same with globs turned on. It counts as a matched property, so a pattern with a star and another property beats one with a single exact property. Between two patterns with the same keys, the one with an exact value at the first key where their values differ beats the one with a star there. A query value that is not a string, a number, or a boolean is no value, and a star does not match it: see [What patterns and queries hold](/reference/values.html).

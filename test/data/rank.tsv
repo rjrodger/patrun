@@ -88,8 +88,8 @@ collectexact	{"a":"ab"}	["EXACT","GLOB","TWO-CHARS","STAR"]
 findexact	{"a":"ac"}	GLOB
 clear	{}		{"gex":true}
 
-# More pairs still come first, and the keys before the values: the glob
-# for a decides before anything for b
+# More pairs still come first, and the first pair where two patterns
+# differ decides: the glob for a decides before anything for b
 add	{"a":"a*","b":"1"}	RUN-B
 add	{"a":"ab*"}	TWO
 add	{"a":"ab*","b":"*"}	TWO-ANY-B
@@ -99,6 +99,15 @@ find	{"a":"abc"}	TWO
 find	{"a":"ac","b":"1"}	RUN-B
 find	{"a":"ac","b":"xy"}	RUN-GLOB-B
 collect	{"a":"abc","b":"1"}	["TWO","TWO-ANY-B","RUN-B"]
+clear	{}		{"gex":true}
+
+# The glob for a decides before a later key: the narrower glob comes
+# first, though b comes before c
+add	{"a":"1*","b":"x"}	WIDE-B
+add	{"a":"12*","c":"x"}	NARROW-C
+find	{"a":"123","b":"x","c":"x"}	NARROW-C
+find	{"a":"13","b":"x","c":"x"}	WIDE-B
+collect	{"a":"123","b":"x","c":"x"}	["NARROW-C","WIDE-B"]
 clear	{}		{"gex":true}
 
 # A longer list, added in no order. list gives every pattern, and for one
@@ -295,6 +304,15 @@ find	{"n":"10"}	[10,20)
 find	{"n":"5"}	[0,100]
 find	{"n":"200"}	>=15
 find	{"n":"-3"}	<=15
+clear	{}		{"interval":true}
+
+# The interval for a decides before a later key: the narrower interval
+# comes first, though b comes before c
+add	{"a":">5","b":"x"}	OVER-B
+add	{"a":"[8,12]","c":"x"}	RANGE-C
+find	{"a":"10","b":"x","c":"x"}	RANGE-C
+find	{"a":"20","b":"x","c":"x"}	OVER-B
+collect	{"a":"10","b":"x","c":"x"}	["RANGE-C","OVER-B"]
 clear	{}		{"gex":true,"interval":true}
 
 # Both matchers. Every glob comes before every interval: 15 matches 1*
@@ -323,6 +341,15 @@ add	{"a":"1*"}	GLOB
 add	{"a":"*"}	STAR
 add	{"a":"[10,20]"}	RANGE
 collect	{"a":"15"}	["EXACT","GLOB","TWO-CHARS","POINT","RANGE","STAR"]
+clear	{}		{"gex":true,"interval":true}
+
+# The matcher's value for a decides before a later key: the glob comes
+# before the interval, though b comes before c
+add	{"a":">5","b":"x"}	OVER-B
+add	{"a":"1*","c":"x"}	GLOB-C
+find	{"a":"10","b":"x","c":"x"}	GLOB-C
+find	{"a":"6","b":"x","c":"x"}	OVER-B
+collect	{"a":"10","b":"x","c":"x"}	["GLOB-C","OVER-B"]
 clear	{}		{"gex":true,"interval":true}
 
 # list gives the patterns that have a glob or an interval. A value of the

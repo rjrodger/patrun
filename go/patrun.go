@@ -4,9 +4,10 @@
 // keys in the pattern are present in the query with the same values.
 // A pattern value of "*" takes any value: the query need only have the key.
 // When multiple patterns match, the most specific (most keys matched) wins.
-// Patterns that match equally many keys are ranked by their keys in
-// alphabetical order, and then an exact value ranks before "*". Options.Order
-// names keys that come before the others in that key order.
+// Of patterns that match equally many keys, the first pair at which two
+// differ decides: by its key in alphabetical order, or, at the same key, an
+// exact value before "*". Options.Order names keys that come before the
+// others in that key order.
 //
 // A pattern is a map that is not nil, and none of its keys is the empty
 // string. Add and Remove panic if given anything else. A query may be any
@@ -74,7 +75,7 @@ type Options struct {
 	// strings. With none, the key order is the order of strings.
 	//
 	// This is the order in which a pattern's keys are laid out in the tree,
-	// so it is the order that decides between patterns with as many pairs:
+	// so it is the order in which the pairs of two patterns are compared:
 	// for Find, for Collect and for List. Each key is named once, and none
 	// is the empty string, or New panics.
 	Order []string
@@ -514,7 +515,8 @@ func (p *Patrun) FindExact(query map[string]string) (*string, bool) {
 	return result, true
 }
 
-// Collect returns all matching data from wider to narrower patterns.
+// Collect returns the data of every pattern that matches the query, in the
+// order of List, whatever their number of pairs.
 func (p *Patrun) Collect(query map[string]string) []string {
 	_, collection := p.find(query, false, true)
 	return collection
@@ -536,12 +538,12 @@ type pending struct {
 }
 
 // find returns the data of the most specific pattern that matches the query:
-// the one with the most key/value pairs. Patterns with equally many pairs
-// are ranked by their keys in the router's key order, which is
-// alphabetical unless Options.Order names keys to come first, then by an
-// exact value over a matcher's value, then by the matchers' values in their
-// own order, a glob before an interval and the narrower of two globs or two
-// intervals first, then by a matcher's value over the star.
+// the one with the most key/value pairs. Of patterns with equally many
+// pairs, the first pair at which two differ decides, by its key in the
+// router's key order, which is alphabetical unless Options.Order names keys
+// to come first. At the same key an exact value comes first, then the
+// matchers' values in their own order, a glob before an interval and the
+// narrower of two globs or two intervals first, then the star.
 //
 // Each step down the tree matches one more pair, so the depth of a node is
 // the number of pairs in its pattern. The search is depth first, in ranking
