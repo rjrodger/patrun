@@ -88,14 +88,14 @@ clear
 add	{}	ROOT
 add	{"a":"1"}	A
 add	{"a":"1","b":"2"}	AB
-add	{"a":"1"}	null
+remove	{"a":"1"}
 find	{"a":"1"}	ROOT
 find	{"a":"1","b":"2"}	AB
 collect	{"a":"1","b":"2"}	["ROOT","AB"]
-add	{}	null
+remove	{}
 find	{"a":"1"}	null
-add	{"c":"3"}	null
-add	{"a":"1","c":"3"}	null
+remove	{"c":"3"}
+remove	{"a":"1","c":"3"}
 find	{"a":"1","b":"2"}	AB
 list	{}	[{"pattern":{"a":"1","b":"2"},"data":"AB"}]
 clear

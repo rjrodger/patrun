@@ -98,7 +98,7 @@ clear
 
 # Root catch-all when matched pattern stores null data (targets lines 194-195)
 add	{}	ROOT
-add	{"a":"1"}	null
+remove	{"a":"1"}
 find	{"a":"1"}	ROOT
 find	{"a":"2"}	ROOT
 clear

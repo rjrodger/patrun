@@ -59,7 +59,7 @@ get	{"constructor":"1"}	S1P4
 list	{}	[{"data":"S1P1","pattern":{}},{"data":"S1P2","pattern":{"a":"toString","c":"*","d":"1"}},{"data":"S1P5","pattern":{"a":"toString","constructor":"toString"}},{"data":"S1P6","pattern":{"a":"*","d":"1"}},{"data":"S1P3","pattern":{"b":"*","constructor":"2","d":"toString"}},{"data":"S1P4","pattern":{"constructor":"1"}}]
 list	{"d":"*"}	[{"data":"S1P2","pattern":{"a":"toString","c":"*","d":"1"}},{"data":"S1P6","pattern":{"a":"*","d":"1"}},{"data":"S1P3","pattern":{"b":"*","constructor":"2","d":"toString"}}]
 list	{"b":"*"}	[{"data":"S1P3","pattern":{"b":"*","constructor":"2","d":"toString"}}]
-add	{"b":"*","constructor":"2","d":"toString"}	null
+remove	{"b":"*","constructor":"2","d":"toString"}
 remove	{"a":"toString","c":"*","d":"1"}
 find	{}	S1P1
 collect	{}	["S1P1"]
@@ -125,7 +125,7 @@ list	{"":"toString","a":"toString"}	[]
 list	{"c":"toString","constructor":"2"}	[{"data":"S2P1","pattern":{"c":"toString","constructor":"2"}}]
 list	{}	[{"data":"S2P1","pattern":{"c":"toString","constructor":"2"}}]
 remove	{"c":"toString","constructor":"2"}
-add	{"c":"toString","constructor":"2"}	null
+remove	{"c":"toString","constructor":"2"}
 find	{"b":"1","c":"toString","constructor":"2"}	null
 collect	{"b":"1","c":"toString","constructor":"2"}	[]
 find	{"c":"toString","constructor":"10"}	null
@@ -185,7 +185,7 @@ get	{"b":"toString"}	S3P1
 list	{"constructor":"10","d":"*"}	[{"data":"S3P2","pattern":{"constructor":"10","d":"*"}}]
 list	{}	[{"data":"S3P1","pattern":{"b":"toString"}},{"data":"S3P2","pattern":{"constructor":"10","d":"*"}},{"data":"S3P3","pattern":{"d":"1"}}]
 list	{}	[{"data":"S3P1","pattern":{"b":"toString"}},{"data":"S3P2","pattern":{"constructor":"10","d":"*"}},{"data":"S3P3","pattern":{"d":"1"}}]
-add	{"b":"toString"}	null
+remove	{"b":"toString"}
 find	{"b":"toString","constructor":"10"}	null
 collect	{"b":"toString","constructor":"10"}	[]
 find	{"a":"1","b":"2","d":"1"}	S3P3
@@ -249,7 +249,7 @@ list	{"a":"10","c":"*"}	[]
 list	{"a":"2"}	[]
 list	{"a":"1"}	[{"data":"S4P1","pattern":{"a":"1","b":"1"}}]
 remove	{}
-add	{}	null
+remove	{}
 find	{"a":"1","b":"1"}	S4P1
 collect	{"a":"1","b":"1"}	["S4P1"]
 find	{}	null
@@ -313,7 +313,7 @@ get	{"c":"2","constructor":"2"}	null
 list	{}	[{"data":"S5P2","pattern":{}},{"data":"S5P3","pattern":{"a":"1","b":"toString"}},{"data":"S5P5","pattern":{"a":"*","b":"*"}},{"data":"S5P1","pattern":{"constructor":"2"}},{"data":"S5P4","pattern":{"d":"*"}}]
 list	{"a":"*"}	[{"data":"S5P3","pattern":{"a":"1","b":"toString"}},{"data":"S5P5","pattern":{"a":"*","b":"*"}}]
 list	{}	[{"data":"S5P2","pattern":{}},{"data":"S5P3","pattern":{"a":"1","b":"toString"}},{"data":"S5P5","pattern":{"a":"*","b":"*"}},{"data":"S5P1","pattern":{"constructor":"2"}},{"data":"S5P4","pattern":{"d":"*"}}]
-add	{"c":"1"}	null
+remove	{"c":"1"}
 remove	{"d":"*"}
 find	{"b":"2"}	S5P2
 collect	{"b":"2"}	["S5P2"]
@@ -379,7 +379,7 @@ get	{"c":"2","constructor":"2"}	null
 list	{}	[{"data":"S6P1","pattern":{"a":"1"}},{"data":"S6P2","pattern":{"c":"2"}},{"data":"S6P3","pattern":{"c":"*","constructor":"2"}}]
 list	{}	[{"data":"S6P1","pattern":{"a":"1"}},{"data":"S6P2","pattern":{"c":"2"}},{"data":"S6P3","pattern":{"c":"*","constructor":"2"}}]
 list	{"c":"toString"}	[]
-add	{"c":"*","constructor":"10","d":"1"}	null
+remove	{"c":"*","constructor":"10","d":"1"}
 find	{"c":"10","constructor":"2"}	S6P3
 collect	{"c":"10","constructor":"2"}	["S6P3"]
 find	{"c":"10","constructor":"2","d":"10"}	S6P3
@@ -441,7 +441,7 @@ get	{"a":"2","c":"2"}	null
 list	{"b":"*"}	[{"data":"S7P2","pattern":{"b":"2","c":"2"}},{"data":"S7P1","pattern":{"b":"2","c":"*"}}]
 list	{}	[{"data":"S7P3","pattern":{"a":"1","c":"2"}},{"data":"S7P2","pattern":{"b":"2","c":"2"}},{"data":"S7P1","pattern":{"b":"2","c":"*"}}]
 list	{"":"*","constructor":"2"}	[]
-add	{"b":"2","c":"*"}	null
+remove	{"b":"2","c":"*"}
 find	{"b":"2","c":"2","constructor":"2"}	S7P2
 collect	{"b":"2","c":"2","constructor":"2"}	["S7P2"]
 find	{"a":"1","c":"1"}	null
@@ -503,8 +503,8 @@ get	{}	S8P3
 list	{}	[{"data":"S8P3","pattern":{}},{"data":"S8P1","pattern":{"a":"*","constructor":"toString","d":"2"}},{"data":"S8P2","pattern":{"b":"1","c":"10"}}]
 list	{"a":"*"}	[{"data":"S8P1","pattern":{"a":"*","constructor":"toString","d":"2"}}]
 list	{"a":"*","constructor":"toString"}	[{"data":"S8P1","pattern":{"a":"*","constructor":"toString","d":"2"}}]
-add	{"b":"toString","constructor":"*"}	null
-add	{"b":"1","c":"10"}	null
+remove	{"b":"toString","constructor":"*"}
+remove	{"b":"1","c":"10"}
 find	{"":"toString","a":"2","constructor":"toString","d":"2"}	S8P1
 collect	{"":"toString","a":"2","constructor":"toString","d":"2"}	["S8P3","S8P1"]
 find	{"a":"toString","b":"1","c":"10"}	S8P3
@@ -699,8 +699,8 @@ get	{"b":"1","constructor":"*"}	null
 list	{}	[{"data":"S11P2","pattern":{"a":"1","b":"*","c":"2"}},{"data":"S11P3","pattern":{"c":"*","constructor":"2"}},{"data":"S11P1","pattern":{"constructor":"*"}}]
 list	{"constructor":"*","d":"10"}	[]
 list	{}	[{"data":"S11P2","pattern":{"a":"1","b":"*","c":"2"}},{"data":"S11P3","pattern":{"c":"*","constructor":"2"}},{"data":"S11P1","pattern":{"constructor":"*"}}]
-add	{"b":"10","d":"*"}	null
-add	{}	null
+remove	{"b":"10","d":"*"}
+remove	{}
 find	{"a":"1","b":"toString","c":"2"}	S11P2
 collect	{"a":"1","b":"toString","c":"2"}	["S11P2"]
 find	{"c":"10","constructor":"2"}	S11P3
@@ -763,8 +763,8 @@ get	{"a":"1","d":"1"}	S12P2
 list	{}	[{"data":"S12P3","pattern":{}},{"data":"S12P2","pattern":{"a":"1","d":"1"}},{"data":"S12P1","pattern":{"a":"10","c":"10"}},{"data":"S12P4","pattern":{"b":"*","c":"10"}}]
 list	{"b":"*","c":"10"}	[{"data":"S12P4","pattern":{"b":"*","c":"10"}}]
 list	{}	[{"data":"S12P3","pattern":{}},{"data":"S12P2","pattern":{"a":"1","d":"1"}},{"data":"S12P1","pattern":{"a":"10","c":"10"}},{"data":"S12P4","pattern":{"b":"*","c":"10"}}]
-add	{"constructor":"10"}	null
-add	{"b":"*","c":"10"}	null
+remove	{"constructor":"10"}
+remove	{"b":"*","c":"10"}
 find	{"constructor":"2"}	S12P3
 collect	{"constructor":"2"}	["S12P3"]
 find	{"b":"toString","c":"10"}	S12P3
@@ -829,7 +829,7 @@ list	{"c":"*"}	[{"data":"S13P3","pattern":{"a":"toString","c":"toString"}},{"dat
 list	{"a":"toString"}	[{"data":"S13P3","pattern":{"a":"toString","c":"toString"}}]
 list	{"b":"1"}	[]
 remove	{}
-add	{"c":"1","d":"toString"}	null
+remove	{"c":"1","d":"toString"}
 find	{}	null
 collect	{}	[]
 find	{"c":"1","d":"1"}	S13P2
@@ -1014,8 +1014,8 @@ get	{"":"1","a":"10"}	null
 list	{"c":"toString"}	[{"data":"S16P4","pattern":{"c":"toString"}}]
 list	{"a":"2","d":"toString"}	[]
 list	{"constructor":"1","d":"*"}	[{"data":"S16P2","pattern":{"constructor":"1","d":"*"}}]
-add	{"a":"2"}	null
-add	{"constructor":"1","d":"*"}	null
+remove	{"a":"2"}
+remove	{"constructor":"1","d":"*"}
 find	{}	S16P3
 collect	{}	["S16P3"]
 find	{"constructor":"1","d":"1"}	S16P3
@@ -1079,7 +1079,7 @@ list	{"a":"toString"}	[{"data":"S17P1","pattern":{"a":"toString","c":"*","constr
 list	{}	[{"data":"S17P3","pattern":{}},{"data":"S17P1","pattern":{"a":"toString","c":"*","constructor":"10"}},{"data":"S17P2","pattern":{"a":"toString","constructor":"toString"}}]
 list	{"b":"2","d":"*"}	[]
 remove	{}
-add	{}	null
+remove	{}
 find	{"b":"10","c":"10","d":"toString"}	null
 collect	{"b":"10","c":"10","d":"toString"}	[]
 find	{"a":"toString","b":"10","constructor":"toString"}	S17P2
@@ -1207,7 +1207,7 @@ get	{"b":"toString","c":"1","z":"toString"}	null
 list	{}	[{"data":"S19P2","pattern":{"a":"10","constructor":"10"}},{"data":"S19P1","pattern":{"b":"10","c":"toString"}},{"data":"S19P3","pattern":{"b":"*","c":"1"}}]
 list	{"":"*","b":"*"}	[]
 list	{}	[{"data":"S19P2","pattern":{"a":"10","constructor":"10"}},{"data":"S19P1","pattern":{"b":"10","c":"toString"}},{"data":"S19P3","pattern":{"b":"*","c":"1"}}]
-add	{"constructor":"*"}	null
+remove	{"constructor":"*"}
 find	{"b":"1","c":"1"}	S19P3
 collect	{"b":"1","c":"1"}	["S19P3"]
 find	{"b":"10","c":"toString"}	S19P1
@@ -1458,8 +1458,8 @@ get	{"constructor":"10"}	null
 list	{}	[{"data":"S23P1","pattern":{}},{"data":"S23P2","pattern":{"d":"10"}}]
 list	{"d":"10"}	[{"data":"S23P2","pattern":{"d":"10"}}]
 list	{}	[{"data":"S23P1","pattern":{}},{"data":"S23P2","pattern":{"d":"10"}}]
-add	{"d":"10"}	null
-add	{}	null
+remove	{"d":"10"}
+remove	{}
 find	{}	null
 collect	{}	[]
 find	{"a":"10","b":"1"}	null
@@ -1520,7 +1520,7 @@ list	{}	[{"data":"S24P1","pattern":{}},{"data":"S24P2","pattern":{"b":"*"}}]
 list	{}	[{"data":"S24P1","pattern":{}},{"data":"S24P2","pattern":{"b":"*"}}]
 list	{"":"2"}	[]
 remove	{"c":"toString","constructor":"2"}
-add	{"b":"*"}	null
+remove	{"b":"*"}
 find	{"z":"10"}	S24P1
 collect	{"z":"10"}	["S24P1"]
 find	{"":"10","a":"1","b":"10"}	S24P1
@@ -1581,7 +1581,7 @@ get	{}	S25P1
 list	{"a":"1"}	[]
 list	{}	[{"data":"S25P1","pattern":{}},{"data":"S25P3","pattern":{"constructor":"1"}},{"data":"S25P2","pattern":{"d":"*"}}]
 list	{"constructor":"1"}	[{"data":"S25P3","pattern":{"constructor":"1"}}]
-add	{"constructor":"1"}	null
+remove	{"constructor":"1"}
 remove	{"d":"*"}
 find	{}	S25P1
 collect	{}	["S25P1"]
@@ -1642,7 +1642,7 @@ get	{"b":"10"}	null
 list	{"a":"1"}	[]
 list	{}	[{"data":"S26P1","pattern":{"b":"*"}}]
 list	{"b":"*"}	[{"data":"S26P1","pattern":{"b":"*"}}]
-add	{"b":"*"}	null
+remove	{"b":"*"}
 find	{"b":"1","z":"toString"}	null
 collect	{"b":"1","z":"toString"}	[]
 find	{"b":"10"}	null
@@ -1760,8 +1760,8 @@ get	{"constructor":"10","z":"10"}	null
 list	{"":"1","a":"*"}	[]
 list	{"d":"*"}	[]
 list	{"constructor":"10"}	[{"data":"S28P1","pattern":{"constructor":"10"}}]
-add	{"constructor":"10"}	null
-add	{"constructor":"10"}	null
+remove	{"constructor":"10"}
+remove	{"constructor":"10"}
 find	{"constructor":"10"}	null
 collect	{"constructor":"10"}	[]
 find	{"constructor":"10"}	null
@@ -2015,8 +2015,8 @@ get	{"constructor":"1","z":"1"}	null
 list	{"a":"10"}	[]
 list	{}	[{"data":"S32P2","pattern":{}},{"data":"S32P3","pattern":{"a":"2","c":"10","constructor":"*"}},{"data":"S32P1","pattern":{"b":"toString"}},{"data":"S32P4","pattern":{"constructor":"*"}}]
 list	{}	[{"data":"S32P2","pattern":{}},{"data":"S32P3","pattern":{"a":"2","c":"10","constructor":"*"}},{"data":"S32P1","pattern":{"b":"toString"}},{"data":"S32P4","pattern":{"constructor":"*"}}]
-add	{"constructor":"*"}	null
-add	{}	null
+remove	{"constructor":"*"}
+remove	{}
 find	{"c":"1"}	null
 collect	{"c":"1"}	[]
 find	{"a":"2","b":"10","c":"10","constructor":"1"}	S32P3
@@ -2139,7 +2139,7 @@ list	{}	[{"data":"S34P1","pattern":{"b":"toString"}},{"data":"S34P2","pattern":{
 list	{}	[{"data":"S34P1","pattern":{"b":"toString"}},{"data":"S34P2","pattern":{"d":"10"}}]
 list	{}	[{"data":"S34P1","pattern":{"b":"toString"}},{"data":"S34P2","pattern":{"d":"10"}}]
 remove	{"b":"toString"}
-add	{"d":"10"}	null
+remove	{"d":"10"}
 find	{"d":"1"}	null
 collect	{"d":"1"}	[]
 find	{"constructor":"1","d":"10"}	null
@@ -2200,7 +2200,7 @@ list	{}	[{"data":"S35P2","pattern":{"a":"*","d":"10"}},{"data":"S35P1","pattern"
 list	{}	[{"data":"S35P2","pattern":{"a":"*","d":"10"}},{"data":"S35P1","pattern":{"c":"2"}}]
 list	{"":"10","c":"10"}	[]
 remove	{"b":"*","d":"*"}
-add	{"c":"2"}	null
+remove	{"c":"2"}
 find	{"a":"1","d":"10"}	S35P2
 collect	{"a":"1","d":"10"}	["S35P2"]
 find	{"c":"2"}	null
@@ -2264,7 +2264,7 @@ list	{"a":"*"}	[{"data":"S36P2","pattern":{"a":"2","b":"toString","d":"1"}},{"da
 list	{"a":"*","constructor":"*"}	[{"data":"S36P3","pattern":{"a":"*","c":"*","constructor":"*"}}]
 list	{"a":"*","c":"*"}	[{"data":"S36P3","pattern":{"a":"*","c":"*","constructor":"*"}}]
 remove	{"constructor":"*"}
-add	{"a":"2","b":"toString","d":"1"}	null
+remove	{"a":"2","b":"toString","d":"1"}
 find	{"d":"1"}	null
 collect	{"d":"1"}	[]
 find	{"a":"toString","c":"2","z":"*"}	S36P4
@@ -2526,7 +2526,7 @@ list	{}	[{"data":"S40P3","pattern":{}},{"data":"S40P1","pattern":{"a":"1","c":"*
 list	{}	[{"data":"S40P3","pattern":{}},{"data":"S40P1","pattern":{"a":"1","c":"*","constructor":"*"}},{"data":"S40P2","pattern":{"d":"toString"}}]
 list	{}	[{"data":"S40P3","pattern":{}},{"data":"S40P1","pattern":{"a":"1","c":"*","constructor":"*"}},{"data":"S40P2","pattern":{"d":"toString"}}]
 remove	{"d":"toString"}
-add	{"d":"toString"}	null
+remove	{"d":"toString"}
 find	{"a":"1","constructor":"*"}	S40P3
 collect	{"a":"1","constructor":"*"}	["S40P3"]
 find	{}	S40P3
@@ -2586,8 +2586,8 @@ get	{"b":"toString","c":"toString","constructor":"2"}	null
 list	{"b":"toString"}	[{"data":"S41P1","pattern":{"b":"toString","c":"toString"}}]
 list	{"a":"2","d":"10"}	[]
 list	{"b":"toString"}	[{"data":"S41P1","pattern":{"b":"toString","c":"toString"}}]
-add	{"b":"toString","c":"toString"}	null
-add	{"b":"toString","c":"toString"}	null
+remove	{"b":"toString","c":"toString"}
+remove	{"b":"toString","c":"toString"}
 find	{"b":"2","c":"toString"}	null
 collect	{"b":"2","c":"toString"}	[]
 find	{"":"2","c":"10"}	null
@@ -2647,7 +2647,7 @@ get	{"d":"2"}	null
 list	{"":"10","a":"2"}	[]
 list	{"d":"*"}	[{"data":"S42P3","pattern":{"d":"10"}},{"data":"S42P1","pattern":{"d":"*"}}]
 list	{"a":"1","d":"toString"}	[]
-add	{"constructor":"10"}	null
+remove	{"constructor":"10"}
 remove	{"d":"*"}
 find	{"a":"2"}	S42P2
 collect	{"a":"2"}	["S42P2"]
@@ -2961,7 +2961,7 @@ list	{"b":"10"}	[{"data":"S47P2","pattern":{"b":"10"}}]
 list	{"b":"10"}	[{"data":"S47P2","pattern":{"b":"10"}}]
 list	{"b":"*","c":"10"}	[{"data":"S47P3","pattern":{"b":"*","c":"10"}}]
 remove	{"d":"*"}
-add	{"constructor":"10"}	null
+remove	{"constructor":"10"}
 find	{"b":"10"}	S47P2
 collect	{"b":"10"}	["S47P2"]
 find	{"a":"2","c":"toString"}	S47P1
@@ -3152,8 +3152,8 @@ get	{"c":"10"}	S50P1
 list	{}	[{"data":"S50P2","pattern":{"b":"1","d":"*"}},{"data":"S50P1","pattern":{"c":"10"}}]
 list	{"":"toString","d":"*"}	[]
 list	{"c":"10"}	[{"data":"S50P1","pattern":{"c":"10"}}]
-add	{"b":"10","c":"1"}	null
-add	{"constructor":"2"}	null
+remove	{"b":"10","c":"1"}
+remove	{"constructor":"2"}
 find	{"b":"1","d":"*"}	S50P2
 collect	{"b":"1","d":"*"}	["S50P2"]
 find	{"c":"10","d":"2"}	S50P1
@@ -3340,7 +3340,7 @@ get	{"constructor":"2","z":"2"}	null
 list	{"constructor":"2"}	[{"data":"S53P1","pattern":{"constructor":"2"}}]
 list	{"a":"2","d":"10"}	[]
 list	{}	[{"data":"S53P3","pattern":{"a":"10","c":"10"}},{"data":"S53P2","pattern":{"constructor":"1","d":"*"}},{"data":"S53P1","pattern":{"constructor":"2"}},{"data":"S53P4","pattern":{"constructor":"10"}}]
-add	{}	null
+remove	{}
 find	{"c":"10","constructor":"1","d":"*"}	S53P2
 collect	{"c":"10","constructor":"1","d":"*"}	["S53P2"]
 find	{"":"10","c":"*","d":"2"}	null
@@ -3402,7 +3402,7 @@ get	{"a":"toString","c":"1","d":"10"}	null
 list	{}	[{"data":"S54P1","pattern":{"a":"*","c":"1","d":"10"}},{"data":"S54P2","pattern":{"b":"*"}}]
 list	{}	[{"data":"S54P1","pattern":{"a":"*","c":"1","d":"10"}},{"data":"S54P2","pattern":{"b":"*"}}]
 list	{"":"10","constructor":"*"}	[]
-add	{"b":"*"}	null
+remove	{"b":"*"}
 find	{"a":"2","c":"1","d":"10"}	S54P1
 collect	{"a":"2","c":"1","d":"10"}	["S54P1"]
 find	{"a":"2","c":"1","d":"10"}	S54P1
@@ -3463,7 +3463,7 @@ get	{"c":"10","d":"1"}	null
 list	{"constructor":"10","d":"toString"}	[{"data":"S55P2","pattern":{"constructor":"10","d":"toString"}}]
 list	{"c":"2"}	[{"data":"S55P3","pattern":{"c":"2","d":"toString"}}]
 list	{"a":"*"}	[{"data":"S55P1","pattern":{"a":"1","c":"10","constructor":"2"}}]
-add	{"a":"1","c":"10","constructor":"2"}	null
+remove	{"a":"1","c":"10","constructor":"2"}
 remove	{"constructor":"10","d":"toString"}
 find	{"a":"2","c":"2","constructor":"toString","d":"10"}	null
 collect	{"a":"2","c":"2","constructor":"toString","d":"10"}	[]
@@ -3529,7 +3529,7 @@ get	{"":"10","z":"2"}	null
 list	{}	[{"data":"S56P2","pattern":{}},{"data":"S56P1","pattern":{"a":"*","constructor":"*","d":"*"}},{"data":"S56P3","pattern":{"b":"*","constructor":"*"}},{"data":"S56P4","pattern":{"c":"toString","d":"2"}},{"data":"S56P5","pattern":{"constructor":"*","d":"10"}}]
 list	{"c":"toString","d":"2"}	[{"data":"S56P4","pattern":{"c":"toString","d":"2"}}]
 list	{}	[{"data":"S56P2","pattern":{}},{"data":"S56P1","pattern":{"a":"*","constructor":"*","d":"*"}},{"data":"S56P3","pattern":{"b":"*","constructor":"*"}},{"data":"S56P4","pattern":{"c":"toString","d":"2"}},{"data":"S56P5","pattern":{"constructor":"*","d":"10"}}]
-add	{"c":"toString","d":"2"}	null
+remove	{"c":"toString","d":"2"}
 find	{"a":"toString","b":"2","constructor":"1","d":"2"}	S56P1
 collect	{"a":"toString","b":"2","constructor":"1","d":"2"}	["S56P2","S56P1","S56P3"]
 find	{}	S56P2
@@ -3592,8 +3592,8 @@ get	{"a":"10","constructor":"10"}	null
 list	{"a":"2"}	[{"data":"S57P1","pattern":{"a":"2","constructor":"10"}}]
 list	{"a":"10","constructor":"toString"}	[{"data":"S57P2","pattern":{"a":"10","constructor":"toString"}}]
 list	{"a":"10","constructor":"toString"}	[{"data":"S57P2","pattern":{"a":"10","constructor":"toString"}}]
-add	{"a":"2","constructor":"10"}	null
-add	{"a":"2","constructor":"10"}	null
+remove	{"a":"2","constructor":"10"}
+remove	{"a":"2","constructor":"10"}
 find	{"a":"10","constructor":"toString"}	S57P2
 collect	{"a":"10","constructor":"toString"}	["S57P2"]
 find	{}	null
@@ -3718,7 +3718,7 @@ get	{}	null
 list	{"c":"toString"}	[{"data":"S59P2","pattern":{"a":"1","b":"10","c":"toString"}},{"data":"S59P1","pattern":{"c":"toString","d":"1"}}]
 list	{"a":"1","b":"10"}	[{"data":"S59P2","pattern":{"a":"1","b":"10","c":"toString"}}]
 list	{"a":"toString","c":"1"}	[]
-add	{"c":"toString","d":"1"}	null
+remove	{"c":"toString","d":"1"}
 find	{"c":"10","constructor":"1"}	null
 collect	{"c":"10","constructor":"1"}	[]
 find	{"a":"1","b":"10","c":"toString"}	S59P2
@@ -3849,7 +3849,7 @@ get	{}	S61P2
 list	{"":"toString","d":"*"}	[]
 list	{"b":"2"}	[{"data":"S61P3","pattern":{"b":"2"}}]
 list	{"b":"toString","constructor":"1"}	[]
-add	{"a":"1","c":"10","constructor":"*"}	null
+remove	{"a":"1","c":"10","constructor":"*"}
 find	{"a":"1","b":"2","c":"2","constructor":"2","d":"10"}	S61P1
 collect	{"a":"1","b":"2","c":"2","constructor":"2","d":"10"}	["S61P2","S61P3","S61P1","S61P4"]
 find	{"a":"1","b":"2","constructor":"2","d":"10"}	S61P3
@@ -3987,7 +3987,7 @@ list	{}	[{"data":"S63P1","pattern":{}},{"data":"S63P2","pattern":{"constructor":
 list	{}	[{"data":"S63P1","pattern":{}},{"data":"S63P2","pattern":{"constructor":"*","d":"toString"}},{"data":"S63P3","pattern":{"d":"toString"}}]
 list	{"c":"toString"}	[]
 remove	{"constructor":"*","d":"toString"}
-add	{}	null
+remove	{}
 find	{"a":"10","b":"1","c":"2","constructor":"2","d":"toString"}	S63P3
 collect	{"a":"10","b":"1","c":"2","constructor":"2","d":"toString"}	["S63P3"]
 find	{"a":"10","b":"2","c":"2","constructor":"2","d":"toString"}	S63P3
@@ -4246,7 +4246,7 @@ collectexact	{"b":"toString","c":"10","constructor":"10","d":"2"}	["S67P3","S67P
 list	{}	[{"data":"S67P3","pattern":{"b":"*","c":"10","constructor":"10","d":"*"}},{"data":"S67P4","pattern":{"b":"toString","c":"*","constructor":"*","d":"2"}},{"data":"S67P1","pattern":{"c":"10"}},{"data":"S67P2","pattern":{"c":"*"}}]
 list	{"c":"*"}	[{"data":"S67P3","pattern":{"b":"*","c":"10","constructor":"10","d":"*"}},{"data":"S67P4","pattern":{"b":"toString","c":"*","constructor":"*","d":"2"}},{"data":"S67P1","pattern":{"c":"10"}},{"data":"S67P2","pattern":{"c":"*"}}]
 list	{"c":"*"}	[{"data":"S67P3","pattern":{"b":"*","c":"10","constructor":"10","d":"*"}},{"data":"S67P4","pattern":{"b":"toString","c":"*","constructor":"*","d":"2"}},{"data":"S67P1","pattern":{"c":"10"}},{"data":"S67P2","pattern":{"c":"*"}}]
-add	{"c":"*"}	null
+remove	{"c":"*"}
 remove	{"b":"*","c":"10","constructor":"10","d":"*"}
 find	{"a":"2","b":"*","c":"10","constructor":"10","d":"10"}	S67P1
 collect	{"a":"2","b":"*","c":"10","constructor":"10","d":"10"}	["S67P1"]
@@ -4314,8 +4314,8 @@ collectexact	{"c":"toString","d":"1"}	["S68P1","S68P3"]
 list	{}	[{"data":"S68P2","pattern":{}},{"data":"S68P1","pattern":{"c":"*","d":"1"}},{"data":"S68P3","pattern":{"c":"toString","d":"*"}},{"data":"S68P5","pattern":{"b":"*","constructor":"*"}},{"data":"S68P4","pattern":{"c":"*"}}]
 list	{"c":"*","constructor":"toString"}	[]
 list	{"b":"*","constructor":"*"}	[{"data":"S68P5","pattern":{"b":"*","constructor":"*"}}]
-add	{"c":"*"}	null
-add	{}	null
+remove	{"c":"*"}
+remove	{}
 find	{}	null
 collect	{}	[]
 find	{"a":"1","b":"2","c":"toString","d":"1"}	S68P1
@@ -4383,7 +4383,7 @@ collectexact	{"a":"10","d":"toString"}	["S69P3","S69P2"]
 list	{"b":"*"}	[{"data":"S69P1","pattern":{"b":"*","c":"10"}}]
 list	{}	[{"data":"S69P3","pattern":{"a":"10","d":"toString"}},{"data":"S69P4","pattern":{"a":"*","constructor":"*"}},{"data":"S69P2","pattern":{"a":"*","d":"*"}},{"data":"S69P1","pattern":{"b":"*","c":"10"}},{"data":"S69P5","pattern":{"c":"*","d":"toString"}}]
 list	{"d":"*"}	[{"data":"S69P3","pattern":{"a":"10","d":"toString"}},{"data":"S69P2","pattern":{"a":"*","d":"*"}},{"data":"S69P5","pattern":{"c":"*","d":"toString"}}]
-add	{"a":"*","constructor":"*"}	null
+remove	{"a":"*","constructor":"*"}
 find	{"a":"10","d":"toString"}	S69P3
 collect	{"a":"10","d":"toString"}	["S69P3","S69P2"]
 find	{"a":"10","b":"10","c":"10","constructor":"1","d":"toString"}	S69P3
@@ -4598,8 +4598,8 @@ collectexact	{"b":"1","c":"10","d":"1"}	["S72P2","S72P1"]
 list	{"c":"10"}	[{"data":"S72P3","pattern":{"a":"toString","c":"10","d":"*"}},{"data":"S72P4","pattern":{"b":"1","c":"10","constructor":"1"}},{"data":"S72P2","pattern":{"b":"1","c":"10","d":"1"}}]
 list	{"b":"1","c":"*","d":"1"}	[{"data":"S72P2","pattern":{"b":"1","c":"10","d":"1"}},{"data":"S72P1","pattern":{"b":"1","c":"*","d":"1"}}]
 list	{"b":"1","c":"*","d":"1"}	[{"data":"S72P2","pattern":{"b":"1","c":"10","d":"1"}},{"data":"S72P1","pattern":{"b":"1","c":"*","d":"1"}}]
-add	{"b":"1","c":"10","constructor":"1"}	null
-add	{"c":"1","constructor":"*","d":"*"}	null
+remove	{"b":"1","c":"10","constructor":"1"}
+remove	{"c":"1","constructor":"*","d":"*"}
 find	{"a":"1","b":"1","c":"10","constructor":"1","d":"1"}	S72P2
 collect	{"a":"1","b":"1","c":"10","constructor":"1","d":"1"}	["S72P2","S72P1"]
 find	{"":"2","a":"10","c":"10","z":"2"}	null
@@ -4665,7 +4665,7 @@ collectexact	{"a":"1","b":"10","c":"10"}	["S73P1","S73P2"]
 list	{}	[{"data":"S73P4","pattern":{"a":"1","b":"*","constructor":"*","d":"*"}},{"data":"S73P1","pattern":{"a":"1","b":"10","c":"*"}},{"data":"S73P2","pattern":{"a":"*","b":"10","c":"*"}},{"data":"S73P3","pattern":{"c":"*"}}]
 list	{"a":"1","b":"10"}	[{"data":"S73P1","pattern":{"a":"1","b":"10","c":"*"}}]
 list	{}	[{"data":"S73P4","pattern":{"a":"1","b":"*","constructor":"*","d":"*"}},{"data":"S73P1","pattern":{"a":"1","b":"10","c":"*"}},{"data":"S73P2","pattern":{"a":"*","b":"10","c":"*"}},{"data":"S73P3","pattern":{"c":"*"}}]
-add	{"c":"*"}	null
+remove	{"c":"*"}
 find	{"a":"1","b":"10","c":"10","constructor":"2","d":"2"}	S73P4
 collect	{"a":"1","b":"10","c":"10","constructor":"2","d":"2"}	["S73P4","S73P1","S73P2"]
 find	{"a":"1","b":"10","constructor":"2","d":"2"}	S73P4
@@ -4815,7 +4815,7 @@ list	{"b":"*","constructor":"*"}	[{"data":"S75P5","pattern":{"b":"toString","con
 list	{"":"*","b":"10"}	[]
 list	{"b":"*","c":"toString","constructor":"1"}	[{"data":"S75P3","pattern":{"b":"*","c":"toString","constructor":"1"}}]
 remove	{"b":"10"}
-add	{"constructor":"toString"}	null
+remove	{"constructor":"toString"}
 find	{"b":"toString","constructor":"1"}	S75P5
 collect	{"b":"toString","constructor":"1"}	["S75P2","S75P6","S75P5","S75P1","S75P8"]
 find	{"b":"*","c":"toString","constructor":"1"}	S75P3
@@ -4888,7 +4888,7 @@ collectexact	{"d":"1"}	["S76P1","S76P2"]
 list	{}	[{"data":"S76P3","pattern":{"a":"*"}},{"data":"S76P6","pattern":{"b":"*","constructor":"2"}},{"data":"S76P5","pattern":{"c":"10"}},{"data":"S76P4","pattern":{"constructor":"2","d":"1"}},{"data":"S76P1","pattern":{"d":"1"}},{"data":"S76P2","pattern":{"d":"*"}}]
 list	{"d":"10"}	[]
 list	{"a":"toString"}	[]
-add	{"d":"*"}	null
+remove	{"d":"*"}
 remove	{"d":"1"}
 find	{"a":"10","b":"2","c":"10","constructor":"2","d":"1"}	S76P6
 collect	{"a":"10","b":"2","c":"10","constructor":"2","d":"1"}	["S76P3","S76P6","S76P5","S76P4"]
@@ -4961,7 +4961,7 @@ collectexact	{"b":"10","c":"10","constructor":"10"}	["S77P2","S77P4"]
 list	{"constructor":"10","d":"2"}	[{"data":"S77P1","pattern":{"constructor":"10","d":"2"}}]
 list	{}	[{"data":"S77P6","pattern":{"a":"toString","c":"*","d":"2"}},{"data":"S77P2","pattern":{"b":"10","c":"10","constructor":"10"}},{"data":"S77P3","pattern":{"b":"10","constructor":"*","d":"2"}},{"data":"S77P4","pattern":{"b":"*","c":"10","constructor":"10"}},{"data":"S77P1","pattern":{"constructor":"10","d":"2"}},{"data":"S77P5","pattern":{"constructor":"*","d":"*"}}]
 list	{}	[{"data":"S77P6","pattern":{"a":"toString","c":"*","d":"2"}},{"data":"S77P2","pattern":{"b":"10","c":"10","constructor":"10"}},{"data":"S77P3","pattern":{"b":"10","constructor":"*","d":"2"}},{"data":"S77P4","pattern":{"b":"*","c":"10","constructor":"10"}},{"data":"S77P1","pattern":{"constructor":"10","d":"2"}},{"data":"S77P5","pattern":{"constructor":"*","d":"*"}}]
-add	{"b":"*","c":"10","constructor":"10"}	null
+remove	{"b":"*","c":"10","constructor":"10"}
 find	{"b":"10","c":"10","constructor":"10"}	S77P2
 collect	{"b":"10","c":"10","constructor":"10"}	["S77P2"]
 find	{"b":"10"}	null
@@ -5030,7 +5030,7 @@ collectexact	{"constructor":"10"}	["S78P1","S78P4"]
 list	{"c":"1"}	[]
 list	{"constructor":"*","d":"1"}	[{"data":"S78P5","pattern":{"constructor":"*","d":"1"}}]
 list	{"c":"1","constructor":"10"}	[]
-add	{"constructor":"*"}	null
+remove	{"constructor":"*"}
 remove	{"d":"toString"}
 find	{"constructor":"10","d":"1"}	S78P5
 collect	{"constructor":"10","d":"1"}	["S78P2","S78P1","S78P5"]
@@ -5099,7 +5099,7 @@ list	{}	[{"data":"S79P3","pattern":{}},{"data":"S79P1","pattern":{"c":"2"}},{"da
 list	{}	[{"data":"S79P3","pattern":{}},{"data":"S79P1","pattern":{"c":"2"}},{"data":"S79P2","pattern":{"c":"*"}},{"data":"S79P4","pattern":{"d":"1"}}]
 list	{}	[{"data":"S79P3","pattern":{}},{"data":"S79P1","pattern":{"c":"2"}},{"data":"S79P2","pattern":{"c":"*"}},{"data":"S79P4","pattern":{"d":"1"}}]
 remove	{}
-add	{"c":"2"}	null
+remove	{"c":"2"}
 find	{"":"2","a":"toString","b":"2"}	null
 collect	{"":"2","a":"toString","b":"2"}	[]
 find	{"d":"toString"}	null
@@ -5308,8 +5308,8 @@ collectexact	{"a":"2"}	["S82P4","S82P5"]
 list	{"d":"10"}	[{"data":"S82P3","pattern":{"d":"10"}}]
 list	{"a":"2"}	[{"data":"S82P4","pattern":{"a":"2"}}]
 list	{"":"10","b":"*"}	[]
-add	{"b":"*"}	null
-add	{"a":"2"}	null
+remove	{"b":"*"}
+remove	{"a":"2"}
 find	{"d":"10"}	S82P3
 collect	{"d":"10"}	["S82P1","S82P3"]
 find	{"c":"toString","constructor":"toString"}	S82P6
@@ -5440,7 +5440,7 @@ get	{"c":"1","d":"1"}	S84P2
 list	{"b":"*","d":"*"}	[]
 list	{"a":"toString"}	[]
 list	{"a":"*","constructor":"*"}	[]
-add	{"a":"1","c":"*"}	null
+remove	{"a":"1","c":"*"}
 remove	{"a":"2","d":"toString"}
 find	{"a":"1","c":"toString"}	null
 collect	{"a":"1","c":"toString"}	[]
@@ -5712,7 +5712,7 @@ list	{}	[{"data":"S88P1","pattern":{"b":"1","constructor":"10"}},{"data":"S88P3"
 list	{}	[{"data":"S88P1","pattern":{"b":"1","constructor":"10"}},{"data":"S88P3","pattern":{"b":"*","constructor":"*"}},{"data":"S88P4","pattern":{"a":"*"}},{"data":"S88P7","pattern":{"a":"*","d":"toString"}},{"data":"S88P2","pattern":{"b":"1","d":"toString"}},{"data":"S88P5","pattern":{"c":"toString"}},{"data":"S88P6","pattern":{"c":"*"}}]
 list	{"constructor":"*"}	[{"data":"S88P1","pattern":{"b":"1","constructor":"10"}},{"data":"S88P3","pattern":{"b":"*","constructor":"*"}}]
 remove	{"a":"*"}
-add	{"a":"*"}	null
+remove	{"a":"*"}
 find	{"a":"2","b":"1","c":"toString","constructor":"10","d":"10"}	S88P1
 collect	{"a":"2","b":"1","c":"toString","constructor":"10","d":"10"}	["S88P1","S88P3","S88P5","S88P6"]
 find	{"a":"2","b":"1","c":"toString","d":"toString"}	S88P7
@@ -5784,7 +5784,7 @@ collectexact	{"d":"1"}	["S89P2","S89P4"]
 list	{"d":"*"}	[{"data":"S89P2","pattern":{"d":"1"}},{"data":"S89P4","pattern":{"d":"*"}}]
 list	{}	[{"data":"S89P1","pattern":{"b":"2"}},{"data":"S89P3","pattern":{"b":"*"}},{"data":"S89P5","pattern":{"c":"*"}},{"data":"S89P2","pattern":{"d":"1"}},{"data":"S89P4","pattern":{"d":"*"}}]
 list	{"constructor":"1","d":"*"}	[]
-add	{}	null
+remove	{}
 find	{"c":"2"}	S89P5
 collect	{"c":"2"}	["S89P5"]
 find	{"a":"1","b":"2","c":"2","constructor":"toString","d":"1"}	S89P1
@@ -5852,7 +5852,7 @@ list	{"a":"10","constructor":"1"}	[]
 list	{}	[{"data":"S90P4","pattern":{}},{"data":"S90P1","pattern":{"b":"toString","constructor":"2"}},{"data":"S90P3","pattern":{"b":"toString","constructor":"*"}},{"data":"S90P2","pattern":{"b":"*","c":"*"}}]
 list	{"c":"2"}	[]
 remove	{"b":"toString","constructor":"2"}
-add	{"b":"toString","constructor":"*"}	null
+remove	{"b":"toString","constructor":"*"}
 find	{"a":"1","b":"toString","c":"2","constructor":"2","d":"10"}	S90P2
 collect	{"a":"1","b":"toString","c":"2","constructor":"2","d":"10"}	["S90P4","S90P2"]
 find	{"a":"1","c":"10","constructor":"2","d":"10"}	S90P4
@@ -5985,8 +5985,8 @@ get	{"a":"2","b":"1","c":"1","constructor":"1"}	null
 list	{"b":"1","c":"1","d":"*"}	[{"data":"S92P5","pattern":{"b":"1","c":"1","constructor":"1","d":"*"}}]
 list	{}	[{"data":"S92P3","pattern":{}},{"data":"S92P2","pattern":{"a":"*","b":"1","constructor":"1","d":"toString"}},{"data":"S92P5","pattern":{"b":"1","c":"1","constructor":"1","d":"*"}},{"data":"S92P1","pattern":{"b":"1"}},{"data":"S92P6","pattern":{"c":"1","constructor":"*"}},{"data":"S92P4","pattern":{"constructor":"1"}}]
 list	{"a":"2"}	[]
-add	{"b":"1","c":"1","constructor":"1","d":"*"}	null
-add	{"b":"1","c":"1","constructor":"1","d":"*"}	null
+remove	{"b":"1","c":"1","constructor":"1","d":"*"}
+remove	{"b":"1","c":"1","constructor":"1","d":"*"}
 find	{"a":"2","b":"1","c":"1","d":"toString"}	S92P1
 collect	{"a":"2","b":"1","c":"1","d":"toString"}	["S92P3","S92P1"]
 find	{}	S92P3
@@ -6057,7 +6057,7 @@ list	{}	[{"data":"S93P1","pattern":{}},{"data":"S93P2","pattern":{"b":"1","c":"t
 list	{"c":"toString"}	[{"data":"S93P2","pattern":{"b":"1","c":"toString","d":"toString"}},{"data":"S93P4","pattern":{"c":"toString"}}]
 list	{}	[{"data":"S93P1","pattern":{}},{"data":"S93P2","pattern":{"b":"1","c":"toString","d":"toString"}},{"data":"S93P4","pattern":{"c":"toString"}},{"data":"S93P6","pattern":{"constructor":"10"}},{"data":"S93P3","pattern":{"constructor":"*"}},{"data":"S93P5","pattern":{"d":"toString"}}]
 remove	{}
-add	{"a":"*"}	null
+remove	{"a":"*"}
 find	{"d":"toString"}	S93P5
 collect	{"d":"toString"}	["S93P5"]
 find	{"d":"*"}	null
@@ -6126,7 +6126,7 @@ collectexact	{"c":"toString","constructor":"toString","d":"2"}	["S94P1","S94P2"]
 list	{"a":"10","constructor":"2"}	[]
 list	{"a":"*","b":"toString"}	[{"data":"S94P3","pattern":{"a":"*","b":"toString","constructor":"toString"}}]
 list	{}	[{"data":"S94P4","pattern":{"d":"2"}},{"data":"S94P1","pattern":{"c":"toString","constructor":"toString","d":"2"}},{"data":"S94P2","pattern":{"c":"*","constructor":"*","d":"*"}},{"data":"S94P3","pattern":{"a":"*","b":"toString","constructor":"toString"}},{"data":"S94P5","pattern":{"constructor":"toString"}}]
-add	{"constructor":"toString"}	null
+remove	{"constructor":"toString"}
 find	{"a":"2","b":"toString","c":"toString","constructor":"toString","d":"2"}	S94P1
 collect	{"a":"2","b":"toString","c":"toString","constructor":"toString","d":"2"}	["S94P4","S94P1","S94P2","S94P3"]
 find	{"d":"2"}	S94P4
@@ -6197,7 +6197,7 @@ collectexact	{"constructor":"1","d":"toString"}	["S95P6","S95P4"]
 list	{}	[{"data":"S95P3","pattern":{"a":"2","c":"toString"}},{"data":"S95P5","pattern":{"a":"2","d":"toString"}},{"data":"S95P1","pattern":{"a":"*","c":"toString"}},{"data":"S95P2","pattern":{"b":"2","c":"*"}},{"data":"S95P6","pattern":{"constructor":"1","d":"*"}},{"data":"S95P4","pattern":{"constructor":"*","d":"*"}}]
 list	{"a":"*"}	[{"data":"S95P3","pattern":{"a":"2","c":"toString"}},{"data":"S95P5","pattern":{"a":"2","d":"toString"}},{"data":"S95P1","pattern":{"a":"*","c":"toString"}}]
 list	{}	[{"data":"S95P3","pattern":{"a":"2","c":"toString"}},{"data":"S95P5","pattern":{"a":"2","d":"toString"}},{"data":"S95P1","pattern":{"a":"*","c":"toString"}},{"data":"S95P2","pattern":{"b":"2","c":"*"}},{"data":"S95P6","pattern":{"constructor":"1","d":"*"}},{"data":"S95P4","pattern":{"constructor":"*","d":"*"}}]
-add	{"a":"*","c":"toString"}	null
+remove	{"a":"*","c":"toString"}
 remove	{"a":"*","c":"toString"}
 find	{"constructor":"1","d":"toString"}	S95P6
 collect	{"constructor":"1","d":"toString"}	["S95P6","S95P4"]
@@ -6266,7 +6266,7 @@ collectexact	{"c":"2"}	["S96P1","S96P3"]
 list	{"d":"*"}	[{"data":"S96P4","pattern":{"constructor":"2","d":"10"}},{"data":"S96P2","pattern":{"a":"10","d":"*"}}]
 list	{"b":"2","constructor":"10"}	[]
 list	{"c":"10","d":"1"}	[]
-add	{"a":"10","d":"*"}	null
+remove	{"a":"10","d":"*"}
 find	{"a":"10","d":"10"}	null
 collect	{"a":"10","d":"10"}	[]
 find	{"a":"10","b":"2","c":"2","constructor":"2","d":"10"}	S96P4

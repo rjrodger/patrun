@@ -59,7 +59,7 @@ add	{"a":"1"}	A1
 add	{"a":"1","b":"2"}	A1B2
 add	{"c":"3"}	C3
 remove	{"a":"1"}
-add	{"c":"3"}	null
+remove	{"c":"3"}
 get	{"a":"1"}	null
 get	{"c":"3"}	null
 get	{"a":"1","b":"2"}	A1B2

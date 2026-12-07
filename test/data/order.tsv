@@ -124,7 +124,7 @@ add	{"a":"1","srv":"x"}	A-SRV
 add	{"srv":"x"}	SRV
 remove	{"srv":"x","a":"1"}
 find	{"a":"1","srv":"x"}	SRV
-add	{"srv":"x"}	null
+remove	{"srv":"x"}
 find	{"a":"1","srv":"x"}	null
 remove	{"a":"1"}
 list	{}	[]
