@@ -68,3 +68,9 @@ what are your recommendations specifically in list form
 ```
 do 1-11; 12,13,14,15,16,17,18,19,20,21,22,23; no panics in Go, always errors (api change is allowed), since this a foundational component; remove Gex exports now, since this is a breaking update anyway; 26,27,28,29; file the items for seneca as github issues; use opus subagents; go for speed, only ask me for needed rulings; you can pr and merge
 ```
+
+## 2026-12-07 16:14 UTC, Claude Code, session_01U3n7wVLqJHc2m1dh3Fqswp
+
+```
+status?
+```
