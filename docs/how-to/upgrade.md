@@ -4,7 +4,7 @@ description: Move a program from patrun 9 to patrun 10, and from the Go module 0
 order: 6
 group: Using it in a program
 ---
-Use this to move a program from version 9 of the npm package to version 10.0.0, or from version 0.4 of the Go module to 0.5.0. Both are breaking releases. The answers a router gives are the same, and the calls that ask for them change. Work down each list. Most of the old calls throw a `TypeError` in version 10, so a run of your tests finds them. The message for a removed flag names the method to call.
+Use this to move a program from version 9 of the npm package to version 10.0.0, or from version 0.4 of the Go module to 0.5.0. Both are breaking releases. For every call that still works, `find` gives the same answer, and the calls that ask for other answers change. Work down each list. Most of the old calls throw a `TypeError` in version 10, so a run of your tests finds them. The message for a removed flag names the method to call.
 
 ## The flags of find, list, and toString
 
@@ -19,8 +19,8 @@ Each flag has a method of its own:
 | `list(part, true)` | `listExact(part)` |
 | `toString(true)` | `toTree()` |
 | `toString(f, true)` | `toTree(f)` |
-| `inspect()` | `toString()` |
-| `top()` | `toTree()` to read the tree, or `list()` for the patterns |
+| `inspect()` | `toString()`, or `console.log(router)`, which shows the same text |
+| `top()` | nothing gives out the tree: `list()` for the patterns, or `toTree()` to show the tree |
 
 `find` takes a query and nothing else:
 
@@ -36,7 +36,9 @@ pm.find({ a: 1 }, true) // throws TypeError
 
 Only the boolean `true` after a query throws, so `queries.map(pm.find)` still works.
 
-`toString()` gives its lines in the order of `list()`. Version 9 sorted the values as text, so a program that compares the text of a router with text it saved before sees `a=9` before `a=10` in version 10.
+`toString()` gives its lines in the order of `list()`. Version 9 sorted the values as text, so it wrote `a=10` before `a=9`. Version 10 writes `a=9` first, so text saved from version 9 can differ from the text of the same router in version 10.
+
+The other methods do not call the router's `find`. A program that replaced `router.find` to change what `findExact` or `collect` gave must change each of them in its own code.
 
 ## Adding and clearing a pattern
 
@@ -81,7 +83,7 @@ patrun({ glob: true }) // throws TypeError
 patrun({ gex: true }).add({ a: 'x*' }, 'X').find({ a: 'xyz' }) // → 'X'
 ```
 
-`gex` and `interval` also take an array of keys, to give the matcher to those keys only.
+An option whose value is `undefined` or `null` counts as not given. `gex` and `interval` also take an array of keys, to give the matcher to those keys only.
 
 ## The customiser
 
@@ -111,7 +113,7 @@ const query = { role: 'admin', name: 'Aoife' }
 pm.find(query)(query) // → 'welcome, Aoife'
 ```
 
-A customiser that kept several pieces of data for one pattern becomes an array stored as the data, which you change with `get` and `add`.
+A customiser that kept several pieces of data for one pattern becomes an array stored as the data, which you change with `get` and `add`. An entry that `list` gives has no `find` member.
 
 ## The `Gex` export
 
@@ -135,7 +137,7 @@ Gex('x*').match('xyz') // → true
 
 ## The types
 
-`Data` defaults to `unknown` in place of `any`, so a router made with no type gives data the compiler makes you check. Give the type of the data, as `patrun<number>()`, to keep the calls typed as they were. The type parameter `Found` is gone from every type, and so are the customiser's types `PatrunCustomizer`, `PatrunFind`, and `PatrunRemove`. The type of the data that `add` takes does not include `null` or `undefined`. The [types reference](/reference/typescript.html) lists each type.
+`Data` defaults to `unknown` in place of `any`, so a router made with no type gives data the compiler makes you check. Give the type of the data, as `patrun<number>()`, to keep the calls typed as they were. The type parameter `Found` is gone from every type, and so are the customiser's types `PatrunCustomizer`, `PatrunFind`, and `PatrunRemove`. The type of the data that `add` takes does not include `null` or `undefined`. The type of a pattern does not allow a value of `null` or `undefined`, or a symbol key. The [types reference](/reference/typescript.html) lists each type.
 
 ## In Go
 
@@ -143,19 +145,23 @@ The Go module 0.5.0 has a generic router, errors in place of panics, and data of
 
 | Version 0.4 | Version 0.5 |
 |---|---|
-| `*patrun.Patrun`, `patrun.Router` | `*patrun.Router[T]` |
+| `*patrun.Patrun`, `*patrun.Router` | `*patrun.Router[T]` |
+| `patrun.ListEntry`, `patrun.Entry` | `patrun.Entry[T]`, with JSON tags `pattern` and `data` |
 | `patrun.New()` | `patrun.New[T]()` |
 | `patrun.New(opts)` | `patrun.NewWith[T](opts)`, which returns an error |
 | `Add(p, s("A"))`, data a `*string` | `Add(p, "A")`, data a `T`, held by value |
-| `Add(p, nil)` to clear | `Remove(p)`, which returns whether it cleared data |
+| `Add(p, nil)` to clear | `Remove(p)` |
+| `Remove(p)` returns nothing | `Remove(p)` returns `(bool, error)`: whether it cleared data |
 | `Add` returns the router | `Add` returns an error |
 | `Find` gives a `*string` | `Find` gives a `T`, the zero value when nothing matches |
-| `Get` gives `(*string, bool)` | `Get` gives `(T, bool, error)` |
+| `Get` gives `(*string, bool)`, and `nil` and `false` for a nil pattern or an empty key | `Get` gives `(T, bool, error)`, and an error for a nil pattern or an empty key |
 | `Collect` gives `[]string` | `Collect` gives `[]T` |
-| `List` gives `[]ListEntry` | `List` gives `([]Entry[T], error)` |
-| a panic for a pattern `Add` cannot take | an error that `errors.Is` tests |
+| `List` gives `[]ListEntry`, and no entries for a part with an empty key | `List` gives `([]Entry[T], error)`, and an error for a part with an empty key |
+| a panic in `Add` and `Remove` for a pattern they cannot take | an error that `errors.Is` tests |
 | `ToJSON()`, the tree as JSON | `json.Marshal(router)`, the entries |
-| `Top()` | `List(nil)` for the patterns |
+| `json.Marshal(router)` gives `{}` | `json.Marshal(router)` gives the entries, and `json.Unmarshal` reads them |
+| `Top()` | nothing gives out the tree: `List(nil)` for the patterns |
+| `String()` sorts values as text | `String()` in the order of `List` |
 | `Matcher`, `MatchValue`, `GexMatcher`, `IntervalMatcher` | not exported: use the options |
 
 A program in 0.5.0, which panics if `Add` returns an error, since its pattern is fixed in the program and an error is a bug:
@@ -173,7 +179,7 @@ pm.Remove(map[string]string{"a": "1"}) // → true
 pm.Find(map[string]string{"a": "1"})   // → not found
 ```
 
-The zero value of `Router[T]` is an empty router, ready to use. To keep shared data, as a `*string` gave, make `T` a pointer type. `Options` has `GexKeys` and `IntervalKeys`, to give a matcher to only some keys.
+The zero value of `Router[T]` is an empty router, ready to use. To keep shared data, as a `*string` gave, make `T` a pointer type. `Options` has `GexKeys` and `IntervalKeys`, to give a matcher to only some keys. A glob too large to compile is held as an exact value, where `Add` panicked.
 
 ## What to watch for
 

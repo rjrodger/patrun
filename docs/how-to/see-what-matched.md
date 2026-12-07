@@ -57,6 +57,6 @@ pm.Collect(map[string]string{"a": "1", "b": "1"}) // → ["ROOT", "A", "AB", "B"
 
 ## What to watch for
 
-When no pattern matches, `matches` gives an empty array, and `Matches` a slice with no entries. Each entry is a copy, and the values of its pattern are strings, as `list` gives them. Changing an entry does not change the router.
+When no pattern matches, `matches` gives an empty array, and `Matches` gives `nil`. Each entry is a copy, and the values of its pattern are strings, as `list` gives them. Changing an entry does not change the router.
 
 The data of `matches` is the data of `collect`, in another order. To layer data from the general to the special, use `collect`, as [Collect every match](/how-to/collect-matches.html) shows. The order of the matches is stated in [How a match is chosen](/reference/matching.html).

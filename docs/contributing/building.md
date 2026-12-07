@@ -10,9 +10,11 @@ make build
 make test
 ```
 
-`make install` runs `npm ci` in `ts/`. `make test` runs `npm test` in
-`ts/`, which checks the types and runs the tests under `ts/test/`, and
-`go test` in `go/`. The rows in the top-level `test/data/` are shared by
+`make install` runs `npm ci` in `ts/`. `make build` runs `tsc` in
+`ts/`, which writes `ts/dist/`, and `go build` in `go/`. `make test`
+runs `npm test` in `ts/`, which compiles the type tests in
+`ts/test/types/` and runs the tests `ts/test/*.test.js`, and `go test`
+in `go/`. The rows in the top-level `test/data/` are shared by
 both ports, so a change of behaviour is a change to a row both must
 pass.
 

@@ -42,7 +42,7 @@ plain.find({ a: 1, b: 'xyz' }) // → 'A'
 
 ## In Go
 
-`json.Marshal` writes a router as the same JSON, and `json.Unmarshal` reads it into a router. The options and patterns are fixed in the program, so an error from `NewWith` or `Add` is a bug, and the example panics on one:
+`json.Marshal` writes a router as the same array of entries, in the order of `List`, and `json.Unmarshal` reads it into a router. The options and patterns are fixed in the program, so an error from `NewWith` or `Add` is a bug, and the example panics on one:
 
 ```go
 opts := patrun.Options{Gex: true}
@@ -76,12 +76,21 @@ loaded.Find(map[string]string{"a": "1", "b": "xyz"}) // → "AX"
 <!-- test: after -->
 ```go
 bad := []byte(`[{"pattern":{"":"1"},"data":"E"}]`)
-json.Unmarshal(bad, loaded) != nil                   // → true
-loaded.Find(map[string]string{"a": "1", "b": "xyz"}) // → "AX"
+errors.Is(json.Unmarshal(bad, loaded), patrun.ErrEmptyKey) // → true
+loaded.Find(map[string]string{"a": "1", "b": "xyz"})       // → "AX"
 ```
+
+`UnmarshalJSON` reads the text by these rules:
+
+- The JSON `null` changes nothing.
+- An entry whose pattern is missing or `null` is refused with `ErrNilPattern`, and a key that is the empty string with `ErrEmptyKey`.
+- An entry with no `data` member is refused with `ErrNoData`. The data `null` is read as the zero value of `T`.
+- Text that is not an array of entries is refused with the error of `encoding/json`, wrapped with the name of the method.
 
 ## What to watch for
 
 The data must be something JSON can hold. A function, a `Map`, or a class instance does not come back as it went in. In Go, the type of the data must be one that `encoding/json` reads and writes.
+
+The two ports write the same entries, and either can read what the other writes. The bytes can differ: `encoding/json` writes `<`, `>`, and `&` inside a string as `\u003c`, `\u003e`, and `\u0026`, so a pattern with the interval `>5` is written as `\u003e5` in Go. Both mean the same string.
 
 In JavaScript, `add` throws on the first entry it refuses, and the entries added before it stay in the router. Load into a new router, and use it only when every entry is in. [Handle a pattern that is refused](/how-to/handle-refused-patterns.html) says what `add` refuses.
