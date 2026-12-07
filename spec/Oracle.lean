@@ -9,14 +9,19 @@ definition says, against the rows that both ports share.
 
 * `oracle check DIR` reads every `.tsv` file in `DIR`, as the ports'
   runners do, and checks each `find`, `findexact`, `collect`,
-  `collectexact`, `list` and `get` row against the definition, for the
-  key order that the section's options give. A `refuse` row is an add that both
-  ports must refuse: it checks that the definition cannot take the
-  pattern either, and that every `add` and `remove` row has a pattern it
-  can take. Sections that turn on intervals, or that turn on gex and add
-  a glob, are outside the definition and are skipped. A lone star is not
-  a glob, so a gex section whose only special value is the star is
-  checked. It fails if any row disagrees.
+  `collectexact`, `matches`, `list`, `listexact` and `get` row against
+  the definition, for the key order that the section's options give,
+  and each `remove` row that gives an answer, whether the pattern held
+  data. A `refuse` row is an add that both ports must refuse: it checks
+  that the definition cannot take the pattern either, and that every
+  `add` and `remove` row has a pattern it can take. Sections that turn
+  on intervals, or that turn on gex and add a glob, are outside the
+  definition and are skipped, whether the matcher is on for every key or
+  for the keys it names. A lone star is not a glob, so a gex section
+  whose only special value is the star is checked. `string` rows, the
+  text of a router, are outside the definition too. It fails if any row
+  disagrees, if an `add` row has no data or `null`, which both ports
+  refuse, and on an operation that it does not know.
 * `oracle rows` prints rows that the definition generates, for
   `test/data/spec.tsv`, which both ports then run as they run every file
   there. Every other section runs with gex on, where the star must mean
@@ -70,7 +75,8 @@ def rowPairs (row : Row) : List (Key × Value) :=
   | .error _ => []
 
 /-- What a `clear` row's options give the section after it: the matchers
-they turn on, and the key order. -/
+they turn on, for every key or for the keys they name, and the key
+order. -/
 structure Opts where
   gex : Bool := false
   interval : Bool := false
@@ -79,8 +85,11 @@ structure Opts where
 def optsOf (row : Row) : Opts :=
   match row.extra.map Json.parse with
   | some (.ok opts) =>
+    -- A matcher is on for every key with `true`, and for the keys it
+    -- names with an array of them.
     let on (name : String) := match opts.getObjVal? name with
       | .ok (.bool b) => b
+      | .ok (.arr _) => true
       | _ => false
     let order := match opts.getObjVal? "order" with
       | .ok (.arr ks) => ks.toList.map fun k => match k with
@@ -135,12 +144,45 @@ def listJson (es : List (Entry String)) : String :=
   (Json.arr (es.map fun (p, d) =>
     Json.mkObj [("pattern", patternJson p), ("data", Json.str d)]).toArray).compress
 
-/-- The data of an `add` row: `null` adds no data. -/
+/-- The data of an `add` or `refuse` row: `null` is no data. An `add` row
+with no data is an error that `rowProblem` reports. -/
 def addData (row : Row) : Option String :=
   match row.data with
   | some "null" => none
   | some d => some d
   | none => none
+
+/-- The expected answer of a row whose answer is not data: in the third
+column, where `list` has it, or else in the fourth. -/
+def expected (row : Row) : Option String :=
+  match row.data with
+  | some d => if d.trimAscii.isEmpty then row.extra else some d
+  | none => row.extra
+
+/-- The expected answer of a `remove` row, if it has one: in the fourth
+column, or else in the third. -/
+def expectedRemove (row : Row) : Option String :=
+  match row.extra with
+  | some d => if d.trimAscii.isEmpty then row.data else some d
+  | none => match row.data with
+    | some d => if d.trimAscii.isEmpty then none else some d
+    | none => none
+
+/-- The operations a row can have. `clear` starts a section, and
+`string`, the text of a router, is outside the definition. -/
+def knownOps : List String :=
+  ["add", "refuse", "remove", "find", "findexact", "collect", "collectexact",
+    "list", "listexact", "matches", "get", "string", "clear"]
+
+/-- What is wrong with a row whatever its section: an operation that no
+runner knows, or an `add` with no data or with `null`, which both ports
+refuse. -/
+def rowProblem (file : String) (row : Row) : Option String :=
+  let at_ := s!"{file}:{row.line}: {row.op} {row.pat}"
+  if !knownOps.contains row.op then some s!"{at_}: unknown operation"
+  else if row.op == "add" && (row.data.isNone || row.data == some "null") then
+    some s!"{at_}: an add must have data: remove clears a pattern"
+  else none
 
 /-- The expected answer of a `list` row, read back into patterns that
 are canonical for the section's key order. -/
@@ -179,6 +221,17 @@ def checkSection (file : String) (order : KeyOrder) (rows : List Row) :
     | "remove" =>
       if !keyed pairs then
         bad := bad ++ [s!"{at_}: the definition cannot take this pattern"]
+      -- A row with an expected answer checks it: whether the pattern held
+      -- data. A row without one only removes.
+      match expectedRemove row with
+      | some want =>
+        checked := checked + 1
+        let got := toString (r.held pairs)
+        if want != "true" && want != "false" then
+          bad := bad ++ [s!"{at_}: unreadable expectation: {want}"]
+        else if got != want then
+          bad := bad ++ [s!"{at_}: expected {want}, definition {got}"]
+      | none => pure ()
       r := r.remove pairs
     | "refuse" =>
       checked := checked + 1
@@ -220,11 +273,29 @@ def checkSection (file : String) (order : KeyOrder) (rows : List Row) :
         if got != want then
           bad := bad ++ [s!"{at_}: expected {listJson want}, definition {listJson got}"]
       | .error e => bad := bad ++ [s!"{at_}: unreadable expectation: {e}"]
+    | "listexact" =>
+      checked := checked + 1
+      let got := r.listExact pairs
+      match expectedList order ((expected row).getD "[]") with
+      | .ok want =>
+        if got != want then
+          bad := bad ++ [s!"{at_}: expected {listJson want}, definition {listJson got}"]
+      | .error e => bad := bad ++ [s!"{at_}: unreadable expectation: {e}"]
+    | "matches" =>
+      checked := checked + 1
+      let got := r.matches (queryOf pairs)
+      match expectedList order ((expected row).getD "[]") with
+      | .ok want =>
+        if got != want then
+          bad := bad ++ [s!"{at_}: expected {listJson want}, definition {listJson got}"]
+      | .error e => bad := bad ++ [s!"{at_}: unreadable expectation: {e}"]
     | "get" =>
       checked := checked + 1
       let got := showData (r.get pairs)
       let want := row.data.getD "null"
       if got != want then bad := bad ++ [s!"{at_}: expected {want}, definition {got}"]
+    -- `string` rows are outside the definition, and `rowProblem` reports
+    -- an operation that no runner knows.
     | _ => pure ()
   return (bad, checked)
 
@@ -235,7 +306,11 @@ def check (dir : System.FilePath) : IO UInt32 := do
   let mut failures := 0
   for name in files do
     let text ← IO.FS.readFile (dir / name)
-    let secs := sections (readRows text)
+    let all := readRows text
+    for b in all.filterMap (rowProblem name) do
+      IO.eprintln b
+      failures := failures + 1
+    let secs := sections all
     let mut checked := 0
     let mut skipped := 0
     for (opts, rows) in secs do
@@ -247,7 +322,9 @@ def check (dir : System.FilePath) : IO UInt32 := do
         for b in bad do
           IO.eprintln b
         failures := failures + bad.length
-    IO.println s!"{name}: {checked} rows checked, {skipped} sections with globs or intervals skipped"
+    let strings := (all.filter (·.op == "string")).length
+    let stringNote := if strings == 0 then "" else s!", {strings} string rows skipped"
+    IO.println s!"{name}: {checked} rows checked, {skipped} sections with globs or intervals skipped{stringNote}"
   if failures == 0 then
     IO.println "every row agrees with the definition"
     return 0
@@ -433,12 +510,18 @@ def genSection (id : Nat) (order : KeyOrder) (compete : Bool) : Gen (List String
       row "findexact" (canon q) (showData (r.findExact q)),
       row "collect" (canon q) (collectJson (r.collect (queryOf q))),
       row "collectexact" (canon q) (collectJson (r.collectExact q)),
+      -- The patterns that collect gives, with their data, most specific
+      -- first.
+      row "matches" (canon q) (listJson (r.matches (queryOf q))),
       -- The same pairs as a pattern: get asks for that pattern itself,
       -- and a star among them for the pattern that has the star.
       row "get" (canon q) (showData (r.get q))]
   -- Where several patterns have the same keys, findExact must choose
   -- among them for the base's pairs at those keys.
+  -- The base matches every pattern of its section, and matches gives
+  -- them all in the order by which find chooses.
   if compete then
+    out := out ++ [row "matches" (canon base) (listJson (r.matches (queryOf base)))]
     for ks in (pats.map (·.keys)).eraseDups do
       if (pats.filter (·.keys == ks)).length > 1 then
         let q := base.filter fun (k, _) => ks.contains k
@@ -450,23 +533,27 @@ def genSection (id : Nat) (order : KeyOrder) (compete : Bool) : Gen (List String
       | _ => do
         let p ← pick pats
         pure (p.take (← below (p.length + 1)))
-    out := out ++ [row "list" (canon part) (listJson (r.list part))]
-  -- Patterns are left holding nothing in both ways, by remove and by an add
-  -- with no data. One time in three the pattern is drawn afresh, so that
-  -- it may never have been added, and then nothing changes.
+    out := out ++ [row "list" (canon part) (listJson (r.list part)),
+      row "listexact" (canon part) (listJson (r.listExact part))]
+  -- Patterns are left holding nothing by remove, which answers whether
+  -- the pattern held data. One time in three the pattern is drawn afresh,
+  -- so that it may never have been added, and then nothing changes and
+  -- remove answers false.
   for _ in List.range (1 + (← below 2)) do
     let p ← match ← below 3 with
       | 0 => pure (canon (← somePairs keys patVals (← below 4)))
       | _ => pick pats
+    let held := r.held p
     r := r.remove p
-    if (← below 2) == 0 then
-      out := out ++ [s!"remove\t{(patternJson p).compress}"]
-    else
-      out := out ++ [row "add" p "null"]
+    -- This draw chose, once, between remove and an add with no data. It is
+    -- kept so that the rows after it are drawn as they were.
+    let _ ← below 2
+    out := out ++ [s!"remove\t{(patternJson p).compress}\t\t{held}"]
   for _ in List.range 4 do
     let q ← query pats
     out := out ++ [row "find" (canon q) (showData (r.find (queryOf q))),
-      row "collect" (canon q) (collectJson (r.collect (queryOf q)))]
+      row "collect" (canon q) (collectJson (r.collect (queryOf q))),
+      row "matches" (canon q) (listJson (r.matches (queryOf q)))]
   out := out ++ [row "list" [] (listJson (r.list []))]
   -- Every pattern that was added, now that some hold nothing. These rows
   -- draw nothing, so the rows before and after them are as they were.
@@ -485,6 +572,7 @@ def rows : IO UInt32 := do
   IO.println "# every file here. The definition covers exact values and the"
   IO.println "# star. Every other section runs with gex on, where the star"
   IO.println "# must mean the same. A refuse row is an add that must be refused."
+  IO.println "# A remove row gives, in its fourth column, whether the pattern held data."
   IO.println s!"# Sections {plainSections + 1} to {allSections} take their patterns from the pairs of one"
   IO.println "# query, so that many patterns match it and the order of find must"
   IO.println "# choose. Most of them run with a key order, which is among the"
