@@ -140,9 +140,9 @@ section
 
 variable {α : Type}
 
-/-- `add` stores data at a pattern. Adding no data, as `null` in
-TypeScript or `nil` in Go, leaves the pattern holding nothing, which is
-also what `remove` does. -/
+/-- `add` stores data at a pattern. With no data it leaves the pattern
+holding nothing, which is what `remove` does: neither port can add a
+pattern with no data. -/
 def Table.add (t : Table α) (p : Pattern) (d : Option α) : Table α :=
   fun p' => if p' = p then d else t p'
 

@@ -830,8 +830,7 @@ theorem listExact_spec {r : Router α} (hr : r.Valid) (part : Pattern) :
 
 /-- get: the data held at the canonical pattern of some pairs. Pairs that
 cannot make a pattern, as one of them has the empty string for its key,
-hold nothing: both ports answer that there is no data, and raise no
-error. -/
+hold nothing; both ports refuse them with an error. -/
 def get (r : Router α) (pairs : List (Key × Value)) : Option α :=
   if keyed pairs then r.table (canon r.order pairs) else none
 
