@@ -1,10 +1,6 @@
 /* Copyright (c) 2013-2022 Richard Rodger, MIT License */
 
-// TODO: matchers should accept string[] of key names - only operate on these keys
-
 // TODO: expose walk as method for general purpose
-
-import { Gex } from 'gex'
 
 import {
   Matcher,
@@ -16,9 +12,8 @@ import {
 } from './lib/matchers'
 
 // A value of a pattern: a string, a number or a boolean. A number or a
-// boolean is stored as the string it converts to. A key whose value is
-// null or undefined is left out of the pattern.
-type PatrunValue = string | number | boolean | null | undefined
+// boolean is stored as the string it converts to.
+type PatrunValue = string | number | boolean
 
 // A pattern, and the partial pattern that list takes: a map of keys to
 // values.
@@ -27,9 +22,16 @@ type PatrunPattern = { [key: string]: PatrunValue }
 // What an object of type P must be to be given as a pattern: each of its
 // members a value. So an object typed by an interface is a pattern, as
 // one written as a literal is, and an array, or an object with an array or
-// another object for a value, is not.
+// another object for a value, is not. A member that is written with no
+// value, undefined or null, is not a value, and a symbol is not a key. An
+// optional member may be left out. The keys are remapped to themselves so
+// that an array is mapped as an object, and is not a pattern.
 type PatrunPatternOf<P> = {
-  [K in keyof P as Exclude<K, symbol>]?: PatrunValue
+  [K in keyof P as K]: K extends symbol
+    ? never
+    : P[K] extends PatrunValue
+      ? P[K]
+      : PatrunValue
 }
 
 // What find is asked about: a map. Its pairs are its own keys that have a
@@ -42,145 +44,100 @@ type PatrunQuery = { [key: string]: any }
 /** @deprecated Use `PatrunQuery`. */
 type PatrunSubject = PatrunQuery
 
-// The options of a router.
+// The options of a router. An option whose value is undefined or null is
+// not given.
 interface PatrunOptions {
-  // Match values that have a * or a ? in them as globs.
-  gex?: boolean
+  // Match values that have a * or a ? in them as globs: at every key, or
+  // at the keys named.
+  gex?: boolean | readonly string[] | null
 
-  // Match values such as >10 or [10,20] as intervals of numbers.
-  interval?: boolean
+  // Match values such as >10 or [10,20] as intervals of numbers: at every
+  // key, or at the keys named.
+  interval?: boolean | readonly string[] | null
 
   // The keys that come first in the router's key order, in the order
   // given. Every other key comes after them, in alphabetical order.
-  order?: readonly string[]
+  order?: readonly string[] | null
 }
 
-// What a customizer may give for a pattern: a function that find calls
-// with the query and the pattern's data, and whose result find answers,
-// and a function that remove asks whether the data is to go.
-type PatrunFind<Data = any, Found = Data> = (
-  this: PatrunRouter<Data, Found>,
-  query: PatrunQuery,
-  data: Data,
-) => Found
-
-type PatrunRemove<Data = any> = (
-  pattern: PatrunPattern,
-  data: Data,
-) => boolean | void
-
-// A customizer: a function that add calls with each pattern, which it may
-// change, and its data, which is null or undefined when add is given none.
-// It may have the options as its own members.
-type PatrunCustomizer<Data = any, Found = Data> = ((
-  this: PatrunRouter<Data, Found>,
-  pattern: { [key: string]: any },
-  data: Data | null | undefined,
-) =>
-  | void
-  | PatrunFind<Data, Found>
-  | { find?: PatrunFind<Data, Found>; remove?: PatrunRemove<Data> }) &
-  PatrunOptions
-
-// One of the patterns that list gives: the pattern as it is stored, its
-// values as strings, with its data and, if a customizer gave one, the
-// function that find calls.
-interface PatrunEntry<Data = any, Found = Data> {
+// One of the patterns that list and matches give: the pattern as it is
+// stored, its values as strings, with its data.
+interface PatrunEntry<Data = unknown> {
   pattern: { [key: string]: string }
   data: Data
-  find?: PatrunFind<Data, Found>
 }
 
-// A router. Data is what a pattern holds. Found is what find answers,
-// which is the data unless a customizer's function answers otherwise.
-interface PatrunRouter<Data = any, Found = Data> {
-  // Store data at a pattern. With no data, null or undefined, the pattern
-  // is left holding nothing.
-  add<P extends object & PatrunPatternOf<P>>(
-    pattern: P,
-    data?: Data | null,
-  ): this
+// A router. Data is what a pattern holds.
+interface PatrunRouter<Data = unknown> {
+  // Store data at a pattern. The data must be given: remove clears a
+  // pattern.
+  add<P extends object & PatrunPatternOf<P>>(pattern: P, data: Data & {}): this
 
   // The data of the most specific pattern that matches the query, or
-  // null. With exact, the pattern must have every pair of the query.
-  find(
-    query: PatrunQuery,
-    exact?: boolean | null,
-    collect?: false | null,
-  ): Found | null
-
-  // With collect, the data of every pattern that matches.
-  find(
-    query: PatrunQuery,
-    exact: boolean | null | undefined,
-    collect: true,
-  ): Data[]
-
-  find(
-    query: PatrunQuery,
-    exact: boolean | null | undefined,
-    collect: boolean,
-  ): Found | null | Data[]
+  // null.
+  find(query: PatrunQuery): Data | null
 
   // The data of the most specific pattern that matches the query and
-  // has every key of it, or null: find with exact.
-  findExact(query: PatrunQuery): Found | null
-
-  // The earlier spelling of findExact, kept so that code that calls it
-  // still runs.
-  findexact(query: PatrunQuery): Found | null
+  // has every key of it, or null.
+  findExact(query: PatrunQuery): Data | null
 
   // The data of every pattern that matches the query, in the order of
-  // list, whatever their number of pairs: find with collect.
+  // list, whatever their number of pairs.
   collect(query: PatrunQuery): Data[]
 
   // The data of every pattern that matches the query and has every key
-  // of it, in the order of find: find with exact and collect.
+  // of it, in the order of find.
   collectExact(query: PatrunQuery): Data[]
 
-  // Leave a pattern holding nothing.
-  remove<P extends object & PatrunPatternOf<P>>(pattern: P): void
+  // Every pattern that matches the query, with its data, the most
+  // specific first: the first is the one that find gives.
+  matches(query: PatrunQuery): PatrunEntry<Data>[]
 
   // The data held at exactly this pattern, as it was added, or null.
   get<P extends object & PatrunPatternOf<P>>(pattern: P): Data | null
 
+  // Clear a pattern: true if it held data, and false if it held none.
+  remove<P extends object & PatrunPatternOf<P>>(pattern: P): boolean
+
   // The patterns that hold data and have every pair of a partial pattern,
-  // or with none, all of them. With exact, only those that have no other
-  // keys than the partial pattern's.
+  // or with none, all of them.
   list<P extends object & PatrunPatternOf<P>>(
     part?: P | null,
-    exact?: boolean,
-  ): PatrunEntry<Data, Found>[]
+  ): PatrunEntry<Data>[]
 
-  // The patterns and their data as text, one to a line, or with tree as a
-  // tree. A formatter gives the text of each pattern's data.
-  toString(formatter?: (data: Data) => string, tree?: boolean): string
-  toString(tree: boolean): string
-  inspect(formatter?: (data: Data) => string, tree?: boolean): string
-  inspect(tree: boolean): string
+  // The patterns that hold data and have exactly the keys of a partial
+  // pattern, and every pair of it.
+  listExact<P extends object & PatrunPatternOf<P>>(
+    part?: P | null,
+  ): PatrunEntry<Data>[]
 
-  // The tree as JSON text, which is the same for the same patterns in
-  // whatever order they were added.
-  toJSON(indent?: number | string): string
+  // The patterns and their data as text, one to a line, in the order of
+  // list. A formatter gives the text of each pattern's data.
+  toString(formatter?: (data: Data) => string): string
 
-  // The root of the tree.
-  top(): any
+  // The tree of the patterns as text.
+  toTree(formatter?: (data: Data) => string): string
+
+  // What list gives, so that JSON.stringify writes the patterns and
+  // their data.
+  toJSON(): PatrunEntry<Data>[]
 }
 
 // Makes a router, called with or without new.
 interface PatrunMaker {
-  <Data = any, Found = Data>(
-    custom?: PatrunOptions | PatrunCustomizer<Data, Found> | null,
-  ): PatrunRouter<Data, Found>
-  new <Data = any, Found = Data>(
-    custom?: PatrunOptions | PatrunCustomizer<Data, Found> | null,
-  ): PatrunRouter<Data, Found>
+  <Data = unknown>(options?: PatrunOptions | null): PatrunRouter<Data>
+  new <Data = unknown>(options?: PatrunOptions | null): PatrunRouter<Data>
 }
 
 const hasOwn = Object.prototype.hasOwnProperty
+const isShown = Object.prototype.propertyIsEnumerable
+const objText = Object.prototype.toString
 const protoOf = Object.getPrototypeOf
 const objproto: any = Object.prototype
 const funcproto: any = Function.prototype
+
+// The member that Node's util.inspect, and so console.log, calls.
+const INSPECT = Symbol.for('nodejs.util.inspect.custom')
 
 // The pattern value that takes any value: a query matches it if it has a
 // value for the key, whatever the value, and does not if it has none. It
@@ -240,39 +197,37 @@ function kind(val: any, object: string): string {
           : 'a ' + typeof val
 }
 
+// Whether a map has an enumerable key that is a symbol.
+function symbolkey(map: any): boolean {
+  var syms = Object.getOwnPropertySymbols(map)
+  for (var i = 0; i < syms.length; i++) {
+    if (isShown.call(map, syms[i])) return true
+  }
+  return false
+}
+
 // The pairs of a map that is to be a pattern, as add stores them and
-// remove looks for them: its keys that have a value, in the router's key
-// order, and each value as a string. The keys are its own enumerable ones.
+// remove, get and list look for them: its keys in the router's key order,
+// and each value as a string. The keys are its own enumerable ones.
 //
 // A value is a string, a number or a boolean, a number or boolean as the
 // string it converts to, which is all that a query's value can match.
-// null and undefined are no value, and their keys are left out. What
-// cannot be a pattern is refused: a value that is not a map, a map with the
-// empty string as a key, which is not a key, and any other kind of value.
+// What cannot be a pattern is refused: a value that is not a map, a map
+// with the empty string or a symbol as a key, which are not keys, and a
+// key whose value is any other kind of value, undefined and null among
+// them.
 //
-// `what` names the method, for the message of the error. With none, as
-// for a pattern that is only asked about, nothing is refused: what cannot
-// be a pattern has no pairs, and the answer is undefined.
+// `what` names the method, for the message of the error. With no key
+// order, the keys are left in the order of the map, as a listing asks for
+// them one at a time and need not sort them.
 type Pairs = { keys: string[]; fixes: string[] }
 
 function pairsof(
   pattern: any,
   what: string,
-  keycmp: (a: string, b: string) => number,
-): Pairs
-function pairsof(
-  pattern: any,
-  what: null,
-  keycmp: (a: string, b: string) => number,
-): Pairs | undefined
-function pairsof(
-  pattern: any,
-  what: string | null,
-  keycmp: (a: string, b: string) => number,
-): Pairs | undefined {
+  keycmp: ((a: string, b: string) => number) | null,
+): Pairs {
   if (!ismap(pattern)) {
-    if (null === what) return void 0
-
     throw new TypeError(
       'patrun: ' +
         what +
@@ -285,12 +240,16 @@ function pairsof(
   var names = Object.keys(pattern)
 
   if (-1 < names.indexOf('')) {
-    if (null === what) return void 0
-
     throw new TypeError(
       'patrun: ' +
         what +
         ': the pattern must not have the empty string as a key',
+    )
+  }
+
+  if (symbolkey(pattern)) {
+    throw new TypeError(
+      'patrun: ' + what + ': the keys of a pattern must be strings, not a symbol',
     )
   }
 
@@ -299,12 +258,9 @@ function pairsof(
 
   for (var i = 0; i < names.length; i++) {
     var val = pattern[names[i]]
-    if (null == val) continue
-
     var txt = text(val)
-    if (void 0 === txt) {
-      if (null === what) return void 0
 
+    if (void 0 === txt) {
       throw new TypeError(
         'patrun: ' +
           what +
@@ -319,9 +275,118 @@ function pairsof(
     vals[names[i]] = txt
   }
 
-  keys.sort(keycmp)
+  if (null !== keycmp) keys.sort(keycmp)
 
   return { keys: keys, fixes: keys.map((key) => vals[key]) }
+}
+
+// The options of a router: nothing, null or undefined, which give none,
+// or a map of them. The customiser that a function used to give is no
+// option. A map has no other options than these, and each that has the
+// value undefined or null is not given.
+const OPTIONS = ['gex', 'interval', 'order']
+
+function optionsof(options: any): any {
+  var given = strmap()
+
+  if (null == options) return given
+
+  if ('function' === typeof options) {
+    throw new TypeError(
+      'patrun: the customiser was removed in version 10, so the options' +
+        ' must be a map of gex, interval and order, not a function',
+    )
+  }
+
+  if (!ismap(options)) {
+    throw new TypeError(
+      'patrun: the options must be a map (an object literal, or an object' +
+        ' with no prototype), not ' +
+        kind(options, 'an object with a prototype of its own'),
+    )
+  }
+
+  if (symbolkey(options)) {
+    throw new TypeError(
+      'patrun: the options are gex, interval and order, not a symbol',
+    )
+  }
+
+  var names = Object.keys(options)
+
+  for (var i = 0; i < names.length; i++) {
+    if (-1 === OPTIONS.indexOf(names[i])) {
+      throw new TypeError(
+        'patrun: the options are gex, interval and order, not ' +
+          JSON.stringify(names[i]),
+      )
+    }
+
+    var val = options[names[i]]
+    if (null != val) given[names[i]] = val
+  }
+
+  return given
+}
+
+// The keys that an option names, each with its place in the array. The
+// option is an array that names each key once, and a key is a string that
+// is not empty. Any other is refused, as it can only be a mistake. It is
+// read here once, so a change to the array afterwards changes nothing.
+function keyplaces(option: string, keys: any): any {
+  if (!Array.isArray(keys)) {
+    throw new TypeError(
+      'patrun: the ' +
+        option +
+        ' option must be ' +
+        ('order' === option ? 'an array of keys' : 'a boolean or an array of keys') +
+        ', not ' +
+        kind(keys, 'an object'),
+    )
+  }
+
+  // The place of each key that is named. It has no prototype, so a key
+  // such as constructor has a place only if it is named.
+  var place = strmap()
+
+  for (var i = 0; i < keys.length; i++) {
+    var key = keys[i]
+
+    if ('string' !== typeof key || '' === key) {
+      throw new TypeError(
+        'patrun: the ' +
+          option +
+          ' option must name keys, which are strings that' +
+          ' are not empty, not ' +
+          ('' === key ? 'the empty string' : kind(key, 'an object')),
+      )
+    }
+
+    if (void 0 !== place[key]) {
+      throw new TypeError(
+        'patrun: the ' +
+          option +
+          ' option names the key ' +
+          JSON.stringify(key) +
+          ' twice',
+      )
+    }
+
+    place[key] = i
+  }
+
+  return place
+}
+
+// The keys that a matcher's option gives it: true for every key, a map of
+// the keys named, or null for none, which leaves the router without the
+// matcher.
+function matcherkeys(option: string, val: any): any {
+  if (void 0 === val || false === val) return null
+  if (true === val) return true
+
+  var place = keyplaces(option, val)
+  return 0 === val.length ? null : place
 }
 
 // A router's key order, from its order option: the keys that the
@@ -333,48 +398,12 @@ function pairsof(
 // it is the order in which the pairs of two patterns are compared: for
 // find, for collect and for list. For find, a pattern with more pairs
 // still comes first, whatever its keys.
-//
-// The option is an array that names each key once, and a key is a string
-// that is not empty. Any other is refused, as it can only be a mistake. It
-// is read here once, so a change to the array afterwards changes nothing.
 function keyorder(first: any): (a: string, b: string) => number {
-  if (null == first) return codecmp
+  if (void 0 === first) return codecmp
 
-  if (!Array.isArray(first)) {
-    throw new TypeError(
-      'patrun: the order option must be an array of keys, not ' +
-        kind(first, 'an object'),
-    )
-  }
+  var place = keyplaces('order', first)
 
-  // The place of each key that is named. It has no prototype, so a key
-  // such as constructor has a place only if it is named.
-  var place = strmap()
-  var count = first.length
-
-  for (var i = 0; i < count; i++) {
-    var key = first[i]
-
-    if ('string' !== typeof key || '' === key) {
-      throw new TypeError(
-        'patrun: the order option must name keys, which are strings that' +
-          ' are not empty, not ' +
-          ('' === key ? 'the empty string' : kind(key, 'an object')),
-      )
-    }
-
-    if (void 0 !== place[key]) {
-      throw new TypeError(
-        'patrun: the order option names the key ' +
-          JSON.stringify(key) +
-          ' twice',
-      )
-    }
-
-    place[key] = i
-  }
-
-  if (0 === count) return codecmp
+  if (0 === first.length) return codecmp
 
   return function keycmp(a: string, b: string): number {
     var pa = place[a]
@@ -389,10 +418,10 @@ function keyorder(first: any): (a: string, b: string) => number {
   }
 }
 
-// A member of a value that comes from outside the router, such as an
-// option or the find of a customizer: its own, or one that it inherits, but
-// never one from Object.prototype or Function.prototype, which other code
-// may have added to.
+// A member of a value that comes from outside the router, such as a
+// matcher's `ask`: its own, or one that it inherits, but never one from
+// Object.prototype or Function.prototype, which other code may have added
+// to.
 function member(obj: any, key: string): any {
   for (
     var o = obj;
@@ -434,10 +463,6 @@ function paircount(query: any): number {
 // length compare as text.
 const WHOLE = /^(0|[1-9][0-9]*)$/
 
-// A string that can indent JSON text: nothing but the white space that
-// JSON allows between its tokens.
-const BLANK = /^[ \t\r\n]*$/
-
 function valcmp(a: string, b: string): number {
   var ca = STAR === a ? 2 : WHOLE.test(a) ? 0 : 1
   var cb = STAR === b ? 2 : WHOLE.test(b) ? 0 : 1
@@ -450,13 +475,23 @@ function valcmp(a: string, b: string): number {
 
 // Define a member. defineProperty reads its descriptor's members through
 // the descriptor's prototype as well, so the descriptor has none.
-function define(obj: any, key: string, val: any, shown: boolean) {
+function define(obj: any, key: string | symbol, val: any, shown: boolean) {
   var desc = strmap()
   desc.value = val
   desc.writable = true
   desc.enumerable = shown
   desc.configurable = shown
   Object.defineProperty(obj, key, desc)
+}
+
+// Set a member that is not enumerable, defining it if the object does not
+// have it yet.
+function hide(obj: any, key: string, val: any) {
+  if (hasOwn.call(obj, key)) {
+    obj[key] = val
+  } else if (void 0 !== val) {
+    define(obj, key, val, false)
+  }
 }
 
 // An ordinary object from pairs laid end to end, a key and then its value,
@@ -468,6 +503,26 @@ function plain(pairs: string[]): any {
     define(obj, pairs[i], pairs[i + 1], true)
   }
   return obj
+}
+
+// The text of a pattern's data, when no formatter is given. It never
+// throws: data that has no text of its own, such as an object with no
+// prototype, is written as Object.prototype.toString writes it, and if
+// even that throws, by its type.
+function datatext(d: any): string {
+  try {
+    return 'function' === typeof d
+      ? '<' + d.name + '>'
+      : 'symbol' === typeof d
+        ? '<' + String(d) + '>'
+        : '<' + d + '>'
+  } catch (e) {
+    try {
+      return '<' + objText.call(d) + '>'
+    } catch (e2) {
+      return '<' + typeof d + '>'
+    }
+  }
 }
 
 // Whether any pattern from a node on has as many pairs as a listing still
@@ -489,6 +544,35 @@ function ranked(valmap: any, missing: number): string[] {
   }
 
   return vals.sort(valcmp)
+}
+
+// Whether a node with a key still has a value of it: an exact value, the
+// star, or a matcher's value.
+function hasvalues(node: any): boolean {
+  for (var fix in node.v) return true
+  var ga = node.g && node.g[node.k]
+  return !!(ga && 0 < ga.length)
+}
+
+// The most pairs that a pattern has from a node with a key on, worked out
+// from the nodes after it: one more than any of its values' nodes has, or
+// as many as along the skip trail.
+function reachof(node: any): number {
+  var most = node.s ? node.s.m : 0
+
+  for (var fix in node.v) {
+    var vm = 1 + (node.v[fix].m || 0)
+    if (most < vm) most = vm
+  }
+
+  var ga = node.g && node.g[node.k]
+
+  for (var gi = 0; ga && gi < ga.length; gi++) {
+    var gm = 1 + (ga[gi].keymap.m || 0)
+    if (most < gm) most = gm
+  }
+
+  return most
 }
 
 // A node that a listing has left to go into one of the values of its key,
@@ -520,37 +604,52 @@ type Place = {
 // No values. It is shared, and never changed.
 const NONE: any[] = []
 
-function Patrun(custom?: any) {
+// The steps of a path down the tree, as remove records them: along the
+// skip trail, to an exact value or the star, or to a matcher's value.
+const SKIP = 0
+const VALUE = 1
+const MATCH = 2
+
+// What a search gives: the data of the most specific match, the data of
+// every match, or every match with its pattern.
+const ONE = 0
+const ALL = 1
+const ENTRIES = 2
+
+// Every router that make has made, so that instanceof can tell one.
+const routers = new WeakSet<object>()
+
+function make(options?: any) {
+  var given = optionsof(options)
+
   // The router itself is an ordinary object, as callers hold it. Every
   // member that it is used by is its own.
   var self: any = {}
   var top: any = newnode()
 
-  let matchers: Matcher[] = []
+  // The matchers, each with the keys it works on: true for every key, or
+  // a map of the keys named.
+  var matchers: { matcher: Matcher; keys: any }[] = []
 
-  if (member(custom, 'gex')) {
-    matchers.push(new GexMatcher())
+  var gexkeys = matcherkeys('gex', given.gex)
+  if (null !== gexkeys) {
+    matchers.push({ matcher: new GexMatcher(), keys: gexkeys })
   }
 
-  if (member(custom, 'interval')) {
-    matchers.push(new IntervalMatcher())
+  var intervalkeys = matcherkeys('interval', given.interval)
+  if (null !== intervalkeys) {
+    matchers.push({ matcher: new IntervalMatcher(), keys: intervalkeys })
   }
 
   // The key order, which is fixed for the life of the router.
-  var keycmp = keyorder(member(custom, 'order'))
-
-  // Provide internal search order structure
-  self.top = function () {
-    return top
-  }
+  var keycmp = keyorder(given.order)
 
   // Note on a node the most pairs that any pattern can still match from
   // that point of the tree on. find uses this to leave branches that cannot
-  // do better than the match it has. The property is not enumerable, so the
-  // tree reads the same through top and toJSON.
+  // do better than the match it has. The property is not enumerable.
   function reach(keymap: any, pairs: number) {
     if (void 0 === keymap.m) {
-      define(keymap, 'm', pairs, false)
+      hide(keymap, 'm', pairs)
     } else if (keymap.m < pairs) {
       keymap.m = pairs
     }
@@ -558,25 +657,30 @@ function Patrun(custom?: any) {
 
   // The node for a value of a keymap's key, made if need be. The star's
   // node is also noted on the keymap itself, as find looks for it at every
-  // key it matches. Like the reach, the note is not enumerable, so the
-  // tree reads the same through top and toJSON.
+  // key it matches. Like the reach, the note is not enumerable.
   function valnode(keymap: any, fix: string) {
     var node = keymap.v[fix] || (keymap.v[fix] = newnode())
     if (STAR === fix && void 0 === keymap.a) {
-      define(keymap, 'a', node, false)
+      hide(keymap, 'a', node)
     }
     return node
   }
 
-  // The matcher's value for a pattern's value, if a matcher takes it: a
-  // glob with gex on, or an interval. The star is not a matcher's value.
+  // The matcher's value for a pattern's value, if a matcher that works on
+  // the key takes it: a glob with gex on, or an interval. The star is not
+  // a matcher's value.
   function matchvalue(key: string, fix: string): MatchValue | undefined {
-    return STAR === fix
-      ? undefined
-      : matchers.reduce<MatchValue | undefined>(
-          (m, t) => m || t.make(key, fix),
-          undefined,
-        )
+    if (STAR === fix) return undefined
+
+    for (var mi = 0; mi < matchers.length; mi++) {
+      var at = matchers[mi]
+      if (true !== at.keys && void 0 === at.keys[key]) continue
+
+      var mv = at.matcher.make(key, fix)
+      if (mv) return mv
+    }
+
+    return undefined
   }
 
   // The matcher's value for a pattern's value that is only asked for, by
@@ -587,16 +691,19 @@ function Patrun(custom?: any) {
   // A matcher has an `ask` only if its class gives it one. A matcher is an
   // ordinary object, so one without would inherit a member of that name
   // that other code has added to Object.prototype, and it is looked for
-  // as an option is.
+  // through member.
   function askvalue(key: string, fix: string): MatchValue | undefined {
     if (STAR === fix) return undefined
 
     for (var mi = 0; mi < matchers.length; mi++) {
-      var ask = member(matchers[mi], 'ask')
+      var at = matchers[mi]
+      if (true !== at.keys && void 0 === at.keys[key]) continue
+
+      var ask = member(at.matcher, 'ask')
       var mv =
         'function' === typeof ask
-          ? ask.call(matchers[mi], key, fix)
-          : matchers[mi].make(key, fix)
+          ? ask.call(at.matcher, key, fix)
+          : at.matcher.make(key, fix)
 
       if (mv) return mv
     }
@@ -635,13 +742,18 @@ function Patrun(custom?: any) {
   // puts its data. Nothing is made. At each of the pattern's keys, the keys
   // of the tree that come before it, which the pattern does not have, are
   // passed over along the skip path.
-  function locate(keys: string[], fixes: string[]): any {
+  //
+  // With a path, each step on the way is put on it as three items: the
+  // node that the step leaves, the kind of step, and the value or the
+  // matcher's value that it takes.
+  function locate(keys: string[], fixes: string[], path?: any[]): any {
     var keymap: any = top
 
     for (var i = 0; i < keys.length; i++) {
       var key = keys[i]
 
       while (keymap && keymap.v && keycmp(keymap.k, key) < 0) {
+        if (path) path.push(keymap, SKIP, null)
         keymap = keymap.s
       }
 
@@ -652,8 +764,10 @@ function Patrun(custom?: any) {
       if (mv) {
         var ga = keymap.g && keymap.g[key]
         var same = ga && ga.find((gmv: MatchValue) => gmv.same(mv))
+        if (path) path.push(keymap, MATCH, same)
         keymap = same && same.keymap
       } else {
+        if (path) path.push(keymap, VALUE, fixes[i])
         keymap = keymap.v[fixes[i]]
       }
 
@@ -664,28 +778,17 @@ function Patrun(custom?: any) {
   }
 
   self.add = function (pattern: any, data: any) {
-    // What cannot be a pattern is refused before a customizer sees it.
-    pairsof(pattern, 'add', keycmp)
-
-    // An ordinary object, as a customizer may read it and change it.
-    pattern = { ...pattern }
-
-    var customizer =
-      'function' === typeof custom ? custom.call(self, pattern, data) : null
-
-    // The pairs to store, as the customizer left them.
     var pairs = pairsof(pattern, 'add', keycmp)
     var keys = pairs.keys
     var fixes = pairs.fixes
 
-    // No data, which is null or undefined: the pattern is left holding
-    // nothing, as by remove, and nothing is made in the tree for it.
+    // A pattern is cleared by remove, and not by an add with no data.
     if (null == data) {
-      var held = locate(keys, fixes)
-      if (held) {
-        delete held.d
-      }
-      return self
+      throw new TypeError(
+        'patrun: add: the data must be given (use remove to clear a' +
+          ' pattern), not ' +
+          kind(data, 'an object'),
+      )
     }
 
     var keymap: any = top
@@ -694,8 +797,6 @@ function Patrun(custom?: any) {
     // Partial matches return next wider match - see partial-match test.
     // Traverse the key path (keys are ordered), insert preserves order.
     for (var i = 0; i < keys.length; i++) {
-      // console.log('L', i, keys.length)
-
       var key = keys[i]
       var fix = fixes[i]
 
@@ -706,8 +807,6 @@ function Patrun(custom?: any) {
       reach(keymap, keys.length - i)
 
       valmap = keymap.v
-
-      // console.log('S0',key,fix,keymap,valmap)
 
       // An existing key
       if (valmap && key == keymap.k) {
@@ -725,7 +824,6 @@ function Patrun(custom?: any) {
 
       // Insert key orders before next existing key in path, so insert
       else if (keycmp(key, keymap.k) < 0) {
-        // console.log('S1-c', key, keymap.k)
         var s = keymap.s
         var g = keymap.g
 
@@ -745,7 +843,7 @@ function Patrun(custom?: any) {
         reach(keymap.s, reached)
 
         if (void 0 !== keymap.a) {
-          define(keymap.s, 'a', keymap.a, false)
+          hide(keymap.s, 'a', keymap.a)
           keymap.a = void 0
         }
 
@@ -770,48 +868,22 @@ function Patrun(custom?: any) {
 
     keymap.d = data
 
-    if (customizer) {
-      var remover = member(customizer, 'remove')
-      keymap.f =
-        'function' === typeof customizer
-          ? customizer
-          : member(customizer, 'find')
-      keymap.r = 'function' === typeof remover ? remover : void 0
-    }
-
     return self
   }
 
-  // The data of the most specific pattern that matches the query and has
-  // every key of it: find with exact.
-  self.findExact = function (query: any) {
-    return self.find(query, true)
-  }
-
-  // The earlier spelling of findExact.
-  self.findexact = function (query: any) {
-    return self.find(query, true)
-  }
-
-  // The data of every pattern that matches the query, in the order of
-  // list, whatever their number of pairs: find with collect.
-  self.collect = function (query: any) {
-    return self.find(query, false, true)
-  }
-
-  // The data of every pattern that matches the query and has every key
-  // of it, in the order of find: find with exact and collect.
-  self.collectExact = function (query: any) {
-    return self.find(query, true, true)
-  }
-
-  // Find the data of the most specific pattern that matches the query:
-  // the one with the most key/value pairs. Of patterns with equally many
-  // pairs, the first pair at which two differ decides, by its key in the
-  // router's key order, which is alphabetical unless the order option names
-  // keys to come first. At the same key an exact value comes first, then
-  // the matchers' values in their own order, a glob before an interval and
-  // the narrower of two globs or two intervals first, then the star.
+  // Search the tree for the patterns that match a query: the most
+  // specific, which find gives; with ALL, the data of every one, which
+  // collect gives; and with ENTRIES, every one with its pattern, for
+  // matches. The methods call this, and never each other, so that a
+  // caller who replaces one of them changes no other.
+  //
+  // The most specific pattern that matches the query is the one with the
+  // most key/value pairs. Of patterns with equally many pairs, the first
+  // pair at which two differ decides, by its key in the router's key
+  // order, which is alphabetical unless the order option names keys to
+  // come first. At the same key an exact value comes first, then the
+  // matchers' values in their own order, a glob before an interval and the
+  // narrower of two globs or two intervals first, then the star.
   //
   // The query is a map, and its pairs are its own keys that have a
   // string, a number or a boolean for a value. Nothing matches a query
@@ -822,21 +894,26 @@ function Patrun(custom?: any) {
   // order, and keeps the first of the deepest nodes that hold data. Every
   // branch that the query matches is a candidate, not only the first.
   //
-  // With exact, a pattern must also have every pair of the query. With
-  // collect, the answer is the data of every pattern that matches, in the
-  // order of the search, and with both, of every pattern that matches
-  // exactly: they have the same keys, and differ in where they have a
-  // matcher's value or the star.
-  self.find = function (query: any, exact: any, collect: any) {
-    if (!ismap(query)) return collect ? [] : null
+  // With exact, a pattern must also have every pair of the query. Every
+  // match is in the order of the search, and with exact, every pattern
+  // that matches exactly: they have the same keys, and differ in where
+  // they have a matcher's value or the star.
+  function search(query: any, exact: boolean, mode: number): any {
+    if (!ismap(query)) return ONE === mode ? null : []
 
     var querylen = exact ? paircount(query) : 0
 
-    // The data of every match, for collect. Like the list of untried
-    // alternatives below, it is made only when there is something to put
-    // in it: most finds need neither, and making the two took a tenth of
-    // the time of a find.
-    var collection: any[] | null = collect ? [] : null
+    // The data of every match, for collect, or the entries and their
+    // number of pairs, for matches. Like the list of untried alternatives
+    // below, it is made only when there is something to put in it: most
+    // finds need neither, and making the two took a tenth of the time of a
+    // find.
+    var collection: any[] | null = ONE === mode ? null : []
+
+    // For matches, the pairs on the way to the node just reached, laid end
+    // to end. A pair is put on it at the place of its depth, so it serves
+    // every path that the search goes down.
+    var pairs: string[] | null = ENTRIES === mode ? [] : null
 
     // The most specific match so far. A branch is followed only while it
     // could match more than `beat` pairs, going by the reach that add noted
@@ -850,13 +927,22 @@ function Patrun(custom?: any) {
     var depth = 0 // pairs matched on the current path
     var pending: any[] | null = null // untried alternatives: keymap, alt, depth
     var node: any = top // the node just reached; the root matches any query
+    var fix = '' // the value of the pattern that node was reached by
 
     while (true) {
       if (node) {
         if (void 0 !== node.d) {
-          if (collect) {
+          if (null !== collection) {
             if (!exact || depth === querylen) {
-              ;(collection as any[]).push(node.d)
+              if (null !== pairs) {
+                pairs.length = 2 * depth
+                collection.push(
+                  { pattern: plain(pairs), data: node.d },
+                  depth,
+                )
+              } else {
+                collection.push(node.d)
+              }
             }
           } else if (exact ? depth === querylen : beat < depth) {
             best = node
@@ -889,12 +975,14 @@ function Patrun(custom?: any) {
           // star's own text is no exact value.
           if (0 === alt) {
             node = STAR === txt ? void 0 : keymap.v[txt]
+            fix = txt
             alt = 1
           }
 
           while (!node && alt <= galen) {
             if (ga[alt - 1].match(txt)) {
               node = ga[alt - 1].keymap
+              fix = ga[alt - 1].fix
             }
             alt++
           }
@@ -903,6 +991,7 @@ function Patrun(custom?: any) {
 
           if (!node && alt === galen + 1) {
             node = any
+            fix = STAR
             alt++
           }
 
@@ -929,6 +1018,10 @@ function Patrun(custom?: any) {
       }
 
       if (node) {
+        if (null !== pairs) {
+          pairs.length = 2 * depth
+          pairs.push(key, fix)
+        }
         depth++
         continue
       }
@@ -941,86 +1034,223 @@ function Patrun(custom?: any) {
       keymap = pending.pop()
     }
 
-    if (collect) return collection
+    if (ONE === mode) return null == best ? null : best.d
 
-    var data = null == best ? null : best.d
+    if (ALL === mode) return collection
 
-    if (null != best && best.f) {
-      data = best.f.call(self, query, data)
-    }
-
-    return data
+    return entriesof(collection as any[])
   }
 
-  // Leave a pattern holding nothing. The pattern's own node is looked for,
-  // as add would reach it, so a pattern that was never added changes
-  // nothing. A customizer's remove function may keep the data.
+  // The data of the most specific pattern that matches the query. A flag
+  // of the earlier find, for exact or collect, is refused, so that a call
+  // written for it fails rather than gives another answer. Only true is
+  // refused, so that find can be given to map, which passes it a number
+  // and an array.
+  self.find = function (query: any, exact: any, collect: any) {
+    if (true === exact || true === collect) {
+      throw new TypeError(
+        'patrun: find: the exact and collect flags were removed in version' +
+          ' 10 (use findExact, collect or collectExact), not true',
+      )
+    }
+
+    return search(query, false, ONE)
+  }
+
+  // The data of the most specific pattern that matches the query and has
+  // every key of it.
+  self.findExact = function (query: any) {
+    return search(query, true, ONE)
+  }
+
+  // The data of every pattern that matches the query, in the order of
+  // list, whatever their number of pairs.
+  self.collect = function (query: any) {
+    return search(query, false, ALL)
+  }
+
+  // The data of every pattern that matches the query and has every key
+  // of it, in the order of find.
+  self.collectExact = function (query: any) {
+    return search(query, true, ALL)
+  }
+
+  // Every pattern that matches the query, with its data: the entries of
+  // collect, the most specific first. That is the order by which find
+  // chooses: more pairs first, and of patterns with as many, the order of
+  // collect, which a stable sort keeps. So the first is the one that find
+  // gives.
+  self.matches = function (query: any) {
+    return search(query, false, ENTRIES)
+  }
+
+  // The entries of a search for matches, from the entry and number of
+  // pairs of each match, laid end to end in the order of the search.
+  function entriesof(found: any[]): any[] {
+    var order: number[] = []
+    for (var i = 0; i < found.length; i += 2) order.push(i)
+    order.sort((a, b) => found[b + 1] - found[a + 1])
+    return order.map((at) => found[at])
+  }
+
+  // Clear a pattern: true if it held data, and false if it held none. The
+  // pattern's own node is looked for, as add would reach it, so a pattern
+  // that was never added changes nothing.
+  //
+  // The tree is then left as if the pattern had never been added: every
+  // node on the way that now holds no data and leads to none is taken out,
+  // and the reach of each node above is worked out again.
   self.remove = function (pattern: any) {
     var pairs = pairsof(pattern, 'remove', keycmp)
-    var node = locate(pairs.keys, pairs.fixes)
+    var path: any[] = []
+    var node = locate(pairs.keys, pairs.fixes, path)
 
-    if (node && void 0 !== node.d && (!node.r || node.r(pattern, node.d))) {
-      delete node.d
+    if (!node || void 0 === node.d) return false
+
+    // How far each node on the way reached through the step from it,
+    // before the pattern was cleared.
+    var steps = path.length / 3
+    var was: number[] = []
+
+    for (var si = 0; si < steps; si++) {
+      var to = si + 1 < steps ? path[3 * (si + 1)] : node
+      was.push(SKIP === path[3 * si + 1] ? to.m : 1 + (to.m || 0))
+    }
+
+    delete node.d
+
+    var child = node
+    var changed = false
+
+    for (var i = steps - 1; -1 < i; i--) {
+      var parent = path[3 * i]
+      var step = path[3 * i + 1]
+      var ref = path[3 * i + 2]
+
+      if (changed) settle(child)
+
+      var gone = void 0 === child.d && void 0 === child.k
+
+      if (gone) {
+        if (SKIP === step) {
+          delete parent.s
+        } else if (VALUE === step) {
+          delete parent.v[ref]
+          if (STAR === ref) parent.a = void 0
+        } else {
+          var ga = parent.g[parent.k]
+          ga.splice(ga.indexOf(ref), 1)
+          if (0 === ga.length) delete parent.g[parent.k]
+        }
+      }
+
+      var now = gone ? 0 : SKIP === step ? child.m : 1 + (child.m || 0)
+
+      if (now < was[i] && was[i] === parent.m) {
+        parent.m = reachof(parent)
+      }
+
+      changed = gone
+      child = parent
+    }
+
+    if (changed) settle(top)
+
+    return true
+  }
+
+  // A node whose key has no value left is as if that key had never been
+  // added to it: it takes the keys of its skip trail, which add moved
+  // there when the key was put before them, or, with none, has no key.
+  function settle(node: any) {
+    if (void 0 === node.k || hasvalues(node)) return
+
+    var skip = node.s
+
+    if (skip) {
+      node.k = skip.k
+      node.v = skip.v
+
+      if (skip.g) node.g = skip.g
+      else delete node.g
+
+      if (skip.s) node.s = skip.s
+      else delete node.s
+
+      hide(node, 'a', skip.a)
+      hide(node, 'm', skip.m)
+    } else {
+      delete node.k
+      delete node.v
+      delete node.g
+      delete node.s
+      hide(node, 'a', void 0)
+      hide(node, 'm', void 0)
     }
   }
 
   // The data held at exactly this pattern, or null if the pattern holds
   // none. The pattern's own node is looked for, as add would reach it: a
   // value is had exactly, a glob and the star as themselves and not as
-  // tests of other values, and an interval by any of its spellings.
-  //
-  // The data is given as it was added. A customizer's find function, which
-  // answers for a query, is not called. What cannot be a pattern holds
-  // nothing, so the answer for it is null, where add throws.
+  // tests of other values, and an interval by any of its spellings. What
+  // cannot be a pattern is refused, as add refuses it.
   //
   // An exact value is looked up, however many values its key has. The
   // keys that come before each of the pattern's own are passed over along
   // the skip trail, as find passes over them, and a matcher's value is
   // looked for among those of its key one at a time.
   self.get = function (pattern: any) {
-    var pairs = pairsof(pattern, null, keycmp)
-    var node = pairs && locate(pairs.keys, pairs.fixes)
+    var pairs = pairsof(pattern, 'get', keycmp)
+    var node = locate(pairs.keys, pairs.fixes)
 
     return node && void 0 !== node.d ? node.d : null
   }
 
-  // The patterns that hold data and have every pair of a partial pattern.
-  // The values of a key come in ranking order: the exact values, in the
-  // order of valcmp, then the matchers' values, the globs and then the
-  // intervals, each in their own order, and then the star.
+  // The patterns that hold data and have every pair of a partial pattern,
+  // or with none, null or undefined, all of them. The flag that the
+  // earlier list took for listExact is refused.
+  self.list = function (part: any, exact: any) {
+    if (true === exact) {
+      throw new TypeError(
+        'patrun: list: the exact flag was removed in version 10 (use' +
+          ' listExact), not true',
+      )
+    }
+
+    return listing(part, false, 'list', null)
+  }
+
+  // The patterns that hold data and have exactly the keys of a partial
+  // pattern, and every pair of it. With none, it is the empty pattern.
+  self.listExact = function (part: any) {
+    return listing(part, true, 'listExact', null)
+  }
+
+  // The patterns that hold data and have every pair of a partial pattern,
+  // as entries or, with a formatter, as the lines of toString. The values
+  // of a key come in ranking order: the exact values, in the order of
+  // valcmp, then the matchers' values, the globs and then the intervals,
+  // each in their own order, and then the star.
   //
   // A value of the partial pattern is had exactly, or is the star, which
   // asks only that a pattern has the key. It is never a test of other
   // values: x* asks for the glob x* itself, and not for values that x*
   // would take. An interval is asked for by any of its spellings. The
-  // partial pattern's keys are read as a pattern's are: one with no value,
-  // null or undefined, is left out.
+  // partial pattern is refused where a pattern would be.
   //
-  // With no partial pattern, every pattern is listed. One that is not a
-  // map, or that has a pair no pattern can have, with the empty string for
-  // its key or a value that is not a string, a number or a boolean, lists
-  // nothing. With exact, only the patterns that have no other keys than
-  // the partial pattern's are listed.
-  self.list = function (part: any, exact: boolean) {
+  // With exact, only the patterns that have no other keys than the
+  // partial pattern's are listed.
+  function listing(part: any, exact: boolean, what: string, dstr: any) {
     // The values asked for, by key, and how many there are.
     var asked = strmap()
     var count = 0
 
     if (null != part) {
-      if (!ismap(part)) return []
+      var partpairs = pairsof(part, what, null)
+      count = partpairs.keys.length
 
-      var names = Object.keys(part)
-      if (-1 < names.indexOf('')) return []
-
-      for (var ni = 0; ni < names.length; ni++) {
-        var askedval = part[names[ni]]
-        if (null == askedval) continue
-
-        var askedtxt = text(askedval)
-        if (void 0 === askedtxt) return []
-
-        asked[names[ni]] = askedtxt
-        count++
+      for (var ni = 0; ni < count; ni++) {
+        asked[partpairs.keys[ni]] = partpairs.fixes[ni]
       }
     }
 
@@ -1031,11 +1261,14 @@ function Patrun(custom?: any) {
     // pattern listed: one that has every pair asked for has no other.
     if (0 === count) {
       if (void 0 !== top.d) {
-        acc.push({
-          pattern: {},
-          data: top.d,
-          find: top.f,
-        })
+        acc.push(
+          dstr
+            ? ' -> ' + dstr(top.d)
+            : {
+                pattern: {},
+                data: top.d,
+              },
+        )
       }
 
       if (exact) return acc
@@ -1043,8 +1276,11 @@ function Patrun(custom?: any) {
 
     // The pairs on the way to the node that is being listed, laid end to
     // end. One list serves the whole listing: a pair is put on it for the
-    // patterns that have it, after the pairs that they have before it.
+    // patterns that have it, after the pairs that they have before it. For
+    // the lines of toString, the text of each pair is kept alongside: k=v
+    // for an exact value or the star, and k~v for a matcher's value.
     var pairs: string[] = []
+    var shown: string[] = []
 
     // The values asked for that a matcher takes, by key, each as the
     // matcher's value, or null where no matcher takes the value. One is
@@ -1083,9 +1319,11 @@ function Patrun(custom?: any) {
     var free: Place | null = null
 
     for (;;) {
-      // The value that is gone into next, and the node that it leads to.
+      // The value that is gone into next, the node that it leads to, and
+      // whether it is a matcher's value.
       var val = ''
       var next: any = void 0
+      var matched = false
 
       if (fresh) {
         // The skip trail has ended, or no pattern from here on, along the
@@ -1192,6 +1430,7 @@ function Patrun(custom?: any) {
         if (null === wantmv || mv.same(wantmv)) {
           val = mv.fix
           next = mv.keymap
+          matched = true
         }
       }
 
@@ -1216,12 +1455,20 @@ function Patrun(custom?: any) {
       pairs.length = 2 * depth
       pairs.push(keymap.k, val)
 
+      if (dstr) {
+        shown.length = depth
+        shown.push(keymap.k + (matched ? '~' : '=') + val)
+      }
+
       if (0 === after && void 0 !== next.d) {
-        acc.push({
-          pattern: plain(pairs),
-          data: next.d,
-          find: next.f,
-        })
+        acc.push(
+          dstr
+            ? shown.join(', ') + ' -> ' + dstr(next.d)
+            : {
+                pattern: plain(pairs),
+                data: next.d,
+              },
+        )
       }
 
       // The patterns that have these pairs and more: this node is left,
@@ -1270,15 +1517,31 @@ function Patrun(custom?: any) {
     return acc
   }
 
-  self.toString = function (first: any, second: any) {
-    var tree = true === first ? true : !!second
+  // The patterns and their data as text, one line for each pattern, in
+  // the order of list. A pair is written k=v, or k~v for a matcher's
+  // value. A formatter gives the text of the data; with none, it is
+  // written between angle brackets. The flag that the earlier toString
+  // took for toTree is refused.
+  self.toString = function (formatter: any, tree: any) {
+    if (true === formatter || true === tree) {
+      throw new TypeError(
+        'patrun: toString: the tree flag was removed in version 10 (use' +
+          ' toTree), not true',
+      )
+    }
 
-    var dstr =
-      'function' === typeof first
-        ? first
-        : function (d: any) {
-            return 'function' === typeof d ? '<' + d.name + '>' : '<' + d + '>'
-          }
+    return lines(formatter)
+  }
+
+  function lines(formatter: any): string {
+    var dstr = 'function' === typeof formatter ? formatter : datatext
+    return listing(null, false, 'toString', dstr).join('\n')
+  }
+
+  // The tree of the patterns as text: each key, its values under it, and
+  // the skip trail as |, with the data of each node that holds some.
+  self.toTree = function (formatter: any) {
+    var dstr = 'function' === typeof formatter ? formatter : datatext
 
     function indent(o: any, d: any) {
       for (var i = 0; i < d; i++) {
@@ -1286,15 +1549,9 @@ function Patrun(custom?: any) {
       }
     }
 
-    var str: any[] = []
-
-    function walk(n: any, o: any, d: any, vs: any) {
-      var vsc
-
+    function walk(n: any, o: any, d: any) {
       if (void 0 !== n.d) {
         o.push(' ' + dstr(n.d))
-
-        str.push(vs.join(', ') + ' -> ' + dstr(n.d))
       }
 
       if (n.k) {
@@ -1313,14 +1570,10 @@ function Patrun(custom?: any) {
         indent(o, d)
         o.push(p + ' ->')
 
-        vsc = vs.slice()
-        vsc.push(n.k + '=' + p)
-
-        walk(n.v[p], o, d + 1, vsc)
+        walk(n.v[p], o, d + 1)
       }
 
       if (n.v) {
-        // d++
         var pa = Object.keys(n.v).sort()
 
         for (var pi = 0; pi < pa.length; pi++) {
@@ -1341,10 +1594,7 @@ function Patrun(custom?: any) {
             indent(o, d)
             o.push(mv.fix + ' ~>')
 
-            vsc = vs.slice()
-            vsc.push(n.k + '~' + mv.fix)
-
-            walk(mv.keymap, o, d + 1, vsc)
+            walk(mv.keymap, o, d + 1)
           }
         }
       }
@@ -1358,126 +1608,73 @@ function Patrun(custom?: any) {
         indent(o, d)
         o.push('|')
 
-        vsc = vs.slice()
-        walk(n.s, o, d + 1, vsc)
+        walk(n.s, o, d + 1)
       }
     }
 
     var o: any = []
-    walk(top, o, 0, [])
-    return tree ? o.join('') : str.join('\n')
+    walk(top, o, 0)
+    return o.join('')
   }
 
-  self.inspect = self.toString
-
-  // The tree as JSON text. The text depends on the patterns alone, and not
-  // on the order in which they were added: the members of a node are
-  // written in one order, k, v, g, s, d, f and r, and the values of a key
-  // in the order in which list gives them.
-  // The tree as JSON text, indented as JSON.stringify would with indent: a
-  // number of spaces, or a string of spaces and tabs.
-  //
-  // JSON.stringify itself calls the toJSON of a router that it comes to,
-  // with the key that the router is the value of: the name of a member,
-  // the place in an array, or the empty string. A key is not an indent, so
-  // a string that is not blank is not taken for one, and the text is then
-  // written with none.
-  self.toJSON = function (indent: any) {
-    if ('string' === typeof indent && !BLANK.test(indent)) {
-      indent = void 0
-    }
-
-    // A node as it is written. Its data is written as it is. Like the
-    // tree, what is written is held in maps with no prototype, so that a
-    // value such as __proto__ is a member like any other.
-    function shown(node: any): any {
-      var out: any = strmap()
-
-      if (void 0 !== node.k) out.k = node.k
-
-      if (node.v) {
-        out.v = strmap()
-        var vals = Object.keys(node.v).sort(valcmp)
-        for (var vi = 0; vi < vals.length; vi++) {
-          out.v[vals[vi]] = shown(node.v[vals[vi]])
-        }
-      }
-
-      // A node can be left with a map for matchers' values that has none
-      // in it, when a key was added before its own. That depends on the
-      // order of adding, and is not written.
-      var keys = node.g ? Object.keys(node.g).sort(codecmp) : []
-
-      if (0 < keys.length) {
-        out.g = strmap()
-        for (var ki = 0; ki < keys.length; ki++) {
-          out.g[keys[ki]] = node.g[keys[ki]].map(function (mv: any) {
-            var members = Object.keys(mv)
-            var value: any = strmap()
-            for (var mi = 0; mi < members.length; mi++) {
-              value[members[mi]] =
-                'keymap' === members[mi] ? shown(mv.keymap) : mv[members[mi]]
-            }
-            return value
-          })
-        }
-      }
-
-      if (node.s) out.s = shown(node.s)
-
-      if (void 0 !== node.d) out.d = node.d
-      if (void 0 !== node.f) out.f = node.f
-      if (void 0 !== node.r) out.r = node.r
-
-      return out
-    }
-
-    return JSON.stringify(
-      shown(top),
-      function (_key: any, val: any) {
-        if ('function' === typeof val) return '[Function]'
-        return val
-      },
-      indent,
-    )
+  // What list gives. JSON.stringify calls this with a key, which is not
+  // read, and writes the entries: a router is made again by adding each
+  // entry's pattern and data.
+  self.toJSON = function () {
+    return listing(null, false, 'list', null)
   }
+
+  // What console.log shows, as Node's util.inspect calls it: the text of
+  // toString.
+  define(
+    self,
+    INSPECT,
+    function () {
+      return lines(null)
+    },
+    false,
+  )
+
+  routers.add(self)
 
   return self
 }
 
-function make(custom?: any) {
-  return new (Patrun as any)(custom)
-}
+// A router is an instance of make, and of Patrun, which is make: it was
+// made by it. A router is an ordinary object, so this is how instanceof
+// tells one.
+;(function () {
+  var desc = strmap()
+  desc.value = function (val: any) {
+    return routers.has(val)
+  }
+  Object.defineProperty(make, Symbol.hasInstance, desc)
+})()
 
 // The module is the function that makes a router. It is also its own
 // default member, so that a default import finds it however the importing
-// code was compiled.
+// code was compiled, and its member Patrun, which is the same function.
 if ('undefined' !== typeof module) {
   module.exports = make
   module.exports.default = make
-  module.exports.Patrun = Patrun
-  module.exports.Gex = Gex
+  module.exports.Patrun = make
 }
 
-// The two functions as callers see them.
+// The function as callers see it.
 const TypedMake: PatrunMaker = make as any
-const TypedPatrun: PatrunMaker = Patrun as any
 
 export default TypedMake
 
-export { TypedPatrun as Patrun, Gex }
+export { TypedMake as Patrun }
 
 export type {
   PatrunRouter,
   PatrunMaker,
   PatrunOptions,
-  PatrunCustomizer,
   PatrunPattern,
   PatrunPatternOf,
   PatrunQuery,
   PatrunSubject,
   PatrunValue,
   PatrunEntry,
-  PatrunFind,
-  PatrunRemove,
 }
