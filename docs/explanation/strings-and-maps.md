@@ -33,6 +33,6 @@ JavaScript turns every value into text before storing it, so the Go port takes t
 
 The data is another matter. A router exists to give back the data of a match, and that data is whatever the program needs: a handler, a price, a struct of settings. So a `Router[T]` holds data of any type `T`. A program does not keep a table of its own beside the router, looked up by a key the router gives back, and kept in step with the router on every add and remove.
 
-The data is held by value, as Go assigns it. Nothing a router gives back lets the caller change what the router holds, so a router shared between goroutines changes only through its own methods. A program that wants to share data with the router on purpose chooses a pointer type for `T`.
+The data is held by value, as Go assigns it. A caller that changes the data it added, or the data a method gave it, changes a copy of its own, so a router shared between goroutines changes only through its own methods. That holds as far as a Go assignment copies. Where `T` is or holds a pointer, a map, or a slice, the router and the caller share what it refers to. A program that wants to share data with the router on purpose chooses such a `T`.
 
 Go has no `null` for an arbitrary `T`, so `Find` gives a `bool` beside the data: the zero `T` and `false` when nothing matches. Every `T`, its zero value included, is data, and `Remove` is the one way to clear a pattern, as in JavaScript.

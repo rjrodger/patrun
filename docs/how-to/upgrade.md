@@ -34,7 +34,17 @@ pm.collect({ a: 1, b: 1 }) // → ['A', 'AB']
 pm.find({ a: 1 }, true) // throws TypeError
 ```
 
-Only the boolean `true` after a query throws, so `queries.map(pm.find)` still works.
+Version 9 read a flag as a condition reads a value, so `1` or `'yes'` set it as `true` did. Version 10 refuses every value that set a flag, so that a call written for a flag fails and gives no other answer. It passes over only `false`, `0`, `''`, `null`, `undefined`, and `NaN`.
+
+`map` passes its callback an index and an array after each element. Version 9 read those as flags, so `queries.map(pm.find)` gave lists. In version 10 it throws. Give `find` to `map` inside a function, and `list` likewise:
+
+<!-- test: after -->
+```js
+const queries = [{ a: 1 }, { a: 2 }]
+
+queries.map((query) => pm.find(query)) // → ['A', null]
+queries.map(pm.find) // throws TypeError
+```
 
 `toString()` gives its lines in the order of `list()`. Version 9 sorted the values as text, so it wrote `a=10` before `a=9`. Version 10 writes `a=9` first, so text saved from version 9 can differ from the text of the same router in version 10.
 

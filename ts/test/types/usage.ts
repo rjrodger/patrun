@@ -174,8 +174,11 @@ numbers.find({ a: 1 }, false, true)
 // @ts-expect-error findexact was the earlier spelling of findExact
 numbers.findexact({ a: 1 })
 
-// find can be given to map, which passes it more than a query.
-const each: (number | null)[] = [{ a: 1 }, { a: 2 }].map(numbers.find)
+// find is given to map inside a function: map passes more than a query,
+// and find refuses a value where its flags were.
+const each: (number | null)[] = [{ a: 1 }, { a: 2 }].map((query) =>
+  numbers.find(query),
+)
 void each
 
 const exactly: number | null = numbers.findExact({ a: 1 })

@@ -30,7 +30,7 @@ if err != nil {
 pm.Find(map[string]string{"a": "1"}) // → "A"
 ```
 
-A `nil` `*Router[T]` reads as an empty router. `Find` and `FindExact` give the zero `T` and `false`, `Get` gives the zero `T`, `false`, and no error, `Collect`, `CollectExact`, `Matches`, `List`, and `ListExact` give `nil`, `Remove` gives `false` and no error, `String` gives the empty string, and `MarshalJSON` gives `[]`. `Add` and `UnmarshalJSON`, which would change it, return an error that wraps `ErrNilRouter`. `encoding/json` calls neither method on a `nil` pointer: `json.Marshal` writes it as `null`, and `json.Unmarshal` into it returns that package's own error.
+A `nil` `*Router[T]` reads as an empty router. `Find` and `FindExact` give the zero `T` and `false`, `Get` gives the zero `T`, `false`, and no error, `Collect`, `CollectExact`, `Matches`, `List`, and `ListExact` give `nil`, `Remove` gives `false` and no error, `String` gives the empty string, and `MarshalJSON` gives `[]`. A pattern that an empty router refuses is refused in the same way, so `Get(nil)` returns an error that wraps `ErrNilPattern`. `Add` and `UnmarshalJSON`, which would change it, return an error that wraps `ErrNilRouter`, whatever they are given. `encoding/json` calls neither method on a `nil` pointer: `json.Marshal` writes it as `null`, and `json.Unmarshal` into it returns that package's own error.
 
 ```go
 none := (*patrun.Router[string])(nil)
@@ -41,7 +41,7 @@ err := none.Add(map[string]string{}, "X")
 errors.Is(err, patrun.ErrNilRouter) // → true
 ```
 
-The router holds its data by value: `Add` stores a copy of `data` as Go assigns it, and each method gives a copy. A pattern a method gives is a map of its own, so nothing a method returns lets a caller change the router. Where `T` is a pointer, a map, or a slice, the router and the caller share what it refers to. Choose such a `T` to share data on purpose.
+The router holds its data by value: `Add` stores a copy of `data` as Go assigns it, and each method gives a copy. A pattern a method gives is a map of its own, so no caller can change a router's patterns through what a method returns. The copy of the data is the one a Go assignment makes: where `T` is or holds a pointer, a map, or a slice, the router and the caller share what it refers to. Choose such a `T` to share data on purpose.
 
 ## `func New[T any]() *Router[T]`
 
@@ -180,7 +180,7 @@ pm.List(nil)                       // → []
 
 ## JSON
 
-`json.Marshal` of a `*Router[T]` gives its entries in the order of `List`, as a JSON array of `{"pattern":{...},"data":...}`. The JSON means what `JSON.stringify` gives for a router of the JavaScript package with the same patterns and data, and each reads the other's. The bytes can differ: `encoding/json` writes `<`, `>`, and `&` in a string as `\u003c`, `\u003e`, and `\u0026`, so a pattern with the interval `>5` is written another way.
+`json.Marshal` of a `*Router[T]` gives its entries in the order of `List`, as a JSON array of `{"pattern":{...},"data":...}`. The JSON means what `JSON.stringify` gives for a router of the JavaScript package with the same patterns and data, and each reads the other's, with one exception: data that is a `nil` pointer, map, or slice is written as `null`, which the JavaScript package's `add` refuses. The bytes can differ: `encoding/json` writes `<`, `>`, and `&` in a string as `\u003c`, `\u003e`, and `\u0026`, so a pattern with the interval `>5` is written another way.
 
 Give `json.Marshal` the pointer to a router, as `New` and `NewWith` return it. The methods are on `*Router[T]`, so `encoding/json` does not call `MarshalJSON` for a `Router[T]` value that is not addressable, and writes it as `{}`:
 
@@ -235,4 +235,4 @@ A router has no lock. `Find`, `FindExact`, `Collect`, `CollectExact`, `Matches`,
 | `JSON.stringify(router)` | `json.Marshal(router)`, the same JSON, though `<`, `>`, and `&` are written as escapes |
 | A message names the method in lower case, as `patrun: add:` | A message names the method as Go spells it, as `patrun: Add:` |
 
-The answers are the same: a router of each, given the same patterns, gives the same data for the same query. Go orders keys as Go compares strings, which for UTF-8 is by code point, as JavaScript's order is.
+The answers are the same: a router of each, given the same patterns, gives the same data for the same query. The one exception is a glob too large for Go's `regexp` package to compile, which the Go module holds as an exact value, as [`Options`](#options) says. Go orders keys as Go compares strings, which for UTF-8 is by code point, as JavaScript's order is.

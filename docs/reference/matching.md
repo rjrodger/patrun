@@ -102,7 +102,9 @@ At a key where the interval matcher works, a pattern value written with an opera
 | `>=10&<20` | both tests |
 | `<10\|\|>20` | either test |
 
-A value is a number only when the whole of it is a decimal number: an optional sign, digits with an optional fraction, and an optional exponent, as in `15`, `-1.5`, or `2e3`. `Infinity`, `NaN`, hexadecimal, underscores, and a value with spaces or anything after the number are not numbers. The numbers in a pattern are read the same way, and a value with any other is an exact value. A number on its own, such as `10`, is an exact value.
+A value of a query is a number only when the whole of it is a decimal number: an optional sign, digits with an optional fraction, and an optional exponent, as in `15`, `-1.5`, or `2e3`. A point with digits on one side only is read too, as in `.5` and `5.`. `Infinity`, `NaN`, hexadecimal, underscores, and a value with spaces or anything after the number are not numbers.
+
+The numbers in a pattern are decimal numbers too, and a value with any other is an exact value. A pattern may have spaces around a number. Write a pattern's number with a digit on each side of its point, and with no sign in an exponent that follows a fraction. `>.5`, `>5.`, and `>1.5e-3` are exact values, where `>0.5`, `>5`, and `>15e-4` are intervals. A number on its own, such as `10`, is an exact value.
 
 The intervals of a key come in this order:
 

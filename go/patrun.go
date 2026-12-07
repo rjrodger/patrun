@@ -383,16 +383,16 @@ func (r *Router[T]) locate(pattern map[string]string, steps *[]step[T]) *keymap[
 
 // Add puts data at a pattern, in place of any it held.
 //
-// It returns an error, which errors.Is tells as ErrNilPattern or
-// ErrEmptyKey, if the pattern is nil or has the empty string as a key, and
-// one that it tells as ErrNilRouter if the router is nil. The router is
-// then left as it was.
+// It returns an error, which errors.Is tells as ErrNilRouter, if the
+// router is nil, whatever the pattern. Otherwise it returns one that
+// errors.Is tells as ErrNilPattern or ErrEmptyKey if the pattern is nil or
+// has the empty string as a key. The router is then left as it was.
 func (r *Router[T]) Add(pattern map[string]string, data T) error {
-	if err := checkPattern("Add", pattern); err != nil {
-		return err
-	}
 	if r == nil {
 		return fmt.Errorf("patrun: Add: %w", ErrNilRouter)
+	}
+	if err := checkPattern("Add", pattern); err != nil {
+		return err
 	}
 	if r.top == nil {
 		r.top = &keymap[T]{}

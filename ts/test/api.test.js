@@ -76,7 +76,8 @@ describe('api', function () {
           [{ a: 1, b: void 0 }, 'undefined'],
           [{ a: 1, b: null }, 'null'],
         ].forEach(function (entry) {
-          assert.throws(() => pm[op](entry[0], 'X'), {
+          var args = 'add' === op ? [entry[0], 'X'] : [entry[0]]
+          assert.throws(() => pm[op](...args), {
             name: 'TypeError',
             message:
               'patrun: ' +
@@ -110,49 +111,106 @@ describe('api', function () {
     it('removed-flags', async () => {
       var pm = Patrun().add({ a: 1 }, 'A').add({ a: 1, b: 2 }, 'AB')
 
-      var find = {
+      var find = (got) => ({
         name: 'TypeError',
         message:
           'patrun: find: the exact and collect flags were removed in version' +
-          ' 10 (use findExact, collect or collectExact), not true',
-      }
-      assert.throws(() => pm.find({ a: 1 }, true), find)
-      assert.throws(() => pm.find({ a: 1 }, false, true), find)
-      assert.throws(() => pm.find({ a: 1 }, true, true), find)
-      assert.throws(() => pm.find({ a: 1 }, 'x', true), find)
+          ' 10 (use findExact, collect or collectExact, and give find to' +
+          ' map as (query) => router.find(query)), not ' +
+          got,
+      })
+      assert.throws(() => pm.find({ a: 1 }, true), find('true'))
+      assert.throws(() => pm.find({ a: 1 }, false, true), find('true'))
+      assert.throws(() => pm.find({ a: 1 }, true, true), find('true'))
+      assert.throws(() => pm.find({ a: 1 }, void 0, true), find('true'))
 
-      var list = {
+      var list = (got) => ({
         name: 'TypeError',
         message:
           'patrun: list: the exact flag was removed in version 10 (use' +
-          ' listExact), not true',
-      }
-      assert.throws(() => pm.list({ a: 1 }, true), list)
-      assert.throws(() => pm.list(null, true), list)
+          ' listExact, and give list to map as (part) => router.list(part))' +
+          ', not ' +
+          got,
+      })
+      assert.throws(() => pm.list({ a: 1 }, true), list('true'))
+      assert.throws(() => pm.list(null, true), list('true'))
 
-      var tree = {
+      var tree = (got) => ({
         name: 'TypeError',
         message:
           'patrun: toString: the tree flag was removed in version 10 (use' +
-          ' toTree), not true',
-      }
-      assert.throws(() => pm.toString(true), tree)
-      assert.throws(() => pm.toString((d) => d, true), tree)
+          ' toTree), not ' +
+          got,
+      })
+      assert.throws(() => pm.toString(true), tree('true'))
+      assert.throws(() => pm.toString((d) => d, true), tree('true'))
+      assert.throws(() => pm.toString(true, false), tree('true'))
 
-      // Only true is refused, in those places, so that the methods can be
-      // given to map, which passes a number and an array.
+      // The earlier methods read a flag as a condition reads a value, so
+      // every value that set one is refused, and is named by its kind.
+      assert.throws(() => pm.find({ a: 1 }, 1), find('a number'))
+      assert.throws(() => pm.find({ a: 1 }, 0, 1), find('a number'))
+      assert.throws(() => pm.find({ a: 1 }, 'x'), find('a string'))
+      assert.throws(() => pm.find({ a: 1 }, 'x', true), find('a string'))
+      assert.throws(() => pm.find({ a: 1 }, {}), find('an object'))
+      assert.throws(() => pm.find({ a: 1 }, null, []), find('an array'))
+      assert.throws(() => pm.find({ a: 1 }, () => 0), find('a function'))
+      assert.throws(() => pm.find({ a: 1 }, Infinity), find('a number'))
+      assert.throws(() => pm.list({ a: 1 }, 1), list('a number'))
+      assert.throws(() => pm.list({ a: 1 }, 'exact'), list('a string'))
+      assert.throws(() => pm.list(null, {}), list('an object'))
+      assert.throws(() => pm.toString(null, 1), tree('a number'))
+      assert.throws(() => pm.toString((d) => d, 'tree'), tree('a string'))
+      assert.throws(() => pm.toString(void 0, {}), tree('an object'))
+
+      // A value that set no flag is passed over, as it was.
+      var lines = 'a=1 -> <A>\na=1, b=2 -> <AB>'
+      assert.equal(pm.find({ a: 1 }, false, false), 'A')
+      assert.equal(pm.find({ a: 1 }, 0, ''), 'A')
+      assert.equal(pm.find({ a: 1 }, null, void 0), 'A')
+      assert.equal(pm.find({ a: 1 }, NaN, null), 'A')
+      assert.deepStrictEqual(datas(pm.list({ a: 1 }, false)), ['A', 'AB'])
+      assert.deepStrictEqual(datas(pm.list({ a: 1 }, 0)), ['A', 'AB'])
+      assert.deepStrictEqual(datas(pm.list({ a: 1 }, null)), ['A', 'AB'])
+      assert.equal(pm.toString(false), lines)
+      assert.equal(pm.toString(null, false), lines)
+      assert.equal(pm.toString(void 0, 0), lines)
+      assert.equal(pm.toString(1), lines)
+
+      // So find and list cannot be given to map as they are: map passes
+      // each the place of the element and the array. The methods that
+      // never took a flag can be.
       var queries = [{ a: 1, b: 2 }, { a: 1 }, { a: 2 }]
-      assert.deepStrictEqual(queries.map(pm.find), ['AB', 'A', null])
+      assert.throws(() => queries.map(pm.find), find('an array'))
+      assert.throws(() => queries.forEach(pm.find), find('an array'))
+      assert.throws(() => Array.from(queries, pm.find), find('a number'))
+      assert.deepStrictEqual(
+        queries.map((query) => pm.find(query)),
+        ['AB', 'A', null],
+      )
+      assert.throws(() => [{ a: 1 }, { a: 1 }].map(pm.list), list('a number'))
+      assert.deepStrictEqual(
+        [{ a: 1 }, { a: 1 }].map((part) => datas(pm.list(part))),
+        [
+          ['A', 'AB'],
+          ['A', 'AB'],
+        ],
+      )
       assert.deepStrictEqual(queries.map(pm.findExact), ['AB', 'A', null])
       assert.deepStrictEqual(queries.map(pm.collect), [['A', 'AB'], ['A'], []])
       assert.deepStrictEqual(
-        [{ a: 1 }].map(pm.list).map(datas),
-        [['A', 'AB']],
+        queries.map(pm.collectExact),
+        [['AB'], ['A'], []],
       )
-      assert.equal(pm.find({ a: 1 }, false, false), 'A')
-      assert.equal(pm.find({ a: 1 }, 1, 1), 'A')
-      assert.deepStrictEqual(datas(pm.list({ a: 1 }, false)), ['A', 'AB'])
-      assert.equal(pm.toString(false), 'a=1 -> <A>\na=1, b=2 -> <AB>')
+      assert.deepStrictEqual(
+        queries.map(pm.matches).map(datas),
+        [['AB', 'A'], ['A'], []],
+      )
+      assert.deepStrictEqual(queries.map(pm.get), ['AB', 'A', null])
+      assert.deepStrictEqual(
+        [{ a: 1 }, { a: 1 }].map(pm.listExact).map(datas),
+        [['A'], ['A']],
+      )
 
       // The members that were removed are gone.
       ;['findexact', 'inspect', 'top'].forEach(function (name) {

@@ -28,7 +28,7 @@ The methods of a `PatrunRouter<Data>` have these types:
 | `remove(pattern)` | `boolean` |
 | `toString(formatter?)`, `toTree(formatter?)` | `string`. A `formatter` is a `(data: Data) => string`. |
 
-`find` takes one argument, and `list`, `listExact`, `toString`, and `toTree` at most one each. A call that passes `true` after the query, the part, or the formatter does not compile, and neither do `findexact`, `inspect`, and `top`. `find` can still be given to `map`, which passes it more than a query: `queries.map(router.find)` compiles.
+`find` takes one argument, and `list`, `listExact`, `toString`, and `toTree` at most one each. A call that passes `true` after the query, the part, or the formatter does not compile, and neither do `findexact`, `inspect`, and `top`. `queries.map(router.find)` does compile, since a callback may take fewer arguments than `map` passes it, and then throws when it runs, as [`find`](/reference/javascript.html#findquery) says.
 
 A router of no stated `Data` holds `unknown`, so what `find` gives must be narrowed before it is used. A pattern whose member is a `Date`, an array, or an object does not compile, and neither does an instance of a class with methods.
 

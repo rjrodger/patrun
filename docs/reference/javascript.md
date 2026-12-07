@@ -23,7 +23,7 @@ An array of keys holds strings that are not empty, none of them twice. An empty 
 
 - for an option it does not know, with the option's name in the message;
 - for a value of `gex`, `interval`, or `order` that is not one of the values above, or an array that names a key twice or names the empty string;
-- for a function, which is not a map of options;
+- for a function, which is not a map of options, with a message that says the customiser of earlier versions was removed;
 - for anything that is not a map, `null`, or `undefined`.
 
 ```js
@@ -39,7 +39,7 @@ Patrun(() => {}) // throws TypeError
 Patrun({ gex: null, order: undefined }).add({ a: 'x*' }, 'X').find({ a: 'xy' }) // → null
 ```
 
-`router instanceof Patrun` is `true` for every router, and so is `router instanceof patrun`, since the default export is the same function. A method works when it is taken off its router: `queries.map(router.find)` finds each query. Each method calls the router's own code, so replacing `router.find` on a router changes no other method.
+`router instanceof Patrun` is `true` for every router, and so is `router instanceof patrun`, since the default export is the same function. A method works when it is taken off its router: `queries.map(router.collect)` collects for each query. Each method calls the router's own code, so replacing `router.find` on a router changes no other method.
 
 ## `.add(pattern, data)`
 
@@ -64,7 +64,9 @@ pm.list().length // → 1
 
 Gives the data of the pattern that best matches `query`, or `null` if none matches. The best match is the first in the [order of the matches](/reference/matching.html#the-order-of-the-matches). Keys of `query` that no pattern has are ignored.
 
-`find` takes a query and nothing else. With `true` as its second or its third argument it throws a `TypeError` whose message names `findExact` and `collect`. Any other second or third argument is ignored, so that `queries.map(router.find)` works.
+`find` takes a query and nothing else. It throws a `TypeError` if its second or its third argument is anything but `false`, `0`, `''`, `null`, `undefined`, or `NaN`. The message names `findExact` and `collect`, which are the methods to call. The [upgrade guide](/how-to/upgrade.html#the-flags-of-find-list-and-tostring) says why.
+
+`map` passes its callback an index and an array after each element, so `queries.map(router.find)` throws. Give `find` to `map` inside a function, as the example does.
 
 `find` never throws for a query. What is not a map gives `null`, and a key whose value `add` would refuse is ignored.
 
@@ -77,7 +79,8 @@ pm.find({ a: 1, b: 2 }) // → 'AB'
 pm.find({ a: 1, b: null }) // → 'A'
 pm.find({ a: 1, b: 2 }, true) // throws TypeError
 const queries = [{ a: 1 }, { a: 2 }]
-queries.map(pm.find) // → ['A', null]
+queries.map((query) => pm.find(query)) // → ['A', null]
+queries.map(pm.find) // throws TypeError
 ```
 
 ## `.findExact(query)`
@@ -151,7 +154,7 @@ pm.toString() // → 'a~1..2 -> <X>'
 
 Gives an array of `{ pattern, data }`, one entry for each pattern that has every pair of the partial pattern `part`. With no `part`, or `null` or `undefined`, lists every pattern. A value of `part` is had exactly, or is `'*'` for any value. Each entry is a fresh object, and its `pattern` has its values as strings. The order is the [order of a list](/reference/matching.html#the-order-of-a-list).
 
-`list` throws a `TypeError` for a `part` that `add` would refuse as a pattern. With `true` as its second argument it throws a `TypeError` whose message names `listExact`.
+`list` throws a `TypeError` for a `part` that `add` would refuse as a pattern. It also throws a `TypeError`, whose message names `listExact`, if its second argument is anything but `false`, `0`, `''`, `null`, `undefined`, or `NaN`. So `list` too is given to `map` inside a function.
 
 ```js
 const patrun = require('patrun')
@@ -182,7 +185,7 @@ Gives the patterns and their data as text, one line for each pattern, in the [or
 
 `formatter(data)` gives the text of each piece of data. Without one, the text of the data is written in angle brackets. The default never throws: data that has no text, such as a symbol or an object with no prototype, is still written.
 
-With `true` as its first or second argument, `toString` throws a `TypeError` whose message names `toTree`.
+`toString` throws a `TypeError`, whose message names `toTree`, if its first argument is `true`, or if its second is anything but `false`, `0`, `''`, `null`, `undefined`, or `NaN`.
 
 ```js
 const patrun = require('patrun')

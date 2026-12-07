@@ -59,15 +59,18 @@ describe('names', function () {
     assert.throws(() => pm.find({ a: 1, b: 1 }, void 0, true), flags)
     assert.throws(() => pm.find({ a: 1, b: 1 }, null, true), flags)
 
-    // Only true is refused, so that find can be given to map, which
-    // passes it the place of the query and the array.
-    assert.deepEqual([{ a: 1, b: 1 }, { a: 1 }, { z: 1 }].map(pm.find), [
-      'AB',
-      'A',
-      'ROOT',
-    ])
+    // Every value that set a flag is refused, so find is given to map
+    // inside a function, as map passes more than the query.
+    var queries = [{ a: 1, b: 1 }, { a: 1 }, { z: 1 }]
+    assert.throws(() => queries.map(pm.find), flags)
+    assert.throws(() => pm.find({ a: 1, b: 1 }, 1), flags)
+    assert.throws(() => pm.find({ a: 1, b: 1 }, 0, 'x'), flags)
+    assert.deepEqual(
+      queries.map((query) => pm.find(query)),
+      ['AB', 'A', 'ROOT'],
+    )
     assert.equal(pm.find({ a: 1, b: 1 }, false), 'AB')
-    assert.equal(pm.find({ a: 1, b: 1 }, 1, 'x'), 'AB')
+    assert.equal(pm.find({ a: 1, b: 1 }, 0, ''), 'AB')
   })
 
   it('methods-and-flags-agree-on-random-routers', async () => {

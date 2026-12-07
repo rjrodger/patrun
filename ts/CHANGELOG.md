@@ -14,8 +14,9 @@ call that still works.
 ### Removed, and what replaces each
 
 - **The customiser is removed.** `patrun(function (pattern, data) {...})`
-  throws a `TypeError`, as do the `find` and `remove` functions that it
-  returned. A listed entry has no `find`. The types `PatrunCustomizer`,
+  throws a `TypeError`. The `find` and `remove` functions that a
+  customiser returned are gone with it, and a listed entry has no
+  `find`. The types `PatrunCustomizer`,
   `PatrunFind` and `PatrunRemove` are removed, and so is the `Found`
   type parameter of `PatrunRouter`. To change what `find` gives, change
   the data it gives after the call. To hold many values at a pattern,
@@ -52,10 +53,15 @@ Each refusal throws a `TypeError` and leaves the router as it was.
   map, a key that is the empty string, and a value that is not a
   string, a number, or a boolean are refused, as before.
 - A removed flag throws, and the message names the method that replaces
-  it: `true` as the second or third argument of `find`, as the second
-  argument of `list`, and as the first or second argument of
-  `toString`. Only `true` throws there, so `queries.map(router.find)`
-  still works.
+  it. Version 9 read a flag as a condition reads a value, so every value
+  that set one throws: any second or third argument of `find`, and any
+  second argument of `list` or `toString`, that is not `false`, `0`,
+  `''`, `null`, `undefined`, or `NaN`. `toString(true)` throws too.
+- So `queries.map(router.find)` throws, since `map` passes an index and
+  an array after each query. In version 9 it gave lists, as those set
+  the flags. Write `queries.map((query) => router.find(query))`. The
+  same holds for `list`. The methods that never took a flag can be
+  given to `map` as they are.
 - Every option is checked. An option that is not `gex`, `interval`, or
   `order` throws, and the message names it. `gex` and `interval` must
   be a boolean or an array of keys, and a key named twice throws. The

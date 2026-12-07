@@ -177,8 +177,10 @@ describe('rulings', function () {
 
     refused.forEach(function (entry) {
       ;['add', 'remove', 'get', 'list', 'listExact'].forEach(function (op) {
+        var pattern = { a: 1, k: entry[0] }
+        var args = 'add' === op ? [pattern, 'X'] : [pattern]
         assert.throws(
-          () => pm[op]({ a: 1, k: entry[0] }, 'X'),
+          () => pm[op](...args),
           {
             name: 'TypeError',
             message:

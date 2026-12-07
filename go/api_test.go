@@ -91,8 +91,23 @@ func TestZeroValue(t *testing.T) {
 	if !errors.Is(err, ErrNilRouter) || err.Error() != "patrun: Add: the router must not be nil" {
 		t.Errorf("Add on a nil router expected ErrNilRouter, got %v", err)
 	}
-	if err := none.Add(nil, "X"); !errors.Is(err, ErrNilPattern) {
-		t.Errorf("Add(nil) on a nil router expected ErrNilPattern, got %v", err)
+	// Add names the router before the pattern: a nil router holds nothing,
+	// whatever it is given.
+	for _, pattern := range []map[string]string{nil, {"": "x"}} {
+		if err := none.Add(pattern, "X"); !errors.Is(err, ErrNilRouter) {
+			t.Errorf("Add(%v) on a nil router expected ErrNilRouter, got %v", pattern, err)
+		}
+	}
+	// A method that leaves a router as it is refuses a pattern on a nil
+	// router as it does on an empty one.
+	if _, err := none.Remove(nil); !errors.Is(err, ErrNilPattern) {
+		t.Errorf("Remove(nil) on a nil router expected ErrNilPattern, got %v", err)
+	}
+	if _, err := none.List(map[string]string{"": "x"}); !errors.Is(err, ErrEmptyKey) {
+		t.Errorf("List on a nil router expected ErrEmptyKey, got %v", err)
+	}
+	if _, err := none.ListExact(map[string]string{"": "x"}); !errors.Is(err, ErrEmptyKey) {
+		t.Errorf("ListExact on a nil router expected ErrEmptyKey, got %v", err)
 	}
 }
 

@@ -341,7 +341,8 @@ describe('maps', function () {
     ;[{ [sym]: 1 }, { a: 1, [sym]: 1 }, { [sym]: void 0 }].forEach(
       function (pattern) {
         ;['add', 'remove', 'get', 'list', 'listExact'].forEach(function (op) {
-          assert.throws(() => pm[op](pattern, 'X'), {
+          var args = 'add' === op ? [pattern, 'X'] : [pattern]
+          assert.throws(() => pm[op](...args), {
             name: 'TypeError',
             message:
               'patrun: ' + op + ': the keys of a pattern must be strings, not a symbol',

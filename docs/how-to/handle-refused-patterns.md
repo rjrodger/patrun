@@ -86,7 +86,7 @@ The module exports six errors:
 | `ErrRepeatedOptionKey` | `NewWith` | `Order`, `GexKeys`, or `IntervalKeys` names a key twice |
 | `ErrNoData` | `UnmarshalJSON` | an entry has no `data` member |
 
-A nil `*Router` reads as an empty router. Only the calls that would add to it return an error:
+A nil `*Router` reads as an empty router, and refuses a pattern as an empty router does. The calls that would add to it return an error whatever they are given:
 
 <!-- test: after -->
 ```go

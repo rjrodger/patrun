@@ -197,6 +197,12 @@ function kind(val: any, object: string): string {
           : 'a ' + typeof val
 }
 
+// A value given where an earlier version took a flag, as an error names
+// it: true as itself, and any other value by its kind.
+function flagtext(val: any): string {
+  return true === val ? 'true' : kind(val, 'an object')
+}
+
 // Whether a map has an enumerable key that is a symbol.
 function symbolkey(map: any): boolean {
   var syms = Object.getOwnPropertySymbols(map)
@@ -1041,16 +1047,20 @@ function make(options?: any) {
     return entriesof(collection as any[])
   }
 
-  // The data of the most specific pattern that matches the query. A flag
-  // of the earlier find, for exact or collect, is refused, so that a call
-  // written for it fails rather than gives another answer. Only true is
-  // refused, so that find can be given to map, which passes it a number
-  // and an array.
+  // The data of the most specific pattern that matches the query. The
+  // earlier find took two flags after the query, for exact and for
+  // collect, and read each as a boolean would be read: any value but
+  // false, 0, the empty string, null, undefined and NaN set it. Such a
+  // value is refused, so that a call written for the flags fails rather
+  // than gives another answer. So find cannot be given to map as it is,
+  // which passes it a number and an array after each query.
   self.find = function (query: any, exact: any, collect: any) {
-    if (true === exact || true === collect) {
+    if (exact || collect) {
       throw new TypeError(
         'patrun: find: the exact and collect flags were removed in version' +
-          ' 10 (use findExact, collect or collectExact), not true',
+          ' 10 (use findExact, collect or collectExact, and give find to' +
+          ' map as (query) => router.find(query)), not ' +
+          flagtext(exact || collect),
       )
     }
 
@@ -1207,13 +1217,16 @@ function make(options?: any) {
   }
 
   // The patterns that hold data and have every pair of a partial pattern,
-  // or with none, null or undefined, all of them. The flag that the
-  // earlier list took for listExact is refused.
+  // or with none, null or undefined, all of them. The earlier list took a
+  // flag after the partial pattern, for what listExact gives. A value
+  // that set it is refused, as find refuses its flags.
   self.list = function (part: any, exact: any) {
-    if (true === exact) {
+    if (exact) {
       throw new TypeError(
         'patrun: list: the exact flag was removed in version 10 (use' +
-          ' listExact), not true',
+          ' listExact, and give list to map as (part) => router.list(part))' +
+          ', not ' +
+          flagtext(exact),
       )
     }
 
@@ -1520,13 +1533,15 @@ function make(options?: any) {
   // The patterns and their data as text, one line for each pattern, in
   // the order of list. A pair is written k=v, or k~v for a matcher's
   // value. A formatter gives the text of the data; with none, it is
-  // written between angle brackets. The flag that the earlier toString
-  // took for toTree is refused.
+  // written between angle brackets. The earlier toString took a flag for
+  // what toTree gives: true in the formatter's place, or after it any
+  // value that set it. Each is refused, as find refuses its flags.
   self.toString = function (formatter: any, tree: any) {
-    if (true === formatter || true === tree) {
+    if (true === formatter || tree) {
       throw new TypeError(
         'patrun: toString: the tree flag was removed in version 10 (use' +
-          ' toTree), not true',
+          ' toTree), not ' +
+          flagtext(true === formatter ? formatter : tree),
       )
     }
 
