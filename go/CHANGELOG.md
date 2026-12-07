@@ -3,14 +3,15 @@
 What each release of the Go module changed. The npm package has its
 own list in [ts/CHANGELOG.md](https://github.com/rjrodger/patrun/blob/master/ts/CHANGELOG.md).
 
-## Unreleased
+## 0.5.0
 
-A breaking change of the API, to be released as 0.5.0, and made in the
-npm package as 10.0.0. No exported function or method panics now: each
-refusal is a returned error. A panic in the data's own `MarshalJSON` or
-`UnmarshalJSON` still passes on, and leaves the router as it was. A router is generic in the type of its data,
-and its zero value is ready to use. The answers of `Find`, `FindExact`,
-`Collect`, `CollectExact`, `Get` and `List` do not change.
+A breaking change of the API, made in the npm package at the same time,
+as its 10.0.0. No exported function or method panics now: each refusal
+is a returned error. A panic in the data's own `MarshalJSON` or
+`UnmarshalJSON` still passes on, and leaves the router as it was. A
+router is generic in the type of its data, and its zero value is ready
+to use. The answers of `Find`, `FindExact`, `Collect`, `CollectExact`,
+`Get` and `List` do not change.
 
 ### Removed
 

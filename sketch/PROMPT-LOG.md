@@ -74,3 +74,11 @@ do 1-11; 12,13,14,15,16,17,18,19,20,21,22,23; no panics in Go, always errors (ap
 ```
 status?
 ```
+
+## 2026-12-07 17:18 UTC, Claude Code, session_01U3n7wVLqJHc2m1dh3Fqswp
+
+Answer to the agent's question, whether to run the release as npm 10.0.0 and Go 0.5.0:
+
+```
+yes, run the release
+```

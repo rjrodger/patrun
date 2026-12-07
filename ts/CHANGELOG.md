@@ -3,14 +3,15 @@
 What each release of the npm package changed. The Go module has its
 own list in [go/CHANGELOG.md](https://github.com/rjrodger/patrun/blob/master/go/CHANGELOG.md).
 
-## Unreleased
+## 10.0.0
 
-A breaking update of the API, made in the Go module at the same time.
-A mistake that was accepted in silence now throws a `TypeError`. A call
-that had two meanings is now two methods. The customiser and the
-router's tree are no longer given out. No answer of `find` changes for a
-call that still works, with one exception: a router that was given an
-array as `gex` or `interval`, as the notes on the options say.
+A breaking update of the API, made in the Go module at the same time,
+as its 0.5.0. A mistake that was accepted in silence now throws a
+`TypeError`. A call that had two meanings is now two methods. The
+customiser and the router's tree are no longer given out. No answer of
+`find` changes for a call that still works, with one exception: a
+router that was given an array as `gex` or `interval`, as the notes on
+the options say.
 
 ### Removed, and what replaces each
 
