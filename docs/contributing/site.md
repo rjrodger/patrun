@@ -74,8 +74,8 @@ A JavaScript fence runs with `require('patrun')` giving the package
 built in `ts/dist/`, so run `make build-ts` first.
 
 A Go fragment runs as the body of a function. It has `patrun` in scope,
-and the standard packages `encoding/json`, `errors`, `fmt`, `sort`,
-`strings`, and `sync`. A statement that is one call of a router's method
+and the standard packages `encoding/json`, `errors`, `fmt`, `os`,
+`sort`, `strconv`, `strings`, and `sync`. A statement that is one call of a router's method
 shows by what the method gives:
 
 | Method | Shows as |

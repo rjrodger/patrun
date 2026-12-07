@@ -81,8 +81,12 @@ and its zero value is ready to use. The answers of `Find`, `FindExact`,
   gives 9 first. The format of a line does not change. Data is written
   as `fmt.Sprint` writes it.
 - **`json.Marshal` of a router gives its entries**, in the order of
-  `List`, as a JSON array of `{"pattern":{...},"data":...}`: the same as
-  the npm package's `toJSON`. It gave `{}`.
+  `List`, as a JSON array of `{"pattern":{...},"data":...}`: the entries
+  that the npm package's `toJSON` gives. `encoding/json` writes `<`,
+  `>` and `&` in a string as escapes, so the bytes can differ from the
+  npm package's, and mean the same. Give `json.Marshal` the pointer: a
+  `Router[T]` value that is not addressable is still written as `{}`.
+  It gave `{}` for the pointer too.
 - **The errors.** Each is wrapped with the name of the method, in the
   form `patrun: Add: the pattern must be a map, not nil`, and
   `errors.Is` tells it: `ErrNilPattern`, `ErrEmptyKey`, `ErrNilRouter`,

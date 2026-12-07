@@ -91,6 +91,8 @@ loaded.Find(map[string]string{"a": "1", "b": "xyz"})       // → "AX"
 
 The data must be something JSON can hold. A function, a `Map`, or a class instance does not come back as it went in. In Go, the type of the data must be one that `encoding/json` reads and writes.
 
+In Go, give `json.Marshal` the pointer to the router, as `New` and `NewWith` return it. A `Router[T]` value that is not addressable is written as `{}`, with no error. [The Go reference](/reference/go.html#json) shows both.
+
 The two ports write the same entries, and either can read what the other writes. The bytes can differ: `encoding/json` writes `<`, `>`, and `&` inside a string as `\u003c`, `\u003e`, and `\u0026`, so a pattern with the interval `>5` is written as `\u003e5` in Go. Both mean the same string.
 
 In JavaScript, `add` throws on the first entry it refuses, and the entries added before it stay in the router. Load into a new router, and use it only when every entry is in. [Handle a pattern that is refused](/how-to/handle-refused-patterns.html) says what `add` refuses.
