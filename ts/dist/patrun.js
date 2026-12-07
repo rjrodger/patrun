@@ -280,16 +280,6 @@ function define(obj, key, val, shown) {
     desc.configurable = shown;
     Object.defineProperty(obj, key, desc);
 }
-// Set a member that is not enumerable, defining it if the object does not
-// have it yet.
-function hide(obj, key, val) {
-    if (hasOwn.call(obj, key)) {
-        obj[key] = val;
-    }
-    else if (void 0 !== val) {
-        define(obj, key, val, false);
-    }
-}
 // An ordinary object from pairs laid end to end, a key and then its value,
 // for a caller to keep. Each pair is defined rather than assigned, so that a
 // key named __proto__ is an ordinary property of the object.
@@ -338,31 +328,56 @@ function ranked(valmap, missing) {
     }
     return vals.sort(valcmp);
 }
-// Whether a node with a key still has a value of it: an exact value, the
-// star, or a matcher's value.
-function hasvalues(node) {
-    for (var fix in node.v)
-        return true;
-    var ga = node.g && node.g[node.k];
-    return !!(ga && 0 < ga.length);
+// Note on a node that one of its branches reaches another number of pairs
+// than it did. A branch is the node of an exact value or of the star, the
+// node of a matcher's value, or the skip trail. It reaches as many pairs
+// as the longest pattern through it has from the node on: one more than
+// its own node reaches, or for the skip trail as many. A branch that is
+// new reached none before, and one that is gone reaches none.
+//
+// The node keeps a count of its branches by how far each reaches, and its
+// own reach is the furthest that any of them reaches. So remove sets the
+// reach of a node from the counts, which are as many as the longest
+// pattern has pairs, and not from the values of its key, which have no
+// limit. The counts are kept as long as the reach, so that two trees that
+// hold the same patterns are the same.
+function branch(node, from, to) {
+    if (from === to)
+        return;
+    var counts = node.c;
+    if (void 0 === counts)
+        counts = node.c = [0];
+    while (counts.length <= to)
+        counts.push(0);
+    if (0 < to)
+        counts[to]++;
+    if (0 < from)
+        counts[from]--;
+    var most = node.m;
+    if (void 0 === most) {
+        node.m = to;
+    }
+    else if (most < to) {
+        node.m = to;
+    }
+    else if (from === most && 0 === counts[most]) {
+        do {
+            most--;
+        } while (0 < most && 0 === counts[most]);
+        counts.length = most + 1;
+        node.m = most;
+    }
 }
-// The most pairs that a pattern has from a node with a key on, worked out
-// from the nodes after it: one more than any of its values' nodes has, or
-// as many as along the skip trail.
-function reachof(node) {
-    var most = node.s ? node.s.m : 0;
-    for (var fix in node.v) {
-        var vm = 1 + (node.v[fix].m || 0);
-        if (most < vm)
-            most = vm;
+// Whether a node with a key still has a value of it: an exact value, the
+// star, or a matcher's value. Its branches are counted, and the skip trail
+// is one of them, so the values of the key are not gone through.
+function hasvalues(node) {
+    var counts = node.c;
+    var branches = 0;
+    for (var far = 1; counts && far < counts.length; far++) {
+        branches += counts[far];
     }
-    var ga = node.g && node.g[node.k];
-    for (var gi = 0; ga && gi < ga.length; gi++) {
-        var gm = 1 + (ga[gi].keymap.m || 0);
-        if (most < gm)
-            most = gm;
-    }
-    return most;
+    return (node.s ? 1 : 0) < branches;
 }
 // No values. It is shared, and never changed.
 const NONE = [];
@@ -397,24 +412,18 @@ function make(options) {
     }
     // The key order, which is fixed for the life of the router.
     var keycmp = keyorder(given.order);
-    // Note on a node the most pairs that any pattern can still match from
-    // that point of the tree on. find uses this to leave branches that cannot
-    // do better than the match it has. The property is not enumerable.
-    function reach(keymap, pairs) {
-        if (void 0 === keymap.m) {
-            hide(keymap, 'm', pairs);
-        }
-        else if (keymap.m < pairs) {
-            keymap.m = pairs;
-        }
-    }
+    // Whether the last call of valnode or matchnode made the node it gave.
+    var made = false;
     // The node for a value of a keymap's key, made if need be. The star's
     // node is also noted on the keymap itself, as find looks for it at every
-    // key it matches. Like the reach, the note is not enumerable.
+    // key it matches.
     function valnode(keymap, fix) {
-        var node = keymap.v[fix] || (keymap.v[fix] = newnode());
+        var node = keymap.v[fix];
+        made = !node;
+        if (made)
+            node = keymap.v[fix] = newnode();
         if (STAR === fix && void 0 === keymap.a) {
-            hide(keymap, 'a', node);
+            keymap.a = node;
         }
         return node;
     }
@@ -482,6 +491,7 @@ function make(options) {
             ga.splice(at, 0, mv);
             held = mv;
         }
+        made = !held.keymap;
         return held.keymap || (held.keymap = newnode());
     }
     // The node of a pattern, from its pairs, if the tree has one: where add
@@ -532,61 +542,72 @@ function make(options) {
                 kind(data, 'an object'));
         }
         var keymap = top;
-        var valmap;
         // Partial matches return next wider match - see partial-match test.
         // Traverse the key path (keys are ordered), insert preserves order.
         for (var i = 0; i < keys.length; i++) {
             var key = keys[i];
             var fix = fixes[i];
             let mv = matchvalue(key, fix);
-            // This pattern has this many pairs still to match from here.
-            var reached = keymap.m;
-            reach(keymap, keys.length - i);
-            valmap = keymap.v;
-            // An existing key
-            if (valmap && key == keymap.k) {
-                keymap = mv ? matchnode(keymap, key, mv) : valnode(keymap, fix);
+            // This pattern has this many pairs still to match from here. Each
+            // node on its way notes that the branch the pattern takes reaches
+            // at least as many: find uses a node's reach to leave branches that
+            // cannot do better than the match it has.
+            var pairsleft = keys.length - i;
+            // An existing key: the node is laid out for it already.
+            if (keymap.v && key == keymap.k) {
+                // Nothing to lay out.
             }
             // End of key path reached, so this is a new key, ordered last. A
             // node that has no key yet has no name for one: no key is empty.
             else if (!keymap.k) {
                 keymap.k = key;
                 keymap.v = strmap();
-                keymap = mv ? matchnode(keymap, key, mv) : valnode(keymap, fix);
             }
             // Insert key orders before next existing key in path, so insert
             else if (keycmp(key, keymap.k) < 0) {
-                var s = keymap.s;
-                var g = keymap.g;
-                keymap.s = newnode();
-                keymap.s.k = keymap.k;
-                keymap.s.v = keymap.v;
-                if (s) {
-                    keymap.s.s = s;
-                }
-                if (g) {
-                    keymap.s.g = g;
-                }
-                // The keys moved along the skip path keep their own reach, and
-                // the note of their star.
-                reach(keymap.s, reached);
-                if (void 0 !== keymap.a) {
-                    hide(keymap.s, 'a', keymap.a);
-                    keymap.a = void 0;
+                var moved = newnode();
+                moved.k = keymap.k;
+                moved.v = keymap.v;
+                if (keymap.s) {
+                    moved.s = keymap.s;
                 }
                 if (keymap.g) {
-                    keymap.g = strmap();
+                    moved.g = keymap.g;
+                    delete keymap.g;
                 }
+                // The keys moved along the skip path keep their own reach, the
+                // counts it is worked out from, and the note of their star.
+                var reached = keymap.m;
+                moved.m = reached;
+                moved.c = keymap.c;
+                if (void 0 !== keymap.a) {
+                    moved.a = keymap.a;
+                    keymap.a = void 0;
+                }
+                keymap.s = moved;
                 keymap.k = key;
                 keymap.v = strmap();
-                keymap = mv ? matchnode(keymap, key, mv) : valnode(keymap, fix);
+                // The node starts again with one branch, the skip path.
+                keymap.m = 0;
+                keymap.c = [0];
+                branch(keymap, 0, reached);
             }
             // Follow skip path: the patterns that do not have this key
             else {
-                keymap = keymap.s || (keymap.s = newnode());
+                var skip = keymap.s;
+                var far = skip ? skip.m : 0;
+                if (!skip)
+                    skip = keymap.s = newnode();
+                branch(keymap, far, far < pairsleft ? pairsleft : far);
+                keymap = skip;
                 // NOTE: current key is still not inserted
                 i--;
+                continue;
             }
+            var next = mv ? matchnode(keymap, key, mv) : valnode(keymap, fix);
+            var had = made ? 0 : 1 + (next.m || 0);
+            branch(keymap, had, had < pairsleft ? pairsleft : had);
+            keymap = next;
         }
         keymap.d = data;
         return self;
@@ -799,7 +820,10 @@ function make(options) {
     //
     // The tree is then left as if the pattern had never been added: every
     // node on the way that now holds no data and leads to none is taken out,
-    // and the reach of each node above is worked out again.
+    // and each node above notes how far the branch that led to it now
+    // reaches. That takes as long as the pattern has pairs, however many
+    // exact values its keys have. A matcher's value is looked for among
+    // those of its key one at a time, as get looks for it.
     self.remove = function (pattern) {
         var pairs = pairsof(pattern, 'remove', keycmp);
         var path = [];
@@ -837,13 +861,11 @@ function make(options) {
                     var ga = parent.g[parent.k];
                     ga.splice(ga.indexOf(ref), 1);
                     if (0 === ga.length)
-                        delete parent.g[parent.k];
+                        delete parent.g;
                 }
             }
             var now = gone ? 0 : SKIP === step ? child.m : 1 + (child.m || 0);
-            if (now < was[i] && was[i] === parent.m) {
-                parent.m = reachof(parent);
-            }
+            branch(parent, was[i], now);
             changed = gone;
             child = parent;
         }
@@ -869,16 +891,23 @@ function make(options) {
                 node.s = skip.s;
             else
                 delete node.s;
-            hide(node, 'a', skip.a);
-            hide(node, 'm', skip.m);
+            if (void 0 !== skip.a || void 0 !== node.a)
+                node.a = skip.a;
+            node.m = skip.m;
+            node.c = skip.c;
         }
         else {
             delete node.k;
             delete node.v;
             delete node.g;
             delete node.s;
-            hide(node, 'a', void 0);
-            hide(node, 'm', void 0);
+            // These are set, and not deleted, as the engine keeps an object
+            // that members are deleted from as a hash table, which find reads
+            // more slowly.
+            if (void 0 !== node.a)
+                node.a = void 0;
+            node.m = void 0;
+            node.c = void 0;
         }
     }
     // The data held at exactly this pattern, or null if the pattern holds

@@ -9,7 +9,8 @@ A breaking update of the API, made in the Go module at the same time.
 A mistake that was accepted in silence now throws a `TypeError`. A call
 that had two meanings is now two methods. The customiser and the
 router's tree are no longer given out. No answer of `find` changes for a
-call that still works.
+call that still works, with one exception: a router that was given an
+array as `gex` or `interval`, as the notes on the options say.
 
 ### Removed, and what replaces each
 
@@ -81,6 +82,12 @@ as before.
   before.
 - `patrun()`, `patrun(null)` and `patrun(undefined)` make a router with
   no options.
+- An array as `gex` or `interval` names the keys that the matcher works
+  on. Version 9 turned the matcher on at every key for any value that a
+  condition reads as true, an array among them. So a router made with
+  `{ gex: ['name'] }`, or with `{ gex: [] }`, gives other answers than
+  it did. Pass `true` to keep the matcher at every key. A value that is
+  neither a boolean nor an array, such as `1`, now throws.
 
 ### Added: methods and options
 
@@ -93,7 +100,10 @@ as before.
   if it held none. It also takes out of the tree each node that is left
   with no data and leads to none. After a pattern is added and removed,
   the tree is that of a router that never had it, so memory does not
-  grow with cycles of add and remove.
+  grow with cycles of add and remove. One thing can stay: an interval
+  that a pattern still in the router shares keeps the spelling it was
+  last added with. The time a remove takes does not grow with the
+  number of exact values that a key has.
 - `listExact(part)` gives the patterns that have exactly the keys of
   `part`. `listExact()` and `listExact(null)` give the entry of the
   empty pattern, if it holds data.

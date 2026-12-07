@@ -489,6 +489,64 @@ describe('api', function () {
     })
   })
 
+  describe('remove-cost', function () {
+    // A remove takes as long as the pattern has pairs, however many exact
+    // values its keys have: a node sets its reach from a count of its
+    // branches, and not from the values of its key. Each bound here is
+    // some twenty times what the removes take, and a remove that went
+    // through the values of the key once would take some twenty times
+    // the bound.
+    var WIDE = 20000
+    var BOUND = 3000
+
+    function wide() {
+      var pm = Patrun()
+      for (var i = 0; i < WIDE; i++) {
+        pm.add({ a: 'v' + i }, i)
+      }
+      return pm
+    }
+
+    function timed(work) {
+      var start = process.hrtime.bigint()
+      work()
+      return Number(process.hrtime.bigint() - start) / 1e6
+    }
+
+    it('emptying-a-key-of-many-values', async () => {
+      var pm = wide()
+
+      var took = timed(() => {
+        for (var i = 0; i < WIDE; i++) {
+          assert.equal(pm.remove({ a: 'v' + i }), true)
+        }
+      })
+
+      assert.equal(pm.list().length, 0)
+      assert.equal(pm.toTree(), Patrun().toTree())
+      assert.ok(took < BOUND, WIDE + ' removes took ' + took + ' ms')
+    })
+
+    it('the-one-pattern-that-reaches-furthest', async () => {
+      // Each remove takes out the only branch that reaches two pairs, so
+      // the key's reach falls back to one, which every other value has.
+      var pm = wide()
+      var before = pm.toTree()
+
+      var took = timed(() => {
+        for (var i = 0; i < 5000; i++) {
+          pm.add({ a: 'v7', b: 'x' }, 'LONG')
+          assert.equal(pm.find({ a: 'v7', b: 'x' }), 'LONG')
+          assert.equal(pm.remove({ a: 'v7', b: 'x' }), true)
+        }
+      })
+
+      assert.equal(pm.find({ a: 'v7', b: 'x' }), 7)
+      assert.equal(pm.toTree(), before)
+      assert.ok(took < BOUND, '5000 adds and removes took ' + took + ' ms')
+    })
+  })
+
   describe('matches', function () {
     it('the-law-on-random-routers', async () => {
       // matches has the data of collect, ordered by number of pairs, most

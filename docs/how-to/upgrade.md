@@ -4,7 +4,7 @@ description: Move a program from patrun 9 to patrun 10, and from the Go module 0
 order: 6
 group: Using it in a program
 ---
-Use this to move a program from version 9 of the npm package to version 10.0.0, or from version 0.4 of the Go module to 0.5.0. Both are breaking releases. For every call that still works, `find` gives the same answer, and the calls that ask for other answers change. Work down each list. Most of the old calls throw a `TypeError` in version 10, so a run of your tests finds them. The message for a removed flag names the method to call.
+Use this to move a program from version 9 of the npm package to version 10.0.0, or from version 0.4 of the Go module to 0.5.0. Both are breaking releases. For every call that still works, `find` gives the same answer, and the calls that ask for other answers change. The one exception is a router that was given an array as `gex` or `interval`, which [Options](#options) covers. Work down each list. Most of the old calls throw a `TypeError` in version 10, so a run of your tests finds them. The message for a removed flag names the method to call.
 
 ## The flags of find, list, and toString
 
@@ -93,7 +93,19 @@ patrun({ glob: true }) // throws TypeError
 patrun({ gex: true }).add({ a: 'x*' }, 'X').find({ a: 'xyz' }) // → 'X'
 ```
 
-An option whose value is `undefined` or `null` counts as not given. `gex` and `interval` also take an array of keys, to give the matcher to those keys only.
+An option whose value is `undefined` or `null` counts as not given.
+
+`gex` and `interval` take an array of keys, to give the matcher to those keys only. Version 9 turned the matcher on at every key for any value that a condition reads as true, so an array did what `true` does. If your program passed an array, pass `true` to keep its answers:
+
+```js
+const patrun = require('patrun')
+
+const named = patrun({ gex: ['cmd'] }).add({ name: 'x*' }, 'X')
+named.find({ name: 'xyz' }) // → null
+
+const every = patrun({ gex: true }).add({ name: 'x*' }, 'X')
+every.find({ name: 'xyz' }) // → 'X'
+```
 
 ## The customiser
 
