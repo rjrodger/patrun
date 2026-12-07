@@ -668,13 +668,13 @@ function normal(v) {
 }
 
 // The Go examples of every page, run as one program inside the Go module:
-// each example a function of its own, with the helper `s` in scope. A
-// call to Find, FindExact or Get is shown as its data, quoted, or as `not
-// found`; a call to Collect or CollectExact as a list of quoted strings;
-// and anything else as fmt prints it.
+// each example a function of its own. `show` says how the value of an
+// assertion is written. Nothing in the Go module panics, so an example
+// that says a statement throws or panics fails.
 test('the Go examples give what the pages say', { skip: !hasGo() && 'go is not installed' }, () => {
   const bodies = []
   const main = []
+  const refused = []
   for (const page of checkedPages()) {
     let previous = null
     for (const fence of fences(fill(page.markdown))) {
@@ -692,16 +692,19 @@ test('the Go examples give what the pages say', { skip: !hasGo() && 'go is not i
         body += step.prefix + '\n'
         const expr = step.expr.trim()
         if (step.kind === '→') body += `check(${JSON.stringify(where)}, ${JSON.stringify(expr)}, ${show(expr)}, ${JSON.stringify(step.want)})\n`
-        else if (step.kind === 'throws' || step.kind === 'panics') body += `panics(${JSON.stringify(where)}, ${JSON.stringify(expr)}, func() {\n${expr}\n})\n`
+        else if (step.kind) refused.push(`${where}: ${expr} is said to ${step.kind === 'throws' ? 'throw' : 'panic'}`)
       }
       bodies.push(`func example${bodies.length}() {\n${body}\n}\n`)
     }
   }
+  assert.deepStrictEqual(refused, [], 'Go examples that say a statement throws or panics')
   const dir = Fs.mkdtempSync(Path.join(ROOT, 'go', 'sitecheck-'))
   try {
     const program = `package main
 
 import (
+\t"encoding/json"
+\t"errors"
 \t"fmt"
 \t"os"
 \t"sort"
@@ -712,27 +715,61 @@ import (
 \tpatrun "github.com/rjrodger/patrun/go"
 )
 
+var _ = errors.Is
 var _ = sort.Strings
 var _ sync.Mutex
-var _ = patrun.New
-
-func s(v string) *string { return &v }
+var _ = patrun.Version
 
 var failed = 0
 
-func found(d *string, ok bool) string {
+func datum(d any) string {
+\tif s, ok := d.(string); ok {
+\t\treturn strconv.Quote(s)
+\t}
+\treturn fmt.Sprint(d)
+}
+
+func found[T any](d T, ok bool) string {
 \tif !ok {
 \t\treturn "not found"
 \t}
-\treturn strconv.Quote(*d)
+\treturn datum(d)
 }
 
-func strs(list []string) string {
+func got[T any](d T, ok bool, err error) string {
+\tif err != nil {
+\t\treturn "error: " + err.Error()
+\t}
+\treturn found(d, ok)
+}
+
+func data[T any](list []T) string {
 \tq := make([]string, len(list))
 \tfor i, v := range list {
-\t\tq[i] = strconv.Quote(v)
+\t\tq[i] = datum(v)
 \t}
 \treturn "[" + strings.Join(q, ", ") + "]"
+}
+
+func entries[T any](list []patrun.Entry[T], err error) string {
+\tif err != nil {
+\t\treturn "error: " + err.Error()
+\t}
+\tif len(list) == 0 {
+\t\treturn "[]"
+\t}
+\tb, err := json.Marshal(list)
+\tif err != nil {
+\t\treturn "error: " + err.Error()
+\t}
+\treturn string(b)
+}
+
+func cleared(ok bool, err error) string {
+\tif err != nil {
+\t\treturn "error: " + err.Error()
+\t}
+\treturn strconv.FormatBool(ok)
 }
 
 func check(where, expr, got, want string) {
@@ -740,16 +777,6 @@ func check(where, expr, got, want string) {
 \t\tfmt.Printf("%s: %s gave %s, the page says %s\\n", where, expr, got, want)
 \t\tfailed++
 \t}
-}
-
-func panics(where, code string, f func()) {
-\tdefer func() {
-\t\tif recover() == nil {
-\t\t\tfmt.Printf("%s: %s did not panic\\n", where, code)
-\t\t\tfailed++
-\t\t}
-\t}()
-\tf()
 }
 
 ${bodies.join('\n')}
@@ -804,9 +831,22 @@ test('every Go example is laid out as gofmt lays it out', { skip: !hasGo() && 'g
   assert.deepStrictEqual(unformatted, [], 'Go examples gofmt would change')
 })
 
+// How the Go program writes the value of an assertion. A statement that
+// is one call of a router's method is written by what the method gives:
+// Find and FindExact as the data, or `not found`; Get the same, or `error:`
+// and the error's text; Collect and CollectExact as a list of the data;
+// Matches, List and ListExact as the JSON of the entries, or `error:` and
+// the text; Remove as true or false, or `error:` and the text. Data that
+// is a string is quoted. Anything else is written as fmt prints it.
 function show(expr) {
-  if (/\.(Find|FindExact|Get)\(/.test(expr)) return `found(${expr})`
-  if (/\.(Collect|CollectExact)\(/.test(expr)) return `strs(${expr})`
+  const call = /^[\w.]+\.(\w+)\([^]*\)$/.exec(expr)
+  const method = call ? call[1] : ''
+  if (method === 'Find' || method === 'FindExact') return `found(${expr})`
+  if (method === 'Get') return `got(${expr})`
+  if (method === 'Collect' || method === 'CollectExact') return `data(${expr})`
+  if (method === 'Matches') return `entries(${expr}, nil)`
+  if (method === 'List' || method === 'ListExact') return `entries(${expr})`
+  if (method === 'Remove') return `cleared(${expr})`
   return `fmt.Sprint(${expr})`
 }
 
