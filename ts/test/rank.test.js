@@ -12,6 +12,7 @@ const assert = require('node:assert')
 
 var Patrun = require('..')
 var Matchers = require('../dist/lib/matchers')
+var { Gex } = require('gex')
 
 var gm = new Matchers.GexMatcher()
 var im = new Matchers.IntervalMatcher()
@@ -109,7 +110,7 @@ describe('rank', function () {
       .forEach(function (glob) {
         var count = counts(glob)
         var shortest = words(['a', 'b', '*', '?'], 4).find(
-          (val) => null != Patrun.Gex(glob).on(val),
+          (val) => null != Gex(glob).on(val),
         )
         assert.equal(shortest.length, count[0] + count[1], glob)
       })
@@ -124,7 +125,7 @@ describe('rank', function () {
     var globs = words(alphabet, 4)
       .filter((glob) => /[*?]/.test(glob) && '*' !== glob)
       .map(function (glob) {
-        var re = Patrun.Gex(glob).re()
+        var re = Gex(glob).re()
         return {
           glob: glob,
           mv: gm.make('k', glob),
@@ -306,7 +307,7 @@ describe('rank', function () {
       ;[texts, texts.slice().reverse()].forEach(function (order) {
         var pm = Patrun({ interval: true })
         order.forEach((text) => pm.add({ x: text }, text))
-        out.push(pm.find({ x: probe }, false, true))
+        out.push(pm.collect({ x: probe }))
       })
       assert.deepStrictEqual(out[0], out[1])
       return out[0]
@@ -508,15 +509,15 @@ describe('rank', function () {
     ]
 
     function answers(pm) {
-      var out = [pm.toString(), pm.toString(true), pm.toJSON()]
+      var out = [pm.toString(), pm.toTree(), pm.toJSON()]
       out.push(pm.list().map((found) => [found.pattern, found.data]))
       queries.forEach(function (val) {
-        out.push(pm.find({ a: val }), pm.findexact({ a: val }))
+        out.push(pm.find({ a: val }), pm.findExact({ a: val }))
         out.push(
-          pm.find({ a: val }, false, true),
-          pm.find({ a: val, b: 1 }, false, true),
+          pm.collect({ a: val }),
+          pm.collect({ a: val, b: 1 }),
         )
-        out.push(pm.find({ a: val, b: 1 }, true, true))
+        out.push(pm.collectExact({ a: val, b: 1 }))
       })
       return out
     }
@@ -546,10 +547,20 @@ describe('rank', function () {
           assert.deepStrictEqual(got, first)
         }
 
-        // The matchers' values of the key are in order.
-        var top = Patrun(opts)
-        shuffled(values).forEach((val) => top.add({ a: val }, val))
-        var ga = (top.top().g && top.top().g.a) || []
+        // The matchers' values of the key are listed in order.
+        var one = Patrun(opts)
+        shuffled(values).forEach((val) => one.add({ a: val }, val))
+        var ga = one
+          .list()
+          .map(
+            (found) =>
+              ('*' !== found.pattern.a &&
+                ((opts.gex && gm.make('a', found.pattern.a)) ||
+                  (opts.interval && im.make('a', found.pattern.a)))) ||
+              null,
+          )
+          .filter((mv) => null !== mv)
+        assert.ok(3 < ga.length)
         for (var i = 1; i < ga.length; i++) {
           assert.ok(Matchers.mvcmp(ga[i - 1], ga[i]) < 0, ga[i].fix)
         }
@@ -618,7 +629,7 @@ describe('rank', function () {
       queries.forEach(function (val) {
         var want = mvs.filter((mv) => mv.match(val)).map((mv) => mv.fix)
 
-        assert.deepStrictEqual(pm.find({ k: val }, false, true), want, val)
+        assert.deepStrictEqual(pm.collect({ k: val }), want, val)
         assert.equal(pm.find({ k: val }), 0 < want.length ? want[0] : null, val)
       })
     }
@@ -638,7 +649,10 @@ describe('rank', function () {
       .add({ b: 1 }, 'B')
 
     var listed = (part, exact) =>
-      pm.list(part, exact).map((found) => [found.pattern, found.data])
+      (exact ? pm.listExact(part) : pm.list(part)).map((found) => [
+        found.pattern,
+        found.data,
+      ])
 
     // For one key: the exact values, whole numbers first, then the globs,
     // then the intervals, then the star.
@@ -729,14 +743,16 @@ describe('rank', function () {
     assert.equal(pm.find({ n: 0.5 }), 'SECOND')
     assert.equal(pm.toString(), 'n~>=0&<=1 -> <SECOND>')
     assert.deepStrictEqual(pm.list(), [
-      { pattern: { n: '>=0&<=1' }, data: 'SECOND', find: void 0 },
+      { pattern: { n: '>=0&<=1' }, data: 'SECOND' },
     ])
-    assert.equal(pm.top().g.n.length, 1)
+    assert.equal(pm.toTree(), '\nn:\n >=0&<=1 ~> <SECOND>')
 
-    // Leaving it with no data does not change how it is written.
-    pm.add({ n: '0..1' }, null)
+    // It is removed by any of its spellings, and is then gone.
+    assert.equal(pm.remove({ n: '0..1' }), true)
+    assert.equal(pm.remove({ n: '[0,1]' }), false)
     assert.equal(pm.find({ n: 0.5 }), null)
-    assert.equal(pm.top().g.n[0].fix, '>=0&<=1')
+    assert.deepStrictEqual(pm.list(), [])
+    assert.equal(pm.toTree(), Patrun({ interval: true }).toTree())
 
     // Its place does not depend on how it is written. These have the same
     // length, 10, and the same ends taken, so they come by their numbers,
@@ -752,7 +768,7 @@ describe('rank', function () {
         var two = Patrun({ interval: true })
         order.forEach((text) => two.add({ n: text }, text))
         assert.deepStrictEqual(
-          two.find({ n: 7 }, false, true),
+          two.collect({ n: 7 }),
           pair,
           pair.join(' '),
         )

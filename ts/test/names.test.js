@@ -2,9 +2,10 @@
 'use strict'
 
 // The names that this port shares with the definition and the Go port:
-// findExact, collect and collectExact are methods, as they are there. The
-// flags of find that they name, and the earlier spelling findexact, still
-// answer the same. An entry of list names its pattern `pattern`.
+// findExact, collect, collectExact, matches and listExact are methods, as
+// they are there. The flags of find that they replaced are refused, and the
+// earlier spelling findexact is gone. An entry of list names its pattern
+// `pattern`.
 
 const { describe, it } = require('node:test')
 const assert = require('node:assert')
@@ -47,16 +48,26 @@ describe('names', function () {
     assert.deepEqual(pm.collect({ z: 1 }), ['ROOT'])
     assert.deepEqual(pm.collectExact({ z: 1 }), [])
 
-    // The earlier spelling, and the flags, are still there.
-    assert.equal(pm.findexact({ a: 1, b: 1 }), 'AB')
-    assert.equal(pm.find({ a: 1, b: 1 }, true), 'AB')
-    assert.deepEqual(pm.find({ a: 1, b: 1 }, false, true), [
-      'ROOT',
-      'A',
+    // The earlier spelling is gone, and the flags are refused, with a
+    // message that names the methods that replace them.
+    assert.equal(pm.findexact, void 0)
+    var flags = /patrun: find: .*findExact, collect or collectExact/
+    assert.throws(() => pm.find({ a: 1, b: 1 }, true), TypeError)
+    assert.throws(() => pm.find({ a: 1, b: 1 }, true), flags)
+    assert.throws(() => pm.find({ a: 1, b: 1 }, false, true), flags)
+    assert.throws(() => pm.find({ a: 1, b: 1 }, true, true), flags)
+    assert.throws(() => pm.find({ a: 1, b: 1 }, void 0, true), flags)
+    assert.throws(() => pm.find({ a: 1, b: 1 }, null, true), flags)
+
+    // Only true is refused, so that find can be given to map, which
+    // passes it the place of the query and the array.
+    assert.deepEqual([{ a: 1, b: 1 }, { a: 1 }, { z: 1 }].map(pm.find), [
       'AB',
-      'SB',
+      'A',
+      'ROOT',
     ])
-    assert.deepEqual(pm.find({ a: 1, b: 1 }, true, true), ['AB', 'SB'])
+    assert.equal(pm.find({ a: 1, b: 1 }, false), 'AB')
+    assert.equal(pm.find({ a: 1, b: 1 }, 1, 'x'), 'AB')
   })
 
   it('methods-and-flags-agree-on-random-routers', async () => {
@@ -77,25 +88,18 @@ describe('names', function () {
         var query = randompairs(below, 4, ['0', '1', '2'])
         var where = ' seed ' + seed + ' ' + JSON.stringify(query)
 
-        assert.strictEqual(
-          pm.findExact(query),
-          pm.find(query, true),
-          'findExact' + where,
-        )
-        assert.strictEqual(
-          pm.findexact(query),
-          pm.findExact(query),
-          'findexact' + where,
-        )
+        // The matches, with their patterns, are the matches of collect,
+        // and the first is the find.
+        var found = pm.matches(query)
         assert.deepStrictEqual(
-          pm.collect(query),
-          pm.find(query, false, true),
-          'collect' + where,
+          found.map((entry) => entry.data).sort(),
+          pm.collect(query).slice().sort(),
+          'matches' + where,
         )
-        assert.deepStrictEqual(
-          pm.collectExact(query),
-          pm.find(query, true, true),
-          'collectExact' + where,
+        assert.strictEqual(
+          pm.find(query),
+          0 < found.length ? found[0].data : null,
+          'find' + where,
         )
 
         // What ties the three together: the first of an exact collect is
@@ -116,30 +120,17 @@ describe('names', function () {
     assert.equal(asked, 8000)
   })
 
-  it('methods-with-a-customizer', async () => {
-    // find answers what the customizer's function gives, and so does
-    // findExact. A collect gives the data as it was added, as it does by
-    // the flag.
-    var pm = Patrun(function (pattern, data) {
-      return function (query, held) {
-        return held.toUpperCase()
-      }
-    })
-      .add({ a: 1 }, 'a')
-      .add({ a: 1, b: 2 }, 'ab')
-
-    assert.equal(pm.find({ a: 1, b: 2 }), 'AB')
-    assert.equal(pm.findExact({ a: 1, b: 2 }), 'AB')
-    assert.equal(pm.findExact({ a: 1, b: 2 }), pm.find({ a: 1, b: 2 }, true))
-    assert.deepEqual(pm.collect({ a: 1, b: 2 }), ['a', 'ab'])
-    assert.deepEqual(
-      pm.collect({ a: 1, b: 2 }),
-      pm.find({ a: 1, b: 2 }, false, true),
-    )
-    assert.deepEqual(pm.collectExact({ a: 1, b: 2 }), ['ab'])
-    assert.deepEqual(
-      pm.collectExact({ a: 1, b: 2 }),
-      pm.find({ a: 1, b: 2 }, true, true),
+  it('a-customizer-is-refused', async () => {
+    // The customizer, whose function find called in place of giving the
+    // data, was removed: a function is no option.
+    assert.throws(
+      () =>
+        Patrun(function (pattern, data) {
+          return function (query, held) {
+            return held.toUpperCase()
+          }
+        }),
+      /patrun: the customiser was removed in version 10/,
     )
   })
 
@@ -158,7 +149,21 @@ describe('names', function () {
     // Each is a member of the router itself, as find is, so one router's
     // can be replaced without touching another's.
     var pm = Patrun()
-    var names = ['find', 'findExact', 'findexact', 'collect', 'collectExact']
+    var names = [
+      'add',
+      'find',
+      'findExact',
+      'collect',
+      'collectExact',
+      'matches',
+      'get',
+      'remove',
+      'list',
+      'listExact',
+      'toString',
+      'toTree',
+      'toJSON',
+    ]
     for (var i = 0; i < names.length; i++) {
       assert.equal(typeof pm[names[i]], 'function', names[i])
       assert.ok(
@@ -166,23 +171,26 @@ describe('names', function () {
         names[i],
       )
     }
+
+    // And nothing else: the members of the earlier API are gone.
+    assert.deepStrictEqual(Object.keys(pm).sort(), names.slice().sort())
   })
 
   it('an-entry-names-its-pattern', async () => {
-    // Each entry of list has its pattern as `pattern`, its data, and the
-    // customizer's function, if there is one. It has no other member:
-    // the pattern was `match` before.
+    // Each entry of list has its pattern as `pattern` and its data. It
+    // has no other member: the pattern was `match` before, and the
+    // customizer's function was `find`.
     var pm = Patrun().add({ a: 1 }, 'A').add({ a: 1, b: '*' }, 'AB').add({}, 'R')
     var entries = pm.list()
 
     assert.deepStrictEqual(entries, [
-      { pattern: {}, data: 'R', find: void 0 },
-      { pattern: { a: '1' }, data: 'A', find: void 0 },
-      { pattern: { a: '1', b: '*' }, data: 'AB', find: void 0 },
+      { pattern: {}, data: 'R' },
+      { pattern: { a: '1' }, data: 'A' },
+      { pattern: { a: '1', b: '*' }, data: 'AB' },
     ])
 
     for (var i = 0; i < entries.length; i++) {
-      assert.deepStrictEqual(Object.keys(entries[i]), ['pattern', 'data', 'find'])
+      assert.deepStrictEqual(Object.keys(entries[i]), ['pattern', 'data'])
       assert.equal('match' in entries[i], false)
 
       // A pattern that list gives is one that get can be asked for, and
@@ -192,17 +200,18 @@ describe('names', function () {
 
     var copy = Patrun()
     entries.forEach((entry) => copy.add(entry.pattern, entry.data))
-    assert.equal(copy.toJSON(), pm.toJSON())
+    assert.deepStrictEqual(copy.toJSON(), pm.toJSON())
+    assert.equal(copy.toTree(), pm.toTree())
 
-    // With a customizer, the entry has the function that find calls.
-    var custom = Patrun(function () {
-      return function (query, data) {
-        return data + '!'
-      }
-    }).add({ a: 1 }, 'A')
-    var entry = custom.list()[0]
-    assert.deepStrictEqual(Object.keys(entry), ['pattern', 'data', 'find'])
-    assert.deepStrictEqual(entry.pattern, { a: '1' })
-    assert.equal(entry.find({ a: 1 }, entry.data), 'A!')
+    // So do the entries of matches.
+    var found = pm.matches({ a: 1, b: 2 })
+    assert.deepStrictEqual(found, [
+      { pattern: { a: '1', b: '*' }, data: 'AB' },
+      { pattern: { a: '1' }, data: 'A' },
+      { pattern: {}, data: 'R' },
+    ])
+    for (var fi = 0; fi < found.length; fi++) {
+      assert.deepStrictEqual(Object.keys(found[fi]), ['pattern', 'data'])
+    }
   })
 })

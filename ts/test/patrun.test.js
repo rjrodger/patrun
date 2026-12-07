@@ -5,31 +5,32 @@ const { describe, it } = require('node:test')
 const assert = require('node:assert')
 
 var Patrun = require('..')
+var { Gex } = require('gex')
 
 function rs(x) {
-  return x.toString(true).replace(/\s+/g, '').replace(/\n+/g, '')
+  return x.toTree().replace(/\s+/g, '').replace(/\n+/g, '')
 }
 
 describe('patrun', function () {
   it('toString', async () => {
     var r = Patrun()
     r.add({}, 'R')
-    assert.equal(r.toString(true), ' <R>')
+    assert.equal(r.toTree(), ' <R>')
     assert.equal(r.toString(false), ' -> <R>')
     assert.equal(r.toString((d) => 'D:' + d), ' -> D:R')
-    assert.equal(r.toString((d) => 'D:' + d, true), ' D:R')
-    assert.equal(r.toString((d) => 'D:' + d, false), ' -> D:R')
+    assert.equal(r.toTree((d) => 'D:' + d), ' D:R')
+    assert.equal(r.toString((d) => 'D:' + d), ' -> D:R')
 
     r.add({ a: 1 }, 'S')
-    assert.equal(r.toString(true), ' <R>\na:\n 1 -> <S>')
+    assert.equal(r.toTree(), ' <R>\na:\n 1 -> <S>')
     assert.equal(r.toString(false), ' -> <R>\na=1 -> <S>')
     assert.equal(r.toString((d) => 'D:' + d), ' -> D:R\na=1 -> D:S')
-    assert.equal(r.toString((d) => 'D:' + d, true), ' D:R\na:\n 1 -> D:S')
-    assert.equal(r.toString((d) => 'D:' + d, false), ' -> D:R\na=1 -> D:S')
+    assert.equal(r.toTree((d) => 'D:' + d), ' D:R\na:\n 1 -> D:S')
+    assert.equal(r.toString((d) => 'D:' + d), ' -> D:R\na=1 -> D:S')
 
     r.add({ a: 1, b: 2 }, function foo() {})
     assert.equal(
-      r.toString(true),
+      r.toTree(),
       ' <R>\na:\n 1 -> <S>\n  b:\n   2 -> <foo>',
     )
     assert.equal(
@@ -41,11 +42,11 @@ describe('patrun', function () {
       ' -> D:R\na=1 -> D:S\na=1, b=2 -> D:function foo() {}',
     )
     assert.equal(
-      r.toString((d) => 'D:' + d, true),
+      r.toTree((d) => 'D:' + d),
       ' D:R\na:\n 1 -> D:S\n  b:\n   2 -> D:function foo() {}',
     )
     assert.equal(
-      r.toString((d) => 'D:' + d, false),
+      r.toString((d) => 'D:' + d),
       ' -> D:R\na=1 -> D:S\na=1, b=2 -> D:function foo() {}',
     )
   })
@@ -71,7 +72,7 @@ describe('patrun', function () {
 
   it('toString-matchers', async () => {
     var s = (r) => ('' + r).replace(/\n/g, ' ; ')
-    var t = (r) => r.toString(true) + '\n'
+    var t = (r) => r.toTree() + '\n'
 
     // The star is a value, shown after the exact values, as it ranks.
     var r = Patrun({ gex: true })
@@ -164,14 +165,14 @@ a:
     assert.equal(r.find({ a: 1, b: 1 }), 'r2')
     assert.equal(r.find({ a: 2 }), 'R')
     assert.equal(r.find({ a: 1, b: 2 }), 'r1') // a:1 is defined
-    assert.equal(r.find({ a: 1, b: 2 }, true), null) // exact must be ... exact
+    assert.equal(r.findExact({ a: 1, b: 2 }), null) // exact must be ... exact
     assert.equal(r.find({ a: 2, b: 2 }), 'R')
     assert.equal(r.find({ b: 2 }), 'R')
 
     r.add({ x: '1', y: '1' }, 'r3')
     assert.equal(r.find({ x: 1 }), 'R')
 
-    assert.equal(r.find({ x: 1 }, true), null)
+    assert.equal(r.findExact({ x: 1 }), null)
 
     assert.equal(
       JSON.stringify(r.list()),
@@ -279,22 +280,22 @@ a:
 
     assert.deepStrictEqual(rt1.list().map((x) => x.data), ['r1', 'r2', 'r3'])
     assert.deepStrictEqual(rt1.list({}).map((x) => x.data), ['r1', 'r2', 'r3'])
-    assert.deepStrictEqual(rt1.list({}, true).map((x) => x.data), [])
+    assert.deepStrictEqual(rt1.listExact({}).map((x) => x.data), [])
 
     assert.deepStrictEqual(rt1.list({ p1: 0 }).map((x) => x.data), ['r1', 'r2', 'r3'])
     assert.deepStrictEqual(rt1.list({ p2: '' }).map((x) => x.data), ['r2', 'r3'])
     assert.deepStrictEqual(rt1.list({ p3: false }).map((x) => x.data), ['r3'])
 
-    assert.deepStrictEqual(rt1.list({ p1: 0 }, true).map((x) => x.data), ['r1'])
-    assert.deepStrictEqual(rt1.list({ p1: 0, p2: '' }, true).map((x) => x.data), ['r2'])
+    assert.deepStrictEqual(rt1.listExact({ p1: 0 }).map((x) => x.data), ['r1'])
+    assert.deepStrictEqual(rt1.listExact({ p1: 0, p2: '' }).map((x) => x.data), ['r2'])
     assert.deepStrictEqual(
-      rt1.list({ p1: 0, p2: '', p3: false }, true).map((x) => x.data),
+      rt1.listExact({ p1: 0, p2: '', p3: false }).map((x) => x.data),
       ['r3'],
     )
 
-    assert.deepStrictEqual(rt1.list({ p2: '' }, true).map((x) => x.data), [])
-    assert.deepStrictEqual(rt1.list({ p2: '', p3: false }, true).map((x) => x.data), [])
-    assert.deepStrictEqual(rt1.list({ p3: false }, true).map((x) => x.data), [])
+    assert.deepStrictEqual(rt1.listExact({ p2: '' }).map((x) => x.data), [])
+    assert.deepStrictEqual(rt1.listExact({ p2: '', p3: false }).map((x) => x.data), [])
+    assert.deepStrictEqual(rt1.listExact({ p3: false }).map((x) => x.data), [])
   })
 
   it('find-exact-collect', async () => {
@@ -310,99 +311,99 @@ a:
     rt1.add({ q1: 'w1', q3: 'w3' }, 's3')
     rt1.add({ q2: 'w2' }, 's4')
 
-    assert.equal(rt1.find({ p1: 'v1' }, true), 'r1') // exact
-    assert.equal(rt1.find({ p1: 'v1' }, false), 'r1') // not exact
-    assert.equal(rt1.find({ p1: 'v1', p2: 'x' }, true), null) // exact
-    assert.equal(rt1.find({ p1: 'v1', p2: 'x' }, false), 'r1') // not exact
-    assert.equal(rt1.find({ p1: 'v1', p2: 'v2' }, false), 'r2') // not exact
-    assert.equal(rt1.find({ p1: 'v1', p2: 'v2' }, true), 'r2') // exact
+    assert.equal(rt1.findExact({ p1: 'v1' }), 'r1') // exact
+    assert.equal(rt1.find({ p1: 'v1' }), 'r1') // not exact
+    assert.equal(rt1.findExact({ p1: 'v1', p2: 'x' }), null) // exact
+    assert.equal(rt1.find({ p1: 'v1', p2: 'x' }), 'r1') // not exact
+    assert.equal(rt1.find({ p1: 'v1', p2: 'v2' }), 'r2') // not exact
+    assert.equal(rt1.findExact({ p1: 'v1', p2: 'v2' }), 'r2') // exact
 
-    assert.deepStrictEqual(rt1.find({ p1: 'x' }, false, true), [])
-    assert.deepStrictEqual(rt1.find({ p1: 'v1' }, false, true), ['r1'])
-    assert.deepStrictEqual(rt1.find({ p1: 'x' }, true, true), [])
-    assert.deepStrictEqual(rt1.find({ p1: 'v1' }, true, true), ['r1'])
+    assert.deepStrictEqual(rt1.collect({ p1: 'x' }), [])
+    assert.deepStrictEqual(rt1.collect({ p1: 'v1' }), ['r1'])
+    assert.deepStrictEqual(rt1.collectExact({ p1: 'x' }), [])
+    assert.deepStrictEqual(rt1.collectExact({ p1: 'v1' }), ['r1'])
 
     // there only is a matching trail
-    assert.deepStrictEqual(rt1.find({ p1: 'v1', p2: 'v2' }, false, true), ['r1', 'r2'])
-    assert.deepStrictEqual(rt1.find({ p1: 'v1', p3: 'v3' }, false, true), ['r1', 'r3'])
+    assert.deepStrictEqual(rt1.collect({ p1: 'v1', p2: 'v2' }), ['r1', 'r2'])
+    assert.deepStrictEqual(rt1.collect({ p1: 'v1', p3: 'v3' }), ['r1', 'r3'])
 
     // with exact as well, only the patterns that have every key of the query
-    assert.deepStrictEqual(rt1.find({ p1: 'v1', p2: 'v2' }, true, true), ['r2'])
-    assert.deepStrictEqual(rt1.find({ p1: 'v1', p3: 'v3' }, true, true), ['r3'])
-    assert.deepStrictEqual(rt1.find({ p1: 'v1', p2: 'v2', p3: 'v3' }, true, true), [])
+    assert.deepStrictEqual(rt1.collectExact({ p1: 'v1', p2: 'v2' }), ['r2'])
+    assert.deepStrictEqual(rt1.collectExact({ p1: 'v1', p3: 'v3' }), ['r3'])
+    assert.deepStrictEqual(rt1.collectExact({ p1: 'v1', p2: 'v2', p3: 'v3' }), [])
 
-    assert.deepStrictEqual(rt1.find({ q1: 'x' }, false, true), [])
-    assert.deepStrictEqual(rt1.find({ q1: 'w1' }, false, true), ['s1'])
-    assert.deepStrictEqual(rt1.find({ q1: 'x' }, true, true), [])
-    assert.deepStrictEqual(rt1.find({ q1: 'w1' }, true, true), ['s1'])
+    assert.deepStrictEqual(rt1.collect({ q1: 'x' }), [])
+    assert.deepStrictEqual(rt1.collect({ q1: 'w1' }), ['s1'])
+    assert.deepStrictEqual(rt1.collectExact({ q1: 'x' }), [])
+    assert.deepStrictEqual(rt1.collectExact({ q1: 'w1' }), ['s1'])
 
-    assert.deepStrictEqual(rt1.find({ q2: 'x' }, false, true), [])
-    assert.deepStrictEqual(rt1.find({ q2: 'w2' }, false, true), ['s4'])
-    assert.deepStrictEqual(rt1.find({ q2: 'x' }, true, true), [])
-    assert.deepStrictEqual(rt1.find({ q2: 'w2' }, true, true), ['s4'])
+    assert.deepStrictEqual(rt1.collect({ q2: 'x' }), [])
+    assert.deepStrictEqual(rt1.collect({ q2: 'w2' }), ['s4'])
+    assert.deepStrictEqual(rt1.collectExact({ q2: 'x' }), [])
+    assert.deepStrictEqual(rt1.collectExact({ q2: 'w2' }), ['s4'])
 
     // followed a remainder path (q1 removed)
     assert.deepStrictEqual(
-      rt1.find({ q1: 'w1', q2: 'w2' }, false, true).sort(),
+      rt1.collect({ q1: 'w1', q2: 'w2' }).sort(),
       ['s4', 's1', 's2'].sort(),
     )
-    assert.deepStrictEqual(rt1.find({ q1: 'w1', q3: 'w3' }, false, true), ['s1', 's3'])
+    assert.deepStrictEqual(rt1.collect({ q1: 'w1', q3: 'w3' }), ['s1', 's3'])
 
     // but exact gives only the pattern with both keys
-    assert.deepStrictEqual(rt1.find({ q1: 'w1', q2: 'w2' }, true, true), ['s2'])
-    assert.deepStrictEqual(rt1.find({ q1: 'w1', q3: 'w3' }, true, true), ['s3'])
+    assert.deepStrictEqual(rt1.collectExact({ q1: 'w1', q2: 'w2' }), ['s2'])
+    assert.deepStrictEqual(rt1.collectExact({ q1: 'w1', q3: 'w3' }), ['s3'])
 
     // add another remainder trail
     rt1.add({ q3: 'w3' }, 's5')
 
     // followed a remainder path (q1 removed)
     assert.deepStrictEqual(
-      rt1.find({ q1: 'w1', q2: 'w2' }, false, true).sort(),
+      rt1.collect({ q1: 'w1', q2: 'w2' }).sort(),
       ['s4', 's1', 's2'].sort(),
     )
     assert.deepStrictEqual(
-      rt1.find({ q1: 'w1', q3: 'w3' }, false, true).sort(),
+      rt1.collect({ q1: 'w1', q3: 'w3' }).sort(),
       ['s5', 's1', 's3'].sort(),
     )
 
     // but exact gives only the pattern with both keys
-    assert.deepStrictEqual(rt1.find({ q1: 'w1', q2: 'w2' }, true, true), ['s2'])
-    assert.deepStrictEqual(rt1.find({ q1: 'w1', q3: 'w3' }, true, true), ['s3'])
+    assert.deepStrictEqual(rt1.collectExact({ q1: 'w1', q2: 'w2' }), ['s2'])
+    assert.deepStrictEqual(rt1.collectExact({ q1: 'w1', q3: 'w3' }), ['s3'])
 
-    assert.deepStrictEqual(rt1.find({ q1: 'x' }, false, true), [])
-    assert.deepStrictEqual(rt1.find({ q1: 'w1' }, false, true), ['s1'])
-    assert.deepStrictEqual(rt1.find({ q1: 'x' }, true, true), [])
-    assert.deepStrictEqual(rt1.find({ q1: 'w1' }, true, true), ['s1'])
+    assert.deepStrictEqual(rt1.collect({ q1: 'x' }), [])
+    assert.deepStrictEqual(rt1.collect({ q1: 'w1' }), ['s1'])
+    assert.deepStrictEqual(rt1.collectExact({ q1: 'x' }), [])
+    assert.deepStrictEqual(rt1.collectExact({ q1: 'w1' }), ['s1'])
 
-    assert.deepStrictEqual(rt1.find({ q2: 'x' }, false, true), [])
-    assert.deepStrictEqual(rt1.find({ q2: 'w2' }, false, true), ['s4'])
-    assert.deepStrictEqual(rt1.find({ q2: 'x' }, true, true), [])
-    assert.deepStrictEqual(rt1.find({ q2: 'w2' }, true, true), ['s4'])
+    assert.deepStrictEqual(rt1.collect({ q2: 'x' }), [])
+    assert.deepStrictEqual(rt1.collect({ q2: 'w2' }), ['s4'])
+    assert.deepStrictEqual(rt1.collectExact({ q2: 'x' }), [])
+    assert.deepStrictEqual(rt1.collectExact({ q2: 'w2' }), ['s4'])
 
-    assert.deepStrictEqual(rt1.find({ q3: 'x' }, false, true), [])
-    assert.deepStrictEqual(rt1.find({ q3: 'w3' }, false, true), ['s5'])
-    assert.deepStrictEqual(rt1.find({ q3: 'x' }, true, true), [])
-    assert.deepStrictEqual(rt1.find({ q3: 'w3' }, true, true), ['s5'])
+    assert.deepStrictEqual(rt1.collect({ q3: 'x' }), [])
+    assert.deepStrictEqual(rt1.collect({ q3: 'w3' }), ['s5'])
+    assert.deepStrictEqual(rt1.collectExact({ q3: 'x' }), [])
+    assert.deepStrictEqual(rt1.collectExact({ q3: 'w3' }), ['s5'])
 
     // add a top
     rt1.add({}, 't')
-    assert.deepStrictEqual(rt1.find({}, false, true), ['t'])
+    assert.deepStrictEqual(rt1.collect({}), ['t'])
 
-    assert.deepStrictEqual(rt1.find({ q1: 'x' }, false, true), ['t'])
-    assert.deepStrictEqual(rt1.find({ q1: 'w1' }, false, true), ['t', 's1'])
+    assert.deepStrictEqual(rt1.collect({ q1: 'x' }), ['t'])
+    assert.deepStrictEqual(rt1.collect({ q1: 'w1' }), ['t', 's1'])
     // the empty pattern is exact only for a query with no pairs
-    assert.deepStrictEqual(rt1.find({}, true, true), ['t'])
-    assert.deepStrictEqual(rt1.find({ q1: 'x' }, true, true), [])
-    assert.deepStrictEqual(rt1.find({ q1: 'w1' }, true, true), ['s1'])
+    assert.deepStrictEqual(rt1.collectExact({}), ['t'])
+    assert.deepStrictEqual(rt1.collectExact({ q1: 'x' }), [])
+    assert.deepStrictEqual(rt1.collectExact({ q1: 'w1' }), ['s1'])
 
     // followed a remainder path (q1 removed)
-    assert.deepStrictEqual(rt1.find({ q1: 'w1', q2: 'w2' }, false, true), [
+    assert.deepStrictEqual(rt1.collect({ q1: 'w1', q2: 'w2' }), [
       't',
       's1',
       's2',
       's4',
     ])
-    assert.deepStrictEqual(rt1.find({ q1: 'w1', q3: 'w3' }, false, true), [
+    assert.deepStrictEqual(rt1.collect({ q1: 'w1', q3: 'w3' }), [
       't',
       's1',
       's3',
@@ -445,15 +446,15 @@ a:
 
       var found = rt1.list({ p1: 'v1' })
       assert.deepStrictEqual(found, [
-        { pattern: { p1: 'v1' }, data: 'r0', find: undefined },
-        { pattern: { p1: 'v1', p2: 'v2a' }, data: 'r1', find: undefined },
-        { pattern: { p1: 'v1', p2: 'v2b' }, data: 'r2', find: undefined },
+        { pattern: { p1: 'v1' }, data: 'r0' },
+        { pattern: { p1: 'v1', p2: 'v2a' }, data: 'r1' },
+        { pattern: { p1: 'v1', p2: 'v2b' }, data: 'r2' },
       ])
 
       found = rt1.list({ p1: 'v1', p2: '*' })
       assert.deepStrictEqual(found, [
-        { pattern: { p1: 'v1', p2: 'v2a' }, data: 'r1', find: undefined },
-        { pattern: { p1: 'v1', p2: 'v2b' }, data: 'r2', find: undefined },
+        { pattern: { p1: 'v1', p2: 'v2a' }, data: 'r1' },
+        { pattern: { p1: 'v1', p2: 'v2b' }, data: 'r2' },
       ])
 
       rt1.add({ p1: 'v1', p2: 'v2c', p3: 'v3a' }, 'r3a')
@@ -463,14 +464,15 @@ a:
         {
           pattern: { p1: 'v1', p2: 'v2c', p3: 'v3a' },
           data: 'r3a',
-          find: undefined,
         },
       ])
 
       // a value of the partial pattern is exact, or the star: it is no
-      // glob, and an array is a value that no pattern has
-      found = rt1.list({ p1: 'v1', p2: ['v2a', 'v2b', 'not-a-value'] })
-      assert.deepStrictEqual(found, [])
+      // glob, and an array is refused, as add refuses it
+      assert.throws(
+        () => rt1.list({ p1: 'v1', p2: ['v2a', 'v2b', 'not-a-value'] }),
+        TypeError,
+      )
       found = rt1.list({ p1: 'v1', p2: 'v2*' })
       assert.deepStrictEqual(found, [])
     }
@@ -482,17 +484,20 @@ a:
   it('null-undef-nan', async () => {
     var rt1 = Patrun()
 
-    rt1.add({ p1: null }, 'r1')
-    assert.equal(rt1.toJSON(), '{"d":"r1"}')
+    // A key with no value is refused. It was left out before, so that
+    // these were the empty pattern.
+    assert.throws(() => rt1.add({ p1: null }, 'r1'), TypeError)
+    assert.throws(() => rt1.add({ p2: void 0 }, 'r2'), TypeError)
+    assert.equal(rt1.toTree(), '')
 
-    rt1.add({ p2: void 0 }, 'r2')
-    assert.equal(rt1.toJSON(), '{"d":"r2"}')
-
+    rt1.add({}, 'r2')
     rt1.add({ p99: 'v99' }, 'r99')
+    assert.equal(rt1.toTree(), ' <r2>\np99:\n v99 -> <r99>')
 
-    // The members of a node are written in one order: its key and their
-    // values, and then its data.
-    assert.equal(rt1.toJSON(), '{"k":"p99","v":{"v99":{"d":"r99"}},"d":"r2"}')
+    // NaN is a number, and its text is a value.
+    rt1.add({ n: NaN }, 'NAN')
+    assert.equal(rt1.find({ n: NaN }), 'NAN')
+    assert.equal(rt1.find({ n: 'NaN' }), 'NAN')
   })
 
   it('multi-star', async () => {
@@ -570,8 +575,8 @@ a:
 
     p.add({ a: 1 }, 'X')
 
-    assert.equal(p.findexact({ a: 1 }), 'X')
-    assert.equal(p.findexact({ a: 1, b: 2 }), null)
+    assert.equal(p.findExact({ a: 1 }), 'X')
+    assert.equal(p.findExact({ a: 1, b: 2 }), null)
   })
 
   it('all', async () => {
@@ -586,103 +591,21 @@ a:
     )
   })
 
-  it('custom-happy', async () => {
-    var p1 = Patrun(function (pat) {
-      pat.q = 9
-    })
-
-    p1.add({ a: 1 }, 'Q')
-
-    assert.equal(p1.find({ a: 1 }), null)
-    assert.equal(p1.find({ a: 1, q: 9 }), 'Q')
-  })
-
-  it('custom-many', async () => {
-    var p1 = Patrun(function (pat, data) {
-      var items = this.find(pat, true) || []
-      items.push(data)
-
-      return {
-        find: function (args, data) {
-          return 0 < items.length ? items : null
-        },
-        remove: function (args, data) {
-          items.pop()
-          return 0 == items.length
-        },
-      }
-    })
-
-    p1.add({ a: 1 }, 'A')
-    p1.add({ a: 1 }, 'B')
-    p1.add({ b: 1 }, 'C')
-
-    assert.equal(p1.find({ a: 1 }).toString(), ['A', 'B'].toString())
-    assert.equal(p1.find({ b: 1 }).toString(), ['C'].toString())
-    assert.equal(p1.list().length, 2)
-
-    p1.remove({ b: 1 })
-    assert.equal(p1.list().length, 1)
-    assert.equal(p1.find({ b: 1 }), null)
-    assert.equal(p1.find({ a: 1 }).toString(), ['A', 'B'].toString())
-
-    p1.remove({ a: 1 })
-    assert.equal(p1.list().length, 1)
-    assert.equal(p1.find({ b: 1 }), null)
-
-    assert.equal(JSON.stringify(p1.find({ a: 1 })).toString(), '["A"]')
-
-    p1.remove({ a: 1 })
-    assert.equal(p1.list().length, 0)
-    assert.equal(p1.find({ b: 1 }), null)
-    assert.equal(p1.find({ a: 1 }), null)
-  })
-
-  it('custom-gex', async () => {
-    // this custom function matches glob expressions
-    var p2 = Patrun(function (pat, data) {
-      var gexers = {}
-      Object.keys(pat).forEach(function (k) {
-        var v = pat[k]
-        if ('string' === typeof v && ~v.indexOf('*')) {
-          delete pat[k]
-          gexers[k] = Patrun.Gex(v)
-        }
-      })
-
-      // handle previous patterns that match this pattern
-      var prev = this.list(pat)
-      var prevfind = prev[0] && prev[0].find
-      var prevdata = prev[0] && this.findexact(prev[0].pattern)
-
-      return function (args, data) {
-        var out = data
-        Object.keys(gexers).forEach(function (k) {
-          var g = gexers[k]
-          var v = null == args[k] ? '' : args[k]
-          if (null == g.on(v)) {
-            out = null
-          }
-        })
-
-        if (prevfind && null == out) {
-          out = prevfind.call(this, args, prevdata)
-        }
-
-        return out
-      }
-    })
+  it('named-keys-gex', async () => {
+    // Globs at the keys named, and exact values at every other. This was
+    // done before with a customizer, which was removed.
+    var p2 = Patrun({ gex: ['b', 'c', 'q'] })
 
     p2.add({ a: 1, b: '*' }, 'X')
 
-    assert.equal(p2.find({ a: 1 }), 'X')
+    assert.equal(p2.find({ a: 1 }), null)
     assert.equal(p2.find({ a: 1, b: 'x' }), 'X')
 
     p2.add({ a: 1, b: '*', c: 'q*z' }, 'Y')
 
-    assert.equal(p2.find({ a: 1 }), 'X')
     assert.equal(p2.find({ a: 1, b: 'x' }), 'X')
     assert.equal(p2.find({ a: 1, b: 'x', c: 'qaz' }), 'Y')
+    assert.equal(p2.find({ a: 1, b: 'x', c: 'qa' }), 'X')
 
     p2.add({ w: 1 }, 'W')
     assert.equal(p2.find({ w: 1 }), 'W')
@@ -692,6 +615,13 @@ a:
     assert.equal(p2.find({ w: 1 }), 'W')
     assert.equal(p2.find({ w: 1, q: 'x' }), 'Q')
     assert.equal(p2.find({ w: 1, q: 'y' }), 'W')
+
+    // At a key that is not named, x* is an exact value.
+    p2.add({ w: 'x*' }, 'EXACT')
+    assert.equal(p2.find({ w: 'xy' }), null)
+    assert.equal(p2.find({ w: 'x*' }), 'EXACT')
+    assert.equal(p2.toString().split('\n').pop(), 'w=x* -> <EXACT>')
+    assert.ok(p2.toString().includes('q~x*, w=1 -> <Q>'))
   })
 
   it('find-exact', async () => {
@@ -701,21 +631,21 @@ a:
     p1.add({ a: 1, b: 2, c: 3 }, 'C')
 
     assert.equal(p1.find({ a: 1 }), 'A')
-    assert.equal(p1.find({ a: 1 }, true), 'A')
+    assert.equal(p1.findExact({ a: 1 }), 'A')
     assert.equal(p1.find({ a: 1, b: 8 }), 'A')
-    assert.equal(p1.find({ a: 1, b: 8 }, true), null)
+    assert.equal(p1.findExact({ a: 1, b: 8 }), null)
     assert.equal(p1.find({ a: 1, b: 8, c: 3 }), 'A')
-    assert.equal(p1.find({ a: 1, b: 8, c: 3 }, true), null)
+    assert.equal(p1.findExact({ a: 1, b: 8, c: 3 }), null)
 
     assert.equal(p1.find({ a: 1, b: 2 }), 'B')
-    assert.equal(p1.find({ a: 1, b: 2 }, true), 'B')
+    assert.equal(p1.findExact({ a: 1, b: 2 }), 'B')
     assert.equal(p1.find({ a: 1, b: 2, c: 9 }), 'B')
-    assert.equal(p1.find({ a: 1, b: 2, c: 9 }, true), null)
+    assert.equal(p1.findExact({ a: 1, b: 2, c: 9 }), null)
 
     assert.equal(p1.find({ a: 1, b: 2, c: 3 }), 'C')
-    assert.equal(p1.find({ a: 1, b: 2, c: 3 }, true), 'C')
+    assert.equal(p1.findExact({ a: 1, b: 2, c: 3 }), 'C')
     assert.equal(p1.find({ a: 1, b: 2, c: 3, d: 7 }), 'C')
-    assert.equal(p1.find({ a: 1, b: 2, c: 3, d: 7 }, true), null)
+    assert.equal(p1.findExact({ a: 1, b: 2, c: 3, d: 7 }), null)
   })
 
   it('list-any', async () => {
@@ -798,44 +728,25 @@ a:
     assert.equal(JSON.stringify(p1.list({ c: '*' })), '[' + [mC, mCC] + ']')
 
     // exact
-    assert.equal(JSON.stringify(p1.list({ a: 1 }, true)), '[' + [mA] + ']')
-    assert.equal(JSON.stringify(p1.list({ a: '*' }, true)), '[' + [mA] + ']')
+    assert.equal(JSON.stringify(p1.listExact({ a: 1 })), '[' + [mA] + ']')
+    assert.equal(JSON.stringify(p1.listExact({ a: '*' })), '[' + [mA] + ']')
     assert.equal(
-      JSON.stringify(p1.list({ a: 1, b: 2 }, true)),
+      JSON.stringify(p1.listExact({ a: 1, b: 2 })),
       '[' + [mB] + ']',
     )
     assert.equal(
-      JSON.stringify(p1.list({ a: 1, b: '*' }, true)),
+      JSON.stringify(p1.listExact({ a: 1, b: '*' })),
       '[' + [mB] + ']',
     )
-    assert.equal(JSON.stringify(p1.list({ a: 1, c: 3 }, true)), '[]')
+    assert.equal(JSON.stringify(p1.listExact({ a: 1, c: 3 })), '[]')
     assert.equal(
-      JSON.stringify(p1.list({ a: 1, c: 33 }, true)),
+      JSON.stringify(p1.listExact({ a: 1, c: 33 })),
       '[' + [mCC] + ']',
     )
     assert.equal(
-      JSON.stringify(p1.list({ a: 1, c: '*' }, true)),
+      JSON.stringify(p1.listExact({ a: 1, c: '*' })),
       '[' + [mCC] + ']',
     )
-  })
-
-  it('top-custom', async () => {
-    var p1 = Patrun(function (pat, data) {
-      return function (args, data) {
-        data += '!'
-        return data
-      }
-    })
-
-    p1.add({}, 'Q')
-    p1.add({ a: 1 }, 'A')
-    p1.add({ a: 1, b: 2 }, 'B')
-    p1.add({ a: 1, b: 2, c: 3 }, 'C')
-
-    assert.equal(p1.find({}), 'Q!')
-    assert.equal(p1.find({ a: 1 }), 'A!')
-    assert.equal(p1.find({ a: 1, b: 2 }), 'B!')
-    assert.equal(p1.find({ a: 1, b: 2, c: 3 }), 'C!')
   })
 
   it('mixed-values', async () => {
@@ -1001,11 +912,9 @@ a:
     var r = Patrun()
     r.add({}, 'R')
 
-    // The members of a node are as before. The node itself no longer
-    // inherits from Object.prototype.
-    assert.deepStrictEqual({ ...r.top() }, { d: 'R' })
-    assert.equal(r.top() instanceof Object, false)
-    assert.equal(r.top().toString, void 0)
+    // The tree is no longer handed out. Its text is.
+    assert.equal(r.top, void 0)
+    assert.equal(r.toTree(), ' <R>')
   })
 
   it('add-gex', async () => {
@@ -1193,17 +1102,17 @@ a:
     var p1 = Patrun({ gex: true })
     p1.add({ d: 1, b: 1, a: 1 }, 'A')
     p1.add({ d: 1 }, 'B')
-    assert.deepStrictEqual(p1.find({ d: 1, b: 1 }, false, true), ['B'])
+    assert.deepStrictEqual(p1.collect({ d: 1, b: 1 }), ['B'])
 
     var p2 = Patrun({ gex: true })
     p2.add({ d: 1, b: 1, c: 1 }, 'A')
     p2.add({ d: 1 }, 'B')
-    assert.deepStrictEqual(p2.find({ d: 1, b: 1 }, false, true), ['B'])
+    assert.deepStrictEqual(p2.collect({ d: 1, b: 1 }), ['B'])
 
     var p3 = Patrun({ gex: true })
     p3.add({ d: 1, b: 1, e: 1 }, 'A')
     p3.add({ d: 1 }, 'B')
-    assert.deepStrictEqual(p3.find({ d: 1, b: 1 }, false, true), ['B'])
+    assert.deepStrictEqual(p3.collect({ d: 1, b: 1 }), ['B'])
   })
 
   it('collect-powerset', async () => {
@@ -1214,36 +1123,36 @@ a:
     p1.add({ b: 2, c: 3 }, 'BC')
     p1.add({ a: 1, d: 4 }, 'AD')
 
-    assert.deepStrictEqual(p1.find({ a: 1, b: 2, x: 1 }, false, true), ['AB'])
-    assert.deepStrictEqual(p1.find({ a: 1, c: 3, x: 1 }, false, true), ['AC'])
-    assert.deepStrictEqual(p1.find({ b: 2, c: 3, x: 1 }, false, true), ['BC'])
-    assert.deepStrictEqual(p1.find({ a: 1, d: 4, x: 1 }, false, true), ['AD'])
+    assert.deepStrictEqual(p1.collect({ a: 1, b: 2, x: 1 }), ['AB'])
+    assert.deepStrictEqual(p1.collect({ a: 1, c: 3, x: 1 }), ['AC'])
+    assert.deepStrictEqual(p1.collect({ b: 2, c: 3, x: 1 }), ['BC'])
+    assert.deepStrictEqual(p1.collect({ a: 1, d: 4, x: 1 }), ['AD'])
 
-    assert.equal(p1.find({ a: 1, b: 2, c: 3 }, false), 'AB')
-    assert.equal(p1.find({ a: 1, b: 2, c: 3 }, true), null)
-    assert.deepStrictEqual(p1.find({ a: 1, b: 2, c: 3, x: 2 }, false, true), [
+    assert.equal(p1.find({ a: 1, b: 2, c: 3 }), 'AB')
+    assert.equal(p1.findExact({ a: 1, b: 2, c: 3 }), null)
+    assert.deepStrictEqual(p1.collect({ a: 1, b: 2, c: 3, x: 2 }), [
       'AB',
       'AC',
       'BC',
     ])
 
     p1.add({ b: 1, e: 5 }, 'BE')
-    assert.deepStrictEqual(p1.find({ a: 1, b: 2, c: 3, x: 2 }, false, true), [
+    assert.deepStrictEqual(p1.collect({ a: 1, b: 2, c: 3, x: 2 }), [
       'AB',
       'AC',
       'BC',
     ])
 
     p1.add({ a: 1, b: 2, c: 3 }, 'ABC')
-    assert.deepStrictEqual(p1.find({ a: 1, b: 2, c: 3, x: 2 }, false, true), [
+    assert.deepStrictEqual(p1.collect({ a: 1, b: 2, c: 3, x: 2 }), [
       'AB',
       'ABC',
       'AC',
       'BC',
     ])
 
-    assert.deepStrictEqual(p1.find({ a: 1, b: 2, d: 4, x: 2 }, false, true), ['AB', 'AD'])
-    assert.deepStrictEqual(p1.find({ a: 1, b: 2, c: 3, d: 4, x: 2 }, false, true), [
+    assert.deepStrictEqual(p1.collect({ a: 1, b: 2, d: 4, x: 2 }), ['AB', 'AD'])
+    assert.deepStrictEqual(p1.collect({ a: 1, b: 2, c: 3, d: 4, x: 2 }), [
       'AB',
       'ABC',
       'AC',
@@ -1262,14 +1171,15 @@ a:
     assert.equal(p1.find({ a: 1, b: 2, c: 2 }), 'A')
     assert.equal(p1.find({ a: 1, b: 2 }), 'A')
     assert.equal(p1.find({ b: 2, c: 3 }), 'B')
-    assert.deepStrictEqual(p1.find({ a: 1, b: 2, c: 3 }, false, true), ['A', 'B'])
+    assert.deepStrictEqual(p1.collect({ a: 1, b: 2, c: 3 }), ['A', 'B'])
 
     // the same patterns added in the other order
     var p2 = Patrun()
     p2.add({ b: 2, c: 3 }, 'B')
     p2.add({ a: 1 }, 'A')
     assert.equal(p2.find({ a: 1, b: 2, c: 3 }), 'B')
-    assert.equal(p2.toJSON(), p1.toJSON())
+    assert.deepStrictEqual(p2.toJSON(), p1.toJSON())
+    assert.equal(p2.toTree(), p1.toTree())
 
     // equally many pairs: the keys in alphabetical order decide
     var p3 = Patrun()
@@ -1309,16 +1219,16 @@ a:
     p1.add({ a: 1, b: 2 }, 'AB')
     p1.add({ c: 3 }, 'C')
 
-    assert.equal(p1.findexact({ a: 1, c: 3 }), null)
-    assert.equal(p1.findexact({ a: 1, b: 2, c: 3 }), null)
-    assert.equal(p1.findexact({ a: 1, b: 2 }), 'AB')
-    assert.equal(p1.findexact({ c: 3 }), 'C')
+    assert.equal(p1.findExact({ a: 1, c: 3 }), null)
+    assert.equal(p1.findExact({ a: 1, b: 2, c: 3 }), null)
+    assert.equal(p1.findExact({ a: 1, b: 2 }), 'AB')
+    assert.equal(p1.findExact({ c: 3 }), 'C')
 
     // exact with collect gives every pattern that matches every key
-    assert.deepStrictEqual(p1.find({ a: 1, c: 3 }, true, true), [])
-    assert.deepStrictEqual(p1.find({ a: 1, b: 2, c: 3 }, true, true), [])
-    assert.deepStrictEqual(p1.find({ a: 1, b: 2 }, true, true), ['AB'])
-    assert.deepStrictEqual(p1.find({ c: 3 }, true, true), ['C'])
+    assert.deepStrictEqual(p1.collectExact({ a: 1, c: 3 }), [])
+    assert.deepStrictEqual(p1.collectExact({ a: 1, b: 2, c: 3 }), [])
+    assert.deepStrictEqual(p1.collectExact({ a: 1, b: 2 }), ['AB'])
+    assert.deepStrictEqual(p1.collectExact({ c: 3 }), ['C'])
   })
 
   it('most-specific-gex', async () => {
@@ -1331,7 +1241,7 @@ a:
     assert.equal(p1.find({ role: 'math', cmd: 'sum' }), 'P')
     assert.equal(p1.find({ role: 'math', cmd: 'sum', integer: false }), 'P')
     assert.equal(p1.find({ role: 'math', cmd: 'product' }), 'P')
-    assert.equal(p1.findexact({ role: 'math', cmd: 'sum' }), 'P')
+    assert.equal(p1.findExact({ role: 'math', cmd: 'sum' }), 'P')
     assert.equal(p1.find({ cmd: 'sum' }), null)
 
     // more pairs win, however they match
@@ -1354,8 +1264,8 @@ a:
     p4.add({ a: '*' }, 'a*')
     p4.add({ a: '1*', b: 2 }, 'a1*b2')
     // in ranking order: the exact value, the glob, then the star
-    assert.deepStrictEqual(p4.find({ a: 1, b: 2 }, false, true), ['a1', 'a1*b2', 'a*'])
-    assert.deepStrictEqual(p4.find({ a: 2, b: 2 }, false, true), ['a*'])
+    assert.deepStrictEqual(p4.collect({ a: 1, b: 2 }), ['a1', 'a1*b2', 'a*'])
+    assert.deepStrictEqual(p4.collect({ a: 2, b: 2 }), ['a*'])
 
     // intervals are matchers too
     var p5 = Patrun({ interval: true })
@@ -1367,26 +1277,37 @@ a:
     assert.equal(p5.find({ a: 5 }), null)
   })
 
-  it('most-specific-custom', async () => {
-    // the find function applied is that of the pattern found
-    var p1 = Patrun(function (pat, data) {
-      return function (args, found) {
-        return found + '/' + data
-      }
-    })
+  it('most-specific-matches', async () => {
+    // The pattern found is the first that matches gives. A customizer's
+    // find function was used for this before, and was removed.
+    var p1 = Patrun()
 
     p1.add({}, 'R')
     p1.add({ a: 1 }, 'A')
     p1.add({ a: 1, b: 2, c: 3 }, 'ABC')
     p1.add({ d: 4, e: 5 }, 'DE')
 
-    assert.equal(p1.find({}), 'R/R')
-    assert.equal(p1.find({ x: 1 }), 'R/R')
-    assert.equal(p1.find({ a: 1 }), 'A/A')
-    assert.equal(p1.find({ a: 1, b: 2 }), 'A/A')
-    assert.equal(p1.find({ a: 1, b: 2, c: 3 }), 'ABC/ABC')
-    assert.equal(p1.find({ a: 1, d: 4, e: 5 }), 'DE/DE')
-    assert.equal(p1.find({ d: 4 }), 'R/R')
+    var first = (query) => p1.matches(query)[0]
+
+    assert.deepStrictEqual(first({}), { pattern: {}, data: 'R' })
+    assert.deepStrictEqual(first({ x: 1 }), { pattern: {}, data: 'R' })
+    assert.deepStrictEqual(first({ a: 1 }), { pattern: { a: '1' }, data: 'A' })
+    assert.deepStrictEqual(first({ a: 1, b: 2 }), {
+      pattern: { a: '1' },
+      data: 'A',
+    })
+    assert.deepStrictEqual(first({ a: 1, b: 2, c: 3 }), {
+      pattern: { a: '1', b: '2', c: '3' },
+      data: 'ABC',
+    })
+    assert.deepStrictEqual(first({ a: 1, d: 4, e: 5 }), {
+      pattern: { d: '4', e: '5' },
+      data: 'DE',
+    })
+    assert.deepStrictEqual(
+      p1.matches({ a: 1, d: 4, e: 5 }).map((entry) => entry.data),
+      ['DE', 'A', 'R'],
+    )
   })
 
   it('most-specific-queries', async () => {
@@ -1421,14 +1342,14 @@ a:
     assert.equal(p1.find(hidden), 'A')
     Object.defineProperty(hidden, 'c', { value: 3 })
     assert.equal(p1.find(hidden), 'BC')
-    assert.deepStrictEqual(p1.find(hidden, false, true), ['A', 'BC'])
+    assert.deepStrictEqual(p1.collect(hidden), ['A', 'BC'])
     assert.equal(p1.find(Object.defineProperty({}, 'a', { value: 1 })), 'A')
 
     // find and findexact see the same pairs
-    assert.equal(p1.findexact(hidden), null)
-    assert.equal(p1.findexact(Object.defineProperty({}, 'a', { value: 1 })), 'A')
+    assert.equal(p1.findExact(hidden), null)
+    assert.equal(p1.findExact(Object.defineProperty({}, 'a', { value: 1 })), 'A')
     assert.equal(
-      p1.findexact(Object.defineProperties({}, { b: { value: 2 }, c: { value: 3 } })),
+      p1.findExact(Object.defineProperties({}, { b: { value: 2 }, c: { value: 3 } })),
       'BC',
     )
 
@@ -1468,11 +1389,11 @@ a:
     p3.add({ constructor: 'C', d: 4 }, 'CD')
 
     assert.equal(p3.find({ d: 4 }), 'D')
-    assert.equal(p3.findexact({ d: 4 }), 'D')
-    assert.equal(p3.findexact({ constructor: 'C' }), 'C')
-    assert.equal(p3.findexact({ constructor: 'C', d: 4 }), 'CD')
-    assert.equal(p3.findexact({ constructor: 'X', d: 4 }), null)
-    assert.equal(p3.findexact({ d: 5 }), null)
+    assert.equal(p3.findExact({ d: 4 }), 'D')
+    assert.equal(p3.findExact({ constructor: 'C' }), 'C')
+    assert.equal(p3.findExact({ constructor: 'C', d: 4 }), 'CD')
+    assert.equal(p3.findExact({ constructor: 'X', d: 4 }), null)
+    assert.equal(p3.findExact({ d: 5 }), null)
   })
 
   it('most-specific-reference', async () => {
@@ -1516,7 +1437,7 @@ a:
       var matches = (fix, val) =>
         void 0 !== val &&
         (2 === kind(fix) ||
-          (isglob(fix) ? null != Patrun.Gex(fix).on(val) : fix === val))
+          (isglob(fix) ? null != Gex(fix).on(val) : fix === val))
 
       for (var round = 0; round < 1500; round++) {
         var pm = Patrun(gex ? { gex: true } : {})
@@ -1594,13 +1515,13 @@ a:
             (p) => p.keys.length === Object.keys(query).length,
           )
           assert.equal(
-            pm.findexact(query),
+            pm.findExact(query),
             exact ? exact.name : null,
             'findexact' + where,
           )
 
           assert.deepStrictEqual(
-            pm.find(query, false, true).sort(),
+            pm.collect(query).sort(),
             found.map((p) => p.name).sort(),
             'collect' + where,
           )

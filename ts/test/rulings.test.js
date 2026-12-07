@@ -2,9 +2,9 @@
 'use strict'
 
 // What was left undefined, and is now ruled on: which data is no data,
-// which values a pattern may have, find with both exact and collect, what
-// list is asked with and the order it answers in, and that remove clears
-// the pattern it is given. Shared cases for both ports are in
+// which values a pattern may have, collectExact, what list is asked with
+// and the order it answers in, that remove clears the pattern it is given
+// and answers whether it held data, and what toJSON gives. Shared cases for both ports are in
 // data/remove.tsv, data/list.tsv and data/collectexact.tsv; these need
 // JavaScript.
 
@@ -17,26 +17,38 @@ var data = (list) => list.map((x) => x.data)
 
 describe('rulings', function () {
   it('no-data', async () => {
-    // null and undefined are no data. An add with either leaves the pattern
-    // holding nothing, as remove does.
+    // null and undefined are no data. An add with either, or with none, is
+    // refused, and changes nothing: remove clears a pattern. Before, such
+    // an add left the pattern holding nothing.
     ;[null, void 0].forEach(function (nothing) {
       var pm = Patrun()
       pm.add({}, 'ROOT')
       pm.add({ a: 1 }, 'A')
       pm.add({ a: 1, b: 2 }, 'AB')
+      var before = pm.toTree()
 
-      assert.equal(pm.add({ a: 1 }, nothing), pm)
+      assert.throws(() => pm.add({ a: 1 }, nothing), {
+        name: 'TypeError',
+        message:
+          'patrun: add: the data must be given (use remove to clear a' +
+          ' pattern), not ' +
+          String(nothing),
+      })
+      assert.throws(() => pm.add({ z: 1 }, nothing), TypeError)
+      assert.throws(() => pm.add({}, nothing), TypeError)
+      assert.equal(pm.toTree(), before)
+      assert.equal(pm.find({ a: 1 }), 'A')
+
+      // remove does what the add did.
+      assert.equal(pm.remove({ a: 1 }), true)
       assert.equal(pm.find({ a: 1 }), 'ROOT')
-      assert.equal(pm.findexact({ a: 1 }), null)
+      assert.equal(pm.findExact({ a: 1 }), null)
       assert.equal(pm.find({ a: 1, b: 2 }), 'AB')
-      assert.deepStrictEqual(pm.find({ a: 1, b: 2 }, false, true), [
-        'ROOT',
-        'AB',
-      ])
+      assert.deepStrictEqual(pm.collect({ a: 1, b: 2 }), ['ROOT', 'AB'])
       assert.deepStrictEqual(data(pm.list()), ['ROOT', 'AB'])
       assert.equal(pm.toString(), ' -> <ROOT>\na=1, b=2 -> <AB>')
 
-      pm.add({}, nothing)
+      assert.equal(pm.remove({}), true)
       assert.equal(pm.find({ a: 1 }), null)
       assert.equal(pm.find({}), null)
       assert.deepStrictEqual(data(pm.list()), ['AB'])
@@ -46,10 +58,10 @@ describe('rulings', function () {
       assert.equal(pm.find({ a: 1 }), 'A2')
     })
 
-    // Data left out is undefined.
+    // Data left out is undefined, and refused.
     var left = Patrun().add({ a: 1 }, 'A')
-    left.add({ a: 1 })
-    assert.equal(left.find({ a: 1 }), null)
+    assert.throws(() => left.add({ a: 1 }), /not undefined$/)
+    assert.equal(left.find({ a: 1 }), 'A')
 
     // Every other value is data, to find, collect and list alike.
     var values = [0, -0, false, '', NaN, 0n, [], {}, 'x', 1, true]
@@ -59,10 +71,11 @@ describe('rulings', function () {
       pm.add({}, value)
 
       assert.ok(Object.is(pm.find({ a: 1 }), value), String(value))
-      assert.ok(Object.is(pm.findexact({ a: 1 }), value), String(value))
+      assert.ok(Object.is(pm.findExact({ a: 1 }), value), String(value))
       assert.ok(Object.is(pm.find({ z: 1 }), value), String(value))
-      assert.equal(pm.find({ a: 1 }, false, true).length, 2, String(value))
-      assert.equal(pm.find({ a: 1 }, true, true).length, 1, String(value))
+      assert.equal(pm.collect({ a: 1 }).length, 2, String(value))
+      assert.equal(pm.collectExact({ a: 1 }).length, 1, String(value))
+      assert.ok(Object.is(pm.matches({ a: 1 })[0].data, value), String(value))
 
       var listed = pm.list()
       assert.equal(listed.length, 2, String(value))
@@ -70,18 +83,23 @@ describe('rulings', function () {
       assert.ok(Object.is(listed[1].data, value), String(value))
       assert.deepStrictEqual(listed[0].pattern, {})
       assert.deepStrictEqual(listed[1].pattern, { a: '1' })
+
+      // A falsy datum is still data that remove clears.
+      assert.equal(pm.remove({ a: 1 }), true, String(value))
+      assert.equal(pm.remove({ a: 1 }), false, String(value))
     })
   })
 
-  it('no-data-makes-nothing', async () => {
-    // Leaving a pattern with nothing that was never added makes nothing in
-    // the tree for it, wherever its keys and values would go.
+  it('removing-what-is-not-there-makes-nothing', async () => {
+    // Removing a pattern that holds nothing, or was never added, makes
+    // nothing in the tree for it, wherever its keys and values would go,
+    // and answers false.
     ;[void 0, { gex: true }, { interval: true }].forEach(function (opts) {
       var pm = Patrun(opts)
       pm.add({ b: 2 }, 'B')
       pm.add({ b: 2, d: 4 }, 'BD')
       pm.add({ b: '*', c: 3 }, 'BSC')
-      var before = pm.toJSON()
+      var before = pm.toTree()
 
       ;[
         { a: 1 },
@@ -98,28 +116,18 @@ describe('rulings', function () {
         { b: '>10' },
         { d: 4 },
       ].forEach(function (pattern) {
-        pm.add(pattern, null)
-        assert.equal(pm.toJSON(), before, JSON.stringify(pattern))
-        pm.add(pattern)
-        assert.equal(pm.toJSON(), before, JSON.stringify(pattern))
-        pm.remove(pattern)
-        assert.equal(pm.toJSON(), before, JSON.stringify(pattern))
+        assert.throws(() => pm.add(pattern, null), TypeError)
+        assert.equal(pm.toTree(), before, JSON.stringify(pattern))
+        assert.throws(() => pm.add(pattern), TypeError)
+        assert.equal(pm.toTree(), before, JSON.stringify(pattern))
+        assert.equal(pm.remove(pattern), false, JSON.stringify(pattern))
+        assert.equal(pm.toTree(), before, JSON.stringify(pattern))
       })
 
       assert.equal(pm.find({ b: 2 }), 'B')
       assert.equal(pm.find({ b: 2, d: 4 }), 'BD')
       assert.equal(pm.find({ b: 9, c: 3 }), 'BSC')
     })
-
-    // A customizer still rewrites the pattern, so the same pattern is left
-    // with nothing as was given data.
-    var foo = Patrun(function (pat) {
-      pat.foo = true
-    })
-    foo.add({ a: 1 }, 'A')
-    assert.equal(foo.find({ a: 1, foo: true }), 'A')
-    foo.add({ a: 1 }, null)
-    assert.equal(foo.find({ a: 1, foo: true }), null)
   })
 
   it('pattern-values', async () => {
@@ -133,16 +141,27 @@ describe('rulings', function () {
       'OK',
     )
 
-    // null and undefined are no value, and the key is left out.
+    // null and undefined are no value, and a key with either is refused.
+    // Before, the key was left out.
     var dropped = Patrun()
-    dropped.add({ a: 1, b: null, c: void 0 }, 'A')
+    assert.throws(
+      () => dropped.add({ a: 1, b: null, c: void 0 }, 'A'),
+      /^TypeError: patrun: add: the value of the key "b" must be a string, a number or a boolean, not null$/,
+    )
+    dropped.add({ a: 1 }, 'A')
+    assert.throws(
+      () => dropped.remove({ a: 1, b: void 0 }),
+      /^TypeError: patrun: remove: the value of the key "b" must be a string, a number or a boolean, not undefined$/,
+    )
+    assert.equal(dropped.find({ a: 1 }), 'A')
     assert.equal(dropped.toString(), 'a=1 -> <A>')
-    dropped.remove({ a: 1, b: void 0, c: null })
-    assert.equal(dropped.find({ a: 1 }), null)
 
-    // Anything else is refused, by add and by remove, and nothing changes.
-    var before = pm.toJSON()
+    // Anything else is refused, by add, remove, get, list and listExact,
+    // and nothing changes.
+    var before = pm.toTree()
     var refused = [
+      [null, 'null'],
+      [void 0, 'undefined'],
       [['x', 'y'], 'an array'],
       [['*'], 'an array'],
       [[], 'an array'],
@@ -157,7 +176,7 @@ describe('rulings', function () {
     ]
 
     refused.forEach(function (entry) {
-      ;['add', 'remove'].forEach(function (op) {
+      ;['add', 'remove', 'get', 'list', 'listExact'].forEach(function (op) {
         assert.throws(
           () => pm[op]({ a: 1, k: entry[0] }, 'X'),
           {
@@ -173,31 +192,11 @@ describe('rulings', function () {
         )
       })
     })
-    assert.equal(pm.toJSON(), before)
+    assert.equal(pm.toTree(), before)
 
     // Before, such a value was stored as its text.
     assert.throws(() => Patrun().add({ a: ['x', 'y'] }, 'X'), TypeError)
     assert.throws(() => Patrun().add({ a: {} }, 'X'), TypeError)
-
-    // A refused pattern does not reach the customizer, and a customizer
-    // cannot give a pattern such a value.
-    var calls = 0
-    var counts = Patrun(function () {
-      calls++
-    })
-    assert.throws(() => counts.add({ a: [] }, 'X'), TypeError)
-    assert.equal(calls, 0)
-
-    var gives = Patrun(function (pat) {
-      pat.b = ['x']
-    })
-    assert.throws(() => gives.add({ a: 1 }, 'X'), {
-      name: 'TypeError',
-      message:
-        'patrun: add: the value of the key "b" must be a string, a number' +
-        ' or a boolean, not an array',
-    })
-    assert.equal(gives.toJSON(), '{}')
   })
 
   it('exact-collect', async () => {
@@ -210,14 +209,14 @@ describe('rulings', function () {
     pm.add({ b: 2 }, 'B')
     pm.add({ a: '*' }, 'AS')
 
-    assert.deepStrictEqual(pm.find({ a: 1, b: 2 }, true, true), ['AB'])
-    assert.deepStrictEqual(pm.find({ a: 1 }, true, true), ['A', 'AS'])
-    assert.deepStrictEqual(pm.find({ a: 7 }, true, true), ['AS'])
-    assert.deepStrictEqual(pm.find({}, true, true), ['ROOT'])
-    assert.deepStrictEqual(pm.find({ a: 1, b: 2, c: 3 }, true, true), [])
+    assert.deepStrictEqual(pm.collectExact({ a: 1, b: 2 }), ['AB'])
+    assert.deepStrictEqual(pm.collectExact({ a: 1 }), ['A', 'AS'])
+    assert.deepStrictEqual(pm.collectExact({ a: 7 }), ['AS'])
+    assert.deepStrictEqual(pm.collectExact({}), ['ROOT'])
+    assert.deepStrictEqual(pm.collectExact({ a: 1, b: 2, c: 3 }), [])
 
     // Before, it gave the data along one trail through the tree.
-    assert.deepStrictEqual(pm.find({ a: 1, b: 2 }, false, true), [
+    assert.deepStrictEqual(pm.collect({ a: 1, b: 2 }), [
       'ROOT',
       'A',
       'AB',
@@ -228,9 +227,9 @@ describe('rulings', function () {
     // Its first is what findexact gives.
     ;[{ a: 1, b: 2 }, { a: 1 }, { a: 7 }, {}, { b: 2 }, { c: 3 }].forEach(
       function (query) {
-        var all = pm.find(query, true, true)
+        var all = pm.collectExact(query)
         assert.equal(
-          pm.findexact(query),
+          pm.findExact(query),
           0 < all.length ? all[0] : null,
           JSON.stringify(query),
         )
@@ -238,15 +237,15 @@ describe('rulings', function () {
     )
 
     // A key of the query with no value is no pair of it.
-    assert.deepStrictEqual(pm.find({ a: 1, b: void 0 }, true, true), [
+    assert.deepStrictEqual(pm.collectExact({ a: 1, b: void 0 }), [
       'A',
       'AS',
     ])
-    assert.deepStrictEqual(pm.find({ a: 1, b: {} }, true, true), ['A', 'AS'])
+    assert.deepStrictEqual(pm.collectExact({ a: 1, b: {} }), ['A', 'AS'])
 
     // Nothing matches what is not a map.
-    assert.deepStrictEqual(pm.find(null, true, true), [])
-    assert.deepStrictEqual(pm.find('abc', true, true), [])
+    assert.deepStrictEqual(pm.collectExact(null), [])
+    assert.deepStrictEqual(pm.collectExact('abc'), [])
 
     // With matchers: the exact value, then the matchers' values in their
     // own order, then the star. The two globs here are alike in every
@@ -258,20 +257,20 @@ describe('rulings', function () {
     pg.add({ a: 12 }, 'EXACT')
     pg.add({ a: '*2' }, 'GLOB-2')
     pg.add({ a: 12, b: 1 }, 'LONGER')
-    assert.deepStrictEqual(pg.find({ a: 12 }, true, true), [
+    assert.deepStrictEqual(pg.collectExact({ a: 12 }), [
       'EXACT',
       'GLOB-2',
       'GLOB-1',
       'STAR',
     ])
-    assert.deepStrictEqual(pg.find({ a: 13 }, true, true), ['GLOB-1', 'STAR'])
-    assert.equal(pg.findexact({ a: 13 }), 'GLOB-1')
+    assert.deepStrictEqual(pg.collectExact({ a: 13 }), ['GLOB-1', 'STAR'])
+    assert.equal(pg.findExact({ a: 13 }), 'GLOB-1')
   })
 
   it('list-partial-values', async () => {
     // A value of the partial pattern is had exactly, or is the star, which
     // asks only that a pattern has the key. It is no glob, with gex off or
-    // on, and an array is a value that no pattern has.
+    // on, and an array is refused, as add refuses it.
     ;[void 0, { gex: true }].forEach(function (opts) {
       var pm = Patrun(opts)
       pm.add({ a: 1 }, 'A1')
@@ -282,9 +281,9 @@ describe('rulings', function () {
       assert.deepStrictEqual(data(pm.list({ a: 'x1' })), ['AX1'])
       assert.deepStrictEqual(data(pm.list({ a: 'x*' })), [])
       assert.deepStrictEqual(data(pm.list({ a: 'x?' })), [])
-      assert.deepStrictEqual(data(pm.list({ a: ['1', 'x1'] })), [])
-      assert.deepStrictEqual(data(pm.list({ a: {} })), [])
-      assert.deepStrictEqual(data(pm.list({ a: () => 1 })), [])
+      assert.throws(() => pm.list({ a: ['1', 'x1'] }), /not an array$/)
+      assert.throws(() => pm.list({ a: {} }), /not an object$/)
+      assert.throws(() => pm.list({ a: () => 1 }), /not a function$/)
       assert.deepStrictEqual(data(pm.list({ a: '*' })), ['A1', 'AX1', 'AX2B'])
       assert.deepStrictEqual(data(pm.list({ a: '*', b: '*' })), ['AX2B'])
 
@@ -292,14 +291,11 @@ describe('rulings', function () {
       assert.deepStrictEqual(data(pm.list({ a: 1 })), ['A1'])
       assert.deepStrictEqual(data(pm.list({ b: true })), ['AX2B', 'B'])
 
-      // A key with no value is left out, as add leaves it out.
-      assert.deepStrictEqual(data(pm.list({ a: void 0 })), [
-        'A1',
-        'AX1',
-        'AX2B',
-        'B',
-      ])
-      assert.deepStrictEqual(data(pm.list({ a: null, b: true })), ['AX2B', 'B'])
+      // A key with no value is refused, as add refuses it. It was left
+      // out before.
+      assert.throws(() => pm.list({ a: void 0 }), /not undefined$/)
+      assert.throws(() => pm.list({ a: null, b: true }), /not null$/)
+      assert.throws(() => pm.listExact({ a: null }), /not null$/)
     })
 
     // Without gex a value such as x* is an exact value, and can be asked
@@ -320,7 +316,6 @@ describe('rulings', function () {
 
     assert.deepStrictEqual(data(pm.list()), ['ROOT', 'A', 'AB'])
     assert.deepStrictEqual(data(pm.list({})), ['ROOT', 'A', 'AB'])
-    assert.deepStrictEqual(data(pm.list({ a: void 0 })), ['ROOT', 'A', 'AB'])
     assert.deepStrictEqual(data(pm.list({ a: 1 })), ['A', 'AB'])
     assert.deepStrictEqual(data(pm.list({ a: '*' })), ['A', 'AB'])
     assert.deepStrictEqual(data(pm.list({ b: 2 })), ['AB'])
@@ -328,12 +323,12 @@ describe('rulings', function () {
 
     // With exact, only the patterns with no other keys than those asked
     // for.
-    assert.deepStrictEqual(data(pm.list({}, true)), ['ROOT'])
-    assert.deepStrictEqual(data(pm.list(null, true)), ['ROOT'])
-    assert.deepStrictEqual(data(pm.list({ a: 1 }, true)), ['A'])
-    assert.deepStrictEqual(data(pm.list({ a: '*' }, true)), ['A'])
-    assert.deepStrictEqual(data(pm.list({ a: 1, b: '*' }, true)), ['AB'])
-    assert.deepStrictEqual(data(pm.list({ b: 2 }, true)), [])
+    assert.deepStrictEqual(data(pm.listExact({})), ['ROOT'])
+    assert.deepStrictEqual(data(pm.listExact()), ['ROOT'])
+    assert.deepStrictEqual(data(pm.listExact({ a: 1 })), ['A'])
+    assert.deepStrictEqual(data(pm.listExact({ a: '*' })), ['A'])
+    assert.deepStrictEqual(data(pm.listExact({ a: 1, b: '*' })), ['AB'])
+    assert.deepStrictEqual(data(pm.listExact({ b: 2 })), [])
   })
 
   it('list-order', async () => {
@@ -422,14 +417,15 @@ describe('rulings', function () {
   it('remove-the-pattern-given', async () => {
     // The empty pattern can be removed.
     var root = Patrun().add({}, 'ROOT').add({ a: 1 }, 'A')
-    assert.equal(root.remove({}), void 0)
+    assert.equal(root.remove({}), true)
     assert.equal(root.find({}), null)
     assert.equal(root.find({ a: 1 }), 'A')
+    assert.equal(root.remove({}), false)
 
-    // Removing a pattern that was never added changes nothing. Before, it
-    // could clear a shorter pattern.
+    // Removing a pattern that was never added changes nothing, and answers
+    // false. Before, it could clear a shorter pattern.
     var pm = Patrun().add({ a: 1 }, 'A').add({ a: 1, b: 2 }, 'AB')
-    var before = pm.toJSON()
+    var before = pm.toTree()
     ;[
       { a: 1, c: 3 },
       { a: 1, b: 2, c: 3 },
@@ -439,18 +435,19 @@ describe('rulings', function () {
       { a: '*' },
       {},
     ].forEach(function (pattern) {
-      pm.remove(pattern)
-      assert.equal(pm.toJSON(), before, JSON.stringify(pattern))
+      assert.equal(pm.remove(pattern), false, JSON.stringify(pattern))
+      assert.equal(pm.toTree(), before, JSON.stringify(pattern))
     })
     assert.equal(pm.find({ a: 1 }), 'A')
     assert.equal(pm.find({ a: 1, b: 2 }), 'AB')
 
     // A pattern is removed by its own pairs, whatever their types and
     // order.
-    pm.remove({ b: '2', a: '1' })
+    assert.equal(pm.remove({ b: '2', a: '1' }), true)
     assert.equal(pm.find({ a: 1, b: 2 }), 'A')
-    pm.remove({ a: 1 })
+    assert.equal(pm.remove({ a: 1 }), true)
     assert.equal(pm.find({ a: 1, b: 2 }), null)
+    assert.equal(pm.toTree(), Patrun().toTree())
 
     // A matcher's value is removed as the value it is.
     var matchers = Patrun({ gex: true, interval: true })
@@ -460,54 +457,61 @@ describe('rulings', function () {
     matchers.add({ n: '>10' }, 'OVER')
     matchers.add({ n: '<=10' }, 'UNDER')
 
-    matchers.remove({ a: 'x?' })
+    assert.equal(matchers.remove({ a: 'x?' }), false)
     assert.equal(matchers.find({ a: 'x2' }), 'GLOB')
-    matchers.remove({ a: 'x*' })
+    assert.equal(matchers.remove({ a: 'x*' }), true)
     assert.equal(matchers.find({ a: 'x2' }), 'STAR')
     assert.equal(matchers.find({ a: 'x1' }), 'EXACT')
-    matchers.remove({ a: '*' })
+    assert.equal(matchers.remove({ a: '*' }), true)
     assert.equal(matchers.find({ a: 'x2' }), null)
     assert.equal(matchers.find({ a: 'x1' }), 'EXACT')
 
-    matchers.remove({ n: '>11' })
+    assert.equal(matchers.remove({ n: '>11' }), false)
     assert.equal(matchers.find({ n: 20 }), 'OVER')
-    matchers.remove({ n: '>10' })
+    assert.equal(matchers.remove({ n: '>10' }), true)
     assert.equal(matchers.find({ n: 20 }), null)
     assert.equal(matchers.find({ n: 5 }), 'UNDER')
+
+    assert.equal(
+      matchers.toTree(),
+      Patrun({ gex: true, interval: true })
+        .add({ a: 'x1' }, 'EXACT')
+        .add({ n: '<=10' }, 'UNDER')
+        .toTree(),
+    )
   })
 
-  it('remove-and-customizers', async () => {
-    // A customizer's remove function still decides whether the data goes.
-    var many = Patrun(function (pat, data) {
-      var items = this.find(pat, true) || []
-      items.push(data)
+  it('data-that-collects', async () => {
+    // The customizer that kept several items at one pattern was removed.
+    // The same is done with an array as the data, which get gives back.
+    var many = Patrun()
+    function push(pattern, item) {
+      var items = many.get(pattern)
+      if (null === items) many.add(pattern, (items = []))
+      items.push(item)
+    }
+    function pop(pattern) {
+      var items = many.get(pattern)
+      if (null === items) return
+      items.pop()
+      if (0 === items.length) many.remove(pattern)
+    }
 
-      return {
-        find: function (args, data) {
-          return 0 < items.length ? items : null
-        },
-        remove: function (args, data) {
-          items.pop()
-          return 0 === items.length
-        },
-      }
-    })
-
-    many.add({ a: 1 }, 'A')
-    many.add({ a: 1 }, 'B')
-    many.add({ b: 1 }, 'C')
+    push({ a: 1 }, 'A')
+    push({ a: 1 }, 'B')
+    push({ b: 1 }, 'C')
     assert.deepStrictEqual(many.find({ a: 1 }), ['A', 'B'])
 
-    // A pattern that was never added reaches no remove function.
-    many.remove({ a: 1, c: 1 })
+    pop({ a: 1, c: 1 })
     assert.deepStrictEqual(many.find({ a: 1 }), ['A', 'B'])
 
-    many.remove({ a: 1 })
+    pop({ a: 1 })
     assert.deepStrictEqual(many.find({ a: 1 }), ['A'])
-    many.remove({ a: 1 })
+    pop({ a: 1 })
     assert.equal(many.find({ a: 1 }), null)
     assert.deepStrictEqual(many.find({ b: 1 }), ['C'])
   })
+
   it('interval-added-twice', async () => {
     // An interval is the same as itself, so adding one twice replaces its
     // data, and remove finds it. Before, an interval with one number, such
@@ -553,13 +557,11 @@ describe('rulings', function () {
     var pm = Patrun({ interval: true })
     pm.add({ a: '=12' }, 'FIRST').add({ a: '=12' }, 'SECOND')
     assert.equal(pm.find({ a: 12 }), 'SECOND')
-    assert.deepStrictEqual(pm.find({ a: 12 }, false, true), ['SECOND'])
+    assert.deepStrictEqual(pm.collect({ a: 12 }), ['SECOND'])
   })
-  it('tojson-text', async () => {
-    // The text of toJSON depends on the patterns alone. Before, a key's
-    // values, and the members of a node, were written in the order they
-    // were made, so the same patterns added in another order gave other
-    // text for the same tree.
+  it('tojson-and-tree-text', async () => {
+    // The text of toTree, and the entries of toJSON, depend on the patterns
+    // alone, and not on the order in which they were added.
     var entries = [
       [{}, 'ROOT'],
       [{ a: 'x' }, 'X'],
@@ -592,62 +594,49 @@ describe('rulings', function () {
         var pm = Patrun(opts)
         order.forEach((entry) => pm.add(entry[0], entry[1]))
 
-        // Leaving a pattern with no data and adding it again changes
-        // nothing either.
-        pm.remove({ a: 'x' })
+        // Removing a pattern and adding it again changes nothing either.
+        assert.equal(pm.remove({ a: 'x' }), true)
         pm.add({ a: 'x' }, 'X')
 
-        texts.push(pm.toJSON(), pm.toJSON(2))
+        texts.push(pm.toTree(), JSON.stringify(pm), pm.toString())
       })
 
-      assert.equal(texts[2], texts[0])
-      assert.equal(texts[4], texts[0])
-      assert.equal(texts[3], texts[1])
-      assert.equal(texts[5], texts[1])
+      for (var ti = 3; ti < texts.length; ti++) {
+        assert.equal(texts[ti], texts[ti % 3])
+      }
 
-      // It is the tree: every value is there, also one named __proto__.
-      var tree = JSON.parse(texts[0])
-      assert.equal(tree.d, 'ROOT')
-      assert.equal(tree.k, '__proto__')
-      assert.deepStrictEqual(Object.keys(tree), ['k', 'v', 's', 'd'])
-      assert.ok(Object.prototype.hasOwnProperty.call(tree.s.v, '__proto__'))
-      assert.equal(
-        Object.getOwnPropertyDescriptor(tree.s.v, '__proto__').value.d,
-        'PROTO',
+      // Every value is there, also one named __proto__.
+      var json = JSON.parse(texts[1])
+      assert.deepStrictEqual(json[0], { pattern: {}, data: 'ROOT' })
+      assert.deepStrictEqual(
+        Object.keys(json[1].pattern),
+        ['__proto__'],
       )
+      assert.ok(texts[0].includes('\n__proto__:\n y -> <KEY>'))
+      assert.ok(texts[0].includes('__proto__ -> <PROTO>'))
     })
 
-    // A key's values are written in the order of list: whole numbers,
-    // then the others as text, then the star.
+    // The entries are in the order of list: whole numbers, then the
+    // others as text, then the star.
     var plain = Patrun()
     ;['x', '*', 10, 9, 'b', '100', '-1'].forEach((val) =>
       plain.add({ a: val }, val),
     )
     assert.equal(
-      plain.toJSON(),
-      '{"k":"a","v":{"9":{"d":9},"10":{"d":10},"100":{"d":"100"},' +
-        '"-1":{"d":"-1"},"b":{"d":"b"},"x":{"d":"x"},"*":{"d":"*"}}}',
+      JSON.stringify(plain),
+      '[{"pattern":{"a":"9"},"data":9},{"pattern":{"a":"10"},"data":10},' +
+        '{"pattern":{"a":"100"},"data":"100"},{"pattern":{"a":"-1"},"data":"-1"},' +
+        '{"pattern":{"a":"b"},"data":"b"},{"pattern":{"a":"x"},"data":"x"},' +
+        '{"pattern":{"a":"*"},"data":"*"}]',
     )
-    assert.deepStrictEqual(
-      Object.keys(JSON.parse(plain.toJSON()).v),
-      plain.list().map((found) => found.pattern.a),
-    )
-
-    // A customizer's functions are written as before.
-    var custom = Patrun(function () {
-      return { find: (query, data) => data, remove: () => true }
-    })
-    custom.add({ a: 1 }, 'A')
-    assert.equal(
-      custom.toJSON(),
-      '{"k":"a","v":{"1":{"d":"A","f":"[Function]","r":"[Function]"}}}',
-    )
+    assert.deepStrictEqual(plain.toJSON(), plain.list())
   })
 
   it('tojson-any-order', async () => {
     // Over random sets of patterns, with exact values, globs, intervals
     // and stars, and with and without a key order: the same patterns
-    // added in another order give the same text.
+    // added in another order give the same text, and the entries of
+    // toJSON make the same router again.
     var seed = 987
     function rnd(n) {
       seed = (seed + 0x6d2b79f5) | 0
@@ -678,6 +667,7 @@ describe('rulings', function () {
       { gex: true, interval: true },
       { gex: true, interval: true, order: ['srv', 'role'] },
       { order: ['cmd'] },
+      { gex: ['a', 'srv'], interval: ['b', '__proto__'] },
     ]
 
     function build(opts, adds) {
@@ -709,61 +699,62 @@ describe('rulings', function () {
         }
       }
 
-      var want = build(opts, adds).toJSON()
-      assert.equal(build(opts, shuffle(adds)).toJSON(), want)
-      assert.equal(
-        JSON.stringify(JSON.parse(build(opts, shuffle(adds)).toJSON(1))),
-        want,
-      )
+      var one = build(opts, adds)
+      var want = one.toTree()
+      var json = JSON.stringify(one)
+      var other = build(opts, shuffle(adds))
+      assert.equal(other.toTree(), want)
+      assert.equal(JSON.stringify(other), json)
+      assert.equal(other.toString(), one.toString())
+
+      var again = Patrun(opts)
+      JSON.parse(json).forEach((entry) => again.add(entry.pattern, entry.data))
+      assert.equal(again.toTree(), want)
+      assert.equal(JSON.stringify(again), json)
     }
   })
 
   it('tojson-in-stringify', async () => {
     // JSON.stringify calls the toJSON of a router that it comes to, with
-    // the key that the router is the value of. A key is not an indent.
-    // Before, the text of a router inside another value was indented with
-    // its key: with the letter r for { r: router }.
+    // the key that the router is the value of. toJSON gives the entries,
+    // whatever it is called with, so the router is written once as them.
+    // Before, it gave the tree as text, which was then written as a
+    // string.
     var pm = Patrun({ gex: true })
       .add({ a: 1 }, 'A')
       .add({ a: 1, b: 2 }, 'AB')
       .add({ a: 'x*' }, 'G')
-    var text = pm.toJSON()
+    var entries = pm.list()
 
-    assert.equal(JSON.stringify(pm), JSON.stringify(text))
-    assert.equal(JSON.stringify({ r: pm }), JSON.stringify({ r: text }))
-    assert.equal(JSON.stringify([pm, pm]), JSON.stringify([text, text]))
+    assert.deepStrictEqual(pm.toJSON(), entries)
+    assert.notEqual(pm.toJSON(), pm.toJSON())
+    assert.equal(JSON.stringify(pm), JSON.stringify(entries))
+    assert.equal(JSON.stringify({ r: pm }), JSON.stringify({ r: entries }))
+    assert.equal(JSON.stringify([pm, pm]), JSON.stringify([entries, entries]))
     assert.equal(
       JSON.stringify({ deep: { er: [pm] } }, null, 2),
-      JSON.stringify({ deep: { er: [text] } }, null, 2),
+      JSON.stringify({ deep: { er: [entries] } }, null, 2),
     )
     assert.equal(
       JSON.stringify({ 'not blank': pm, 0: pm }, null, '\t'),
-      JSON.stringify({ 'not blank': text, 0: text }, null, '\t'),
+      JSON.stringify({ 'not blank': entries, 0: entries }, null, '\t'),
     )
+    assert.deepStrictEqual(JSON.parse(JSON.stringify({ r: pm })).r, [
+      { pattern: { a: '1' }, data: 'A' },
+      { pattern: { a: '1', b: '2' }, data: 'AB' },
+      { pattern: { a: 'x*' }, data: 'G' },
+    ])
 
-    // What is written for the router is its text, which is the tree.
-    assert.deepStrictEqual(
-      JSON.parse(JSON.parse(JSON.stringify({ r: pm })).r),
-      JSON.parse(text),
-    )
-
-    // An indent is a number, or a string of spaces and tabs.
-    var two = pm.toJSON(2)
-    assert.ok(two.startsWith('{\n  "k": "a",\n'))
-    assert.equal(pm.toJSON('  '), two)
-    assert.ok(pm.toJSON('\t').startsWith('{\n\t"k": "a",\n'))
-    assert.deepStrictEqual(JSON.parse(two), JSON.parse(text))
-    assert.deepStrictEqual(JSON.parse(pm.toJSON('\t')), JSON.parse(text))
-
-    // With no indent, or an empty one, the text has none.
-    assert.equal(pm.toJSON(''), text)
-    assert.equal(pm.toJSON(0), text)
-    assert.equal(pm.toJSON(null), text)
-
-    // A string that is not blank is not an indent.
-    ;['r', '--', '0', 'a b', ' x ', '__proto__'].forEach(function (key) {
-      assert.equal(pm.toJSON(key), text)
+    // Its arguments are not read: an indent is not one, nor is a key.
+    ;[2, '  ', '\t', '', 0, null, 'r', '__proto__'].forEach(function (arg) {
+      assert.deepStrictEqual(pm.toJSON(arg), entries)
     })
+
+    // A change to what it gives changes nothing in the router.
+    var given = pm.toJSON()
+    given[0].pattern.a = '9'
+    given[0].data = 'CHANGED'
+    assert.deepStrictEqual(pm.list(), entries)
   })
 
   it('interval-or-exact', async () => {

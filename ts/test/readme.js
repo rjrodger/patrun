@@ -107,49 +107,38 @@ console.log(pm.list({ a: 1, b: '*' }))
 // finds nothing: []
 console.log(pm.list({ a: 1, c: 1 }))
 
-var alwaysAddFoo = patrun(function (pat) {
-  pat.foo = true
-})
+// A function given to patrun was a customiser, and is refused since
+// version 10. What one did is done around the router.
 
-alwaysAddFoo.add({ a: 1 }, 'bar')
+// prints BAR: the data is changed after it is found
+var upperify = patrun().add({ a: 1 }, 'bar')
+console.log(('' + upperify.find({ a: 1 })).toUpperCase())
 
-console.log(alwaysAddFoo.find({ a: 1 })) // null!
-console.log(alwaysAddFoo.find({ a: 1, foo: true })) // == "bar"
+// a pattern that holds several items holds an array of them
+var many = patrun()
 
-var upperify = patrun(function (pat) {
-  return function (args, data) {
-    return ('' + data).toUpperCase()
-  }
-})
+function push(pattern, item) {
+  var items = many.get(pattern)
+  if (null === items) many.add(pattern, (items = []))
+  items.push(item)
+}
 
-upperify.add({ a: 1 }, 'bar')
+function pop(pattern) {
+  var items = many.get(pattern)
+  if (null === items) return
+  items.pop()
+  if (0 === items.length) many.remove(pattern)
+}
 
-console.log(upperify.find({ a: 1 })) // BAR
-
-var many = patrun(function (pat, data) {
-  var items = this.find(pat, true) || []
-  items.push(data)
-
-  return {
-    find: function (args, data) {
-      return 0 < items.length ? items : null
-    },
-    remove: function (args, data) {
-      items.pop()
-      return 0 == items.length
-    },
-  }
-})
-
-many.add({ a: 1 }, 'A')
-many.add({ a: 1 }, 'B')
-many.add({ b: 1 }, 'C')
+push({ a: 1 }, 'A')
+push({ a: 1 }, 'B')
+push({ b: 1 }, 'C')
 
 console.log(many.find({ a: 1 }))
 console.log(many.find({ b: 1 }))
 
-many.remove({ a: 1 })
+pop({ a: 1 })
 console.log(many.find({ a: 1 }))
 
-many.remove({ b: 1 })
+pop({ b: 1 })
 console.log(many.find({ b: 1 }))

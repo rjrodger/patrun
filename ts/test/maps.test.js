@@ -91,13 +91,13 @@ describe('maps', function () {
     ;[void 0, { gex: true }, { interval: true }].forEach(function (opts) {
       var pm = Patrun(opts)
       pm.add({ a: 1 }, 'A')
-      var before = pm.toJSON()
+      var before = pm.toTree()
 
       NOT_MAPS.forEach(function (entry) {
         var val = entry[0]
         var what = show(val)
 
-        ;['add', 'remove'].forEach(function (op) {
+        ;['add', 'remove', 'get'].forEach(function (op) {
           assert.throws(
             () => pm[op](val, 'X'),
             {
@@ -115,7 +115,7 @@ describe('maps', function () {
       })
 
       // Nothing was added or removed.
-      assert.equal(pm.toJSON(), before)
+      assert.equal(pm.toTree(), before)
       assert.equal(pm.find({}), null)
       assert.equal(pm.find({ a: 1 }), 'A')
     })
@@ -127,6 +127,7 @@ describe('maps', function () {
     assert.throws(() => Patrun().add(new Map([['a', 1]]), 'X'), TypeError)
     assert.throws(() => Patrun().add(), TypeError)
     assert.throws(() => Patrun().remove(), TypeError)
+    assert.throws(() => Patrun().get(), TypeError)
   })
 
   it('a-query-is-a-map', async () => {
@@ -149,10 +150,10 @@ describe('maps', function () {
         var val = entry[0]
         var what = show(val)
         assert.equal(pm.find(val), null, what)
-        assert.equal(pm.findexact(val), null, what)
-        assert.equal(pm.find(val, true), null, what)
-        assert.deepStrictEqual(pm.find(val, false, true), [], what)
-        assert.deepStrictEqual(pm.find(val, true, true), [], what)
+        assert.equal(pm.findExact(val), null, what)
+        assert.equal(pm.findExact(val), null, what)
+        assert.deepStrictEqual(pm.collect(val), [], what)
+        assert.deepStrictEqual(pm.collectExact(val), [], what)
       })
 
       // A map matches by its own pairs.
@@ -160,7 +161,7 @@ describe('maps', function () {
       assert.equal(pm.find({ a: 1 }), 'A')
       assert.equal(pm.find({ length: 3 }), 'LEN3')
       assert.equal(pm.find({ name: 'f' }), 'NAMED-F')
-      assert.deepStrictEqual(pm.find({ a: 1, length: 3 }, false, true), [
+      assert.deepStrictEqual(pm.collect({ a: 1, length: 3 }), [
         'ROOT',
         'A',
         'LEN3',
@@ -195,8 +196,8 @@ describe('maps', function () {
       maps.forEach(function (query, si) {
         var what = 'pattern ' + pi + ', query ' + si
         assert.equal(pm.find(query), 'AB', what)
-        assert.equal(pm.findexact(query), 'AB', what)
-        assert.deepStrictEqual(pm.find(query, false, true), ['AB'], what)
+        assert.equal(pm.findExact(query), 'AB', what)
+        assert.deepStrictEqual(pm.collect(query), ['AB'], what)
         assert.deepStrictEqual(
           pm.list(query).map((x) => x.data),
           ['AB'],
@@ -213,8 +214,8 @@ describe('maps', function () {
     assert.equal(root.find({}), 'ROOT')
     assert.equal(root.find(Object.create(null)), 'ROOT')
     assert.equal(root.find(bare), 'ROOT')
-    assert.equal(root.findexact({}), 'ROOT')
-    assert.equal(root.findexact(Object.create(null)), 'ROOT')
+    assert.equal(root.findExact({}), 'ROOT')
+    assert.equal(root.findExact(Object.create(null)), 'ROOT')
   })
 
   it('list-partial-is-a-map', async () => {
@@ -235,13 +236,32 @@ describe('maps', function () {
     assert.deepStrictEqual(data(pm.list({})), all)
     assert.deepStrictEqual(data(pm.list(Object.create(null))), all)
 
-    // A partial pattern that is not a map lists nothing: no pattern has its
-    // pairs, as it has none. Nothing throws.
+    // With none, listExact lists the empty pattern alone.
+    assert.deepStrictEqual(data(pm.listExact()), ['ROOT'])
+    assert.deepStrictEqual(data(pm.listExact(void 0)), ['ROOT'])
+    assert.deepStrictEqual(data(pm.listExact(null)), ['ROOT'])
+    assert.deepStrictEqual(data(pm.listExact({})), ['ROOT'])
+
+    // A partial pattern that is not a map is refused, as a pattern is. It
+    // listed nothing before.
     NOT_MAPS.forEach(function (entry) {
       var val = entry[0]
       if (null == val) return
-      assert.deepStrictEqual(pm.list(val), [], show(val))
-      assert.deepStrictEqual(pm.list(val, true), [], show(val))
+      ;['list', 'listExact'].forEach(function (op) {
+        assert.throws(
+          () => pm[op](val),
+          {
+            name: 'TypeError',
+            message:
+              'patrun: ' +
+              op +
+              ': the pattern must be a map (an object literal, or an' +
+              ' object with no prototype), not ' +
+              entry[1],
+          },
+          op + ' ' + show(val),
+        )
+      })
     })
   })
 
@@ -250,12 +270,12 @@ describe('maps', function () {
       var pm = Patrun(opts)
       pm.add({}, 'ROOT')
       pm.add({ a: 1 }, 'A')
-      var before = pm.toJSON()
+      var before = pm.toTree()
 
       var refused = {
         name: 'TypeError',
         message:
-          /^patrun: (add|remove): the pattern must not have the empty string as a key$/,
+          /^patrun: (add|remove|get|list|listExact): the pattern must not have the empty string as a key$/,
       }
 
       // A pattern cannot have the empty string as a key, whatever its value.
@@ -270,30 +290,33 @@ describe('maps', function () {
       ].forEach(function (pattern) {
         assert.throws(() => pm.add(pattern, 'X'), refused)
         assert.throws(() => pm.remove(pattern), refused)
+        assert.throws(() => pm.get(pattern), refused)
+        assert.throws(() => pm.list(pattern), refused)
+        assert.throws(() => pm.listExact(pattern), refused)
       })
-      assert.equal(pm.toJSON(), before)
+      assert.equal(pm.toTree(), before)
 
       // A query may have it. No pattern asks for it, so find passes over
       // it. No pattern has every key of such a query, so findexact finds
       // nothing.
       assert.equal(pm.find({ '': 1 }), 'ROOT')
       assert.equal(pm.find({ '': 1, a: 1 }), 'A')
-      assert.equal(pm.findexact({ '': 1 }), null)
-      assert.equal(pm.findexact({ '': 1, a: 1 }), null)
-      assert.deepStrictEqual(pm.find({ '': 1, a: 1 }, false, true), [
+      assert.equal(pm.findExact({ '': 1 }), null)
+      assert.equal(pm.findExact({ '': 1, a: 1 }), null)
+      assert.deepStrictEqual(pm.collect({ '': 1, a: 1 }), [
         'ROOT',
         'A',
       ])
 
       // Unless it has no value there.
-      assert.equal(pm.findexact({ '': null, a: 1 }), 'A')
-      assert.equal(pm.findexact({ '': void 0 }), 'ROOT')
+      assert.equal(pm.findExact({ '': null, a: 1 }), 'A')
+      assert.equal(pm.findExact({ '': void 0 }), 'ROOT')
 
-      // A partial pattern with it lists nothing.
-      assert.deepStrictEqual(pm.list({ '': 1 }), [])
-      assert.deepStrictEqual(pm.list({ '': '*' }), [])
-      assert.deepStrictEqual(pm.list({ '': 1, a: 1 }), [])
-      assert.deepStrictEqual(pm.list({ '': void 0 }), [])
+      // And so may the query of matches.
+      assert.deepStrictEqual(
+        pm.matches({ '': 1, a: 1 }).map((entry) => entry.data),
+        ['A', 'ROOT'],
+      )
     })
 
     // The pattern that was lost before: it was found until a pattern with
@@ -308,41 +331,34 @@ describe('maps', function () {
     assert.equal(lost.find({ a: '' }), 'A-EMPTY')
   })
 
-  it('empty-key-and-customizers', async () => {
-    // A pattern that is refused does not reach the customizer.
-    var calls = 0
-    var pm = Patrun(function () {
-      calls++
-    })
-    assert.throws(() => pm.add({ '': 1 }, 'X'), TypeError)
-    assert.throws(() => pm.add(null, 'X'), TypeError)
-    assert.equal(calls, 0)
+  it('symbol-key', async () => {
+    // A symbol is not a key of a pattern. It was passed over before, so
+    // that a pattern whose only key was a symbol was the empty pattern.
+    var pm = Patrun().add({ a: 1 }, 'A')
+    var before = pm.toTree()
+    var sym = Symbol('s')
 
-    // A customizer cannot give a pattern the empty string as a key.
-    var adds = Patrun(function (pat) {
-      pat[''] = 1
-    })
-    assert.throws(() => adds.add({ a: 1 }, 'X'), {
-      name: 'TypeError',
-      message:
-        'patrun: add: the pattern must not have the empty string as a key',
-    })
-    assert.equal(adds.toJSON(), '{}')
+    ;[{ [sym]: 1 }, { a: 1, [sym]: 1 }, { [sym]: void 0 }].forEach(
+      function (pattern) {
+        ;['add', 'remove', 'get', 'list', 'listExact'].forEach(function (op) {
+          assert.throws(() => pm[op](pattern, 'X'), {
+            name: 'TypeError',
+            message:
+              'patrun: ' + op + ': the keys of a pattern must be strings, not a symbol',
+          })
+        })
+      },
+    )
+    assert.equal(pm.toTree(), before)
 
-    // The customizer is handed an ordinary object, as before, whatever map
-    // the pattern was.
-    var seen = []
-    var sees = Patrun(function (pat) {
-      seen.push(Object.getPrototypeOf(pat) === Object.prototype)
-      pat.foo = true
-    })
-    var bare = Object.create(null)
-    bare.a = 1
-    sees.add(bare, 'BARE')
-    sees.add({ b: 1 }, 'B')
-    assert.deepStrictEqual(seen, [true, true])
-    assert.equal(sees.find({ a: 1, foo: true }), 'BARE')
-    assert.equal(bare.foo, void 0)
+    // One that is not enumerable is not a key at all.
+    var hidden = Object.defineProperty({ a: 1 }, sym, { value: 1 })
+    assert.equal(pm.get(hidden), 'A')
+
+    // A query may have one, which no pattern asks for.
+    assert.equal(pm.find({ a: 1, [sym]: 1 }), 'A')
+    assert.equal(pm.findExact({ a: 1, [sym]: 1 }), 'A')
+    assert.deepStrictEqual(pm.collect({ [sym]: 1 }), [])
   })
 
   it('query-pairs', async () => {
@@ -353,29 +369,29 @@ describe('maps', function () {
     // findexact needs every pair of the query to be matched, and a pair
     // is a key with a string, a number or a boolean. Before, it counted
     // every key that Object.keys lists.
-    assert.equal(pm.findexact({ a: 1 }), 'A')
-    assert.equal(pm.findexact({ a: 1, b: 2 }), 'AB')
-    assert.equal(pm.findexact({ a: 1, b: 3 }), null)
-    assert.equal(pm.findexact({ a: 1, c: 3 }), null)
-    assert.equal(pm.findexact({ a: 1, b: void 0 }), 'A')
-    assert.equal(pm.findexact({ a: 1, b: null }), 'A')
-    assert.equal(pm.findexact({ a: 1, b: {} }), 'A')
-    assert.equal(pm.findexact({ a: 1, b: [2] }), 'A')
-    assert.equal(pm.findexact({ a: 1, b: () => 2 }), 'A')
-    assert.equal(pm.findexact({ a: 1, c: null, d: {}, e: void 0 }), 'A')
-    assert.equal(pm.findexact({ a: 1, [Symbol('s')]: 1 }), 'A')
+    assert.equal(pm.findExact({ a: 1 }), 'A')
+    assert.equal(pm.findExact({ a: 1, b: 2 }), 'AB')
+    assert.equal(pm.findExact({ a: 1, b: 3 }), null)
+    assert.equal(pm.findExact({ a: 1, c: 3 }), null)
+    assert.equal(pm.findExact({ a: 1, b: void 0 }), 'A')
+    assert.equal(pm.findExact({ a: 1, b: null }), 'A')
+    assert.equal(pm.findExact({ a: 1, b: {} }), 'A')
+    assert.equal(pm.findExact({ a: 1, b: [2] }), 'A')
+    assert.equal(pm.findExact({ a: 1, b: () => 2 }), 'A')
+    assert.equal(pm.findExact({ a: 1, c: null, d: {}, e: void 0 }), 'A')
+    assert.equal(pm.findExact({ a: 1, [Symbol('s')]: 1 }), 'A')
     assert.equal(pm.find({ a: 1, b: {} }), 'A')
 
     // find and findexact see the same pairs: the query's own.
     var hidden = Object.defineProperty({ a: 1 }, 'b', { value: 2 })
     assert.equal(pm.find(hidden), 'AB')
-    assert.equal(pm.findexact(hidden), 'AB')
-    assert.deepStrictEqual(pm.find(hidden, false, true), ['A', 'AB'])
-    assert.deepStrictEqual(pm.find(hidden, true, true), ['AB'])
+    assert.equal(pm.findExact(hidden), 'AB')
+    assert.deepStrictEqual(pm.collect(hidden), ['A', 'AB'])
+    assert.deepStrictEqual(pm.collectExact(hidden), ['AB'])
 
     var hiddenmore = Object.defineProperty({ a: 1 }, 'c', { value: 3 })
     assert.equal(pm.find(hiddenmore), 'A')
-    assert.equal(pm.findexact(hiddenmore), null)
+    assert.equal(pm.findExact(hiddenmore), null)
 
     // A getter of its own is a pair.
     var got = {
@@ -385,7 +401,7 @@ describe('maps', function () {
       },
     }
     assert.equal(pm.find(got), 'AB')
-    assert.equal(pm.findexact(got), 'AB')
+    assert.equal(pm.findExact(got), 'AB')
 
     // A pattern's keys are the ones that Object.keys lists.
     var p2 = Patrun()
@@ -416,7 +432,7 @@ describe('maps', function () {
       )
 
       assert.equal(pm.find({ [low]: 1, [high]: 1 }), 'E000')
-      assert.deepStrictEqual(pm.find({ [low]: 1, [high]: 1 }, false, true), [
+      assert.deepStrictEqual(pm.collect({ [low]: 1, [high]: 1 }), [
         'E000',
         '10000',
       ])
@@ -424,7 +440,7 @@ describe('maps', function () {
         pm.list().map((x) => x.data),
         ['E000', '10000'],
       )
-      return pm.toJSON()
+      return pm.toTree()
     })
     assert.equal(trees[0], trees[1])
 
@@ -488,14 +504,18 @@ describe('maps', function () {
       order.forEach((key) => pm.add({ [key]: 1 }, key))
 
       // collect gives the patterns in the order of their keys.
-      assert.deepStrictEqual(pm.find(query, false, true), sorted)
+      assert.deepStrictEqual(pm.collect(query), sorted)
       assert.equal(pm.find(query), 'Z')
 
-      first = first || pm.toJSON()
-      assert.equal(pm.toJSON(), first)
+      first = first || pm.toTree()
+      assert.equal(pm.toTree(), first)
     }
   })
 
+  // The tree is no longer handed out, as top() was removed, so what the
+  // router keeps is seen from outside: in the answers it gives when
+  // Object.prototype has members, below, and in the match values that the
+  // matchers make.
   it('nothing-kept-inherits-from-object-prototype', async () => {
     var pm = Patrun({ gex: true, interval: true })
     pm.add({}, 'ROOT')
@@ -509,10 +529,6 @@ describe('maps', function () {
     pm.add({ zzz: 1 }, 'Z')
     pm.add({ b: 1 }, 'B1')
 
-    var nodes = 0
-    var maps = 0
-    var matchvalues = 0
-
     function clean(obj, what) {
       assert.equal(
         inherits(obj),
@@ -521,46 +537,8 @@ describe('maps', function () {
       )
     }
 
-    function walk(node) {
-      nodes++
-      clean(node, 'a node')
-      assert.ok(Object.isFrozen(Object.getPrototypeOf(node)))
-      assert.equal(Reflect.ownKeys(Object.getPrototypeOf(node)).length, 0)
-
-      // No member of Object.prototype can be read from a node.
-      Object.getOwnPropertyNames(Object.prototype).forEach(function (name) {
-        assert.equal(node[name], void 0, name)
-      })
-
-      if (node.v) {
-        maps++
-        clean(node.v, 'a map of values')
-        assert.equal(Object.getPrototypeOf(node.v), null)
-        Object.keys(node.v).forEach((val) => walk(node.v[val]))
-      }
-
-      if (node.g) {
-        maps++
-        clean(node.g, 'a map of matchers')
-        assert.equal(Object.getPrototypeOf(node.g), null)
-        Object.keys(node.g).forEach(function (key) {
-          assert.ok(Array.isArray(node.g[key]))
-          node.g[key].forEach(function (mv) {
-            matchvalues++
-            clean(mv, 'a match value')
-            clean(mv.meta, 'the meta of a match value')
-            walk(mv.keymap)
-          })
-        })
-      }
-
-      if (node.s) walk(node.s)
-    }
-
-    walk(pm.top())
-    assert.ok(10 < nodes)
-    assert.ok(4 < maps)
-    assert.equal(matchvalues, 2)
+    // The tree is not handed out.
+    assert.equal(pm.top, void 0)
 
     // A match value on its own, before patrun gives it a keymap.
     ;[
@@ -579,7 +557,12 @@ describe('maps', function () {
       assert.equal(Object.getPrototypeOf(entry), Object.prototype)
       assert.equal(Object.getPrototypeOf(entry.pattern), Object.prototype)
     })
-    assert.equal(Array.isArray(pm.find({ a: 1 }, false, true)), true)
+    pm.matches({ a: 1, b: 2 }).forEach(function (entry) {
+      assert.equal(Object.getPrototypeOf(entry), Object.prototype)
+      assert.equal(Object.getPrototypeOf(entry.pattern), Object.prototype)
+    })
+    assert.equal(Array.isArray(pm.collect({ a: 1 })), true)
+    assert.equal(Array.isArray(pm.toJSON()), true)
   })
 
   it('members-added-to-object-prototype', async () => {
@@ -607,14 +590,14 @@ describe('maps', function () {
           { k: 1 }, { z: 1 }, { a: 1, b: 2, c: 11, d: 4, e: 5 },
         ]
         var out = queries.map(function (s) {
-          return [pm.find(s), pm.findexact(s), pm.find(s, false, true),
-            pm.find(s, true, true)]
+          return [pm.find(s), pm.findExact(s), pm.collect(s),
+            pm.collectExact(s), pm.matches(s)]
         })
         out.push(pm.list().map(function (x) { return [x.pattern, x.data] }))
         out.push(pm.list({ a: 1 }).map(function (x) { return x.data }))
-        out.push(pm.list({ a: '*' }, true).map(function (x) { return x.data }))
+        out.push(pm.listExact({ a: '*' }).map(function (x) { return x.data }))
         out.push(pm.toString())
-        out.push(pm.toString(true))
+        out.push(pm.toTree())
         out.push(pm.toJSON())
         pm.remove({ a: 1, b: 2 })
         pm.remove({ d: 4, e: 5 })
@@ -629,11 +612,12 @@ describe('maps', function () {
         ]
         out.push(asked.map(function (p) {
           return [pm.get(p), pm.list(p).map(function (x) { return x.data }),
-            pm.list(p, true).map(function (x) { return x.data })]
+            pm.listExact(p).map(function (x) { return x.data })]
         }))
-        pm.remove({ c: '>10' })
-        pm.add({ a: 'x*', c: 3 }, null)
-        out.push(pm.get({ c: '>10' }), pm.get({ a: 'x*', c: 3 }), pm.toJSON())
+        pm.remove({ c: '> 10' })
+        pm.remove({ a: 'x*', c: 3 })
+        out.push(pm.get({ c: '>10' }), pm.get({ a: 'x*', c: 3 }), pm.toJSON(),
+          pm.toTree())
         return out
       }
 
@@ -643,16 +627,7 @@ describe('maps', function () {
         { gex: true },
         { interval: true },
         { gex: true, interval: true },
-        function (pat, data) {
-          return function (query, found) { return '<' + found + '>' }
-        },
-        function (pat, data) {
-          return {
-            find: function (query, found) { return '[' + found + ']' },
-            remove: function () { return 2 === Object.keys(pat).length },
-          }
-        },
-        function (pat, data) { return {} },
+        { gex: ['a'], interval: ['c'] },
       ]
     `
 
@@ -666,7 +641,7 @@ describe('maps', function () {
         r: function () { return false }, m: 99, a: node,
         keymap: node, kind: 'gex', fix: 'x*', meta: {},
         match: function () { return true }, same: function () { return true },
-        gex: true, interval: true,
+        gex: true, interval: true, order: ['z', 'e'],
         find: function () { return 'POLLUTED' },
         remove: function () { return false },
         ask: function () { return mv }, make: function () { return mv },
@@ -703,7 +678,7 @@ describe('maps', function () {
     `,
     )
 
-    assert.equal(clean.length, 8)
+    assert.equal(clean.length, 6)
     assert.deepStrictEqual(before, clean)
     assert.deepStrictEqual(after, clean)
 
@@ -713,21 +688,43 @@ describe('maps', function () {
       'AB',
       ['ROOT', 'A', 'AB', 'AS', 'B'],
       ['AB'],
+      [
+        { pattern: { a: '1', b: '2' }, data: 'AB' },
+        { pattern: { a: '1' }, data: 'A' },
+        { pattern: { a: '*' }, data: 'AS' },
+        { pattern: { b: '2' }, data: 'B' },
+        { pattern: {}, data: 'ROOT' },
+      ],
     ])
     assert.deepStrictEqual(clean[2][6][0], 'AXC')
     assert.deepStrictEqual(clean[0][6][0], 'AS')
-    assert.deepStrictEqual(clean[0][11], ['ROOT', null, ['ROOT'], []])
-    assert.deepStrictEqual(clean[5][1][0], '<A>')
-    assert.deepStrictEqual(clean[6][1][0], '[A]')
+    assert.deepStrictEqual(clean[0][11], [
+      'ROOT',
+      null,
+      ['ROOT'],
+      [],
+      [{ pattern: {}, data: 'ROOT' }],
+    ])
 
     // The patterns asked for, with gex and interval on: the glob and the
-    // interval are found as themselves, and are gone once removed.
-    var asked = clean[4][clean[4].length - 4]
+    // interval are found as themselves, and are gone once removed, and
+    // the tree is then that of a router that never had them.
+    var asked = clean[4][clean[4].length - 5]
     assert.deepStrictEqual(asked[3], ['AXC', ['AXC'], ['AXC']])
     assert.deepStrictEqual(asked[4], [null, ['AXC'], []])
     assert.deepStrictEqual(asked[5], ['C10', ['C10'], ['C10']])
     assert.deepStrictEqual(asked[7], [null, [], []])
-    assert.deepStrictEqual(clean[4].slice(-3, -1), [null, null])
+    assert.deepStrictEqual(clean[4].slice(-4, -2), [null, null])
+    var never = Patrun({ gex: true, interval: true })
+      .add({}, 'ROOT')
+      .add({ a: 1 }, 'A')
+      .add({ b: 2 }, 'B')
+      .add({ a: '*' }, 'AS')
+    assert.equal(clean[4][clean[4].length - 1], never.toTree())
+
+    // With named keys, x* is a glob at a and >10 an interval at c.
+    assert.deepStrictEqual(clean[5][6][0], 'AXC')
+    assert.deepStrictEqual(clean[5][7][0], 'C10')
 
     // A list has nothing at an index past its end, and the router reads
     // nothing there: such a read finds a member of that name that
@@ -799,29 +796,38 @@ describe('maps', function () {
       glob(Patrun(Object.assign(Object.create(null), { gex: true }))),
       'AX',
     )
-    assert.equal(glob(Patrun(Object.create({ gex: true }))), 'AX')
     assert.equal(glob(Patrun(null)), null)
-    assert.equal(glob(Patrun('gex')), null)
+
+    // Options are a map, as a pattern is. An object that inherits them,
+    // or text, was read before, the one for its inherited members and the
+    // other as none.
+    assert.throws(() => Patrun(Object.create({ gex: true })), {
+      name: 'TypeError',
+      message:
+        'patrun: the options must be a map (an object literal, or an object' +
+        ' with no prototype), not an object with a prototype of its own',
+    })
+    assert.throws(() => Patrun('gex'), /not a string$/)
 
     // An option is not read from Object.prototype.
     var res = isolated(`
       Object.prototype.gex = true
       Object.prototype.interval = true
-      function Options() {}
-      return [void 0, {}, { gex: false }, new Options(), function () {}].map(
+      Object.prototype.order = ['b']
+      return [void 0, null, {}, { gex: false }].map(
         function (custom) {
           var pm = Patrun(custom)
           pm.add({ a: 'x*' }, 'AX')
           pm.add({ b: '>10' }, 'B10')
-          return [pm.find({ a: 'xy' }), pm.find({ b: 11 }), pm.find({ a: 'x*' })]
+          return [pm.find({ a: 'xy' }), pm.find({ b: 11 }), pm.find({ a: 'x*' }),
+            pm.find({ a: 'x*', b: '>10' })]
         })
     `)
     assert.deepStrictEqual(res, [
-      [null, null, 'AX'],
-      [null, null, 'AX'],
-      [null, null, 'AX'],
-      [null, null, 'AX'],
-      [null, null, 'AX'],
+      [null, null, 'AX', 'AX'],
+      [null, null, 'AX', 'AX'],
+      [null, null, 'AX', 'AX'],
+      [null, null, 'AX', 'AX'],
     ])
   })
 })
