@@ -271,11 +271,10 @@ func runRows(rows []tsvRow, fail func(line int, format string, args ...any)) {
 			default:
 				var err error
 				data, ok, err = r.Get(pat)
-				// What Get refuses holds nothing.
+				// A pattern that Get refuses is in no shared row: the
+				// tests of each port say what it does with one.
 				if err != nil {
-					if want != "null" || !patternError(err) {
-						bad("Get(%v) expected %q, got the error %v", pat, want, err)
-					}
+					bad("Get(%v) expected %q, got the error %v", pat, want, err)
 					continue
 				}
 			}
@@ -319,11 +318,9 @@ func runRows(rows []tsvRow, fail func(line int, format string, args ...any)) {
 			default:
 				got = r.Matches(pat)
 			}
-			// What List refuses has no patterns.
+			// A part that List refuses is in no shared row either.
 			if err != nil {
-				if len(want) != 0 || !patternError(err) {
-					bad("%v expected %v, got the error %v", pat, want, err)
-				}
+				bad("%v expected %v, got the error %v", pat, want, err)
 				continue
 			}
 			same := len(got) == len(want)
@@ -423,11 +420,9 @@ func TestTSVHarness(t *testing.T) {
 		"find\t{\"z\":\"1\"}\tROOT",
 		"findexact\t{\"a\":\"1\",\"c\":\"3\"}\tnull",
 		"get\t{\"a\":\"1\"}\tA1",
-		"get\t{\"\":\"1\"}\tnull",
 		"collect\t{\"a\":\"1\",\"b\":\"2\"}\t[\"ROOT\",\"A1\",\"AB\"]",
 		"collectexact\t{\"a\":\"1\"}\t[\"A1\"]",
 		"list\t{\"b\":\"*\"}\t[{\"pattern\":{\"a\":\"1\",\"b\":\"2\"},\"data\":\"AB\"}]",
-		"list\t{\"\":\"1\"}\t[]",
 		"listexact\t{\"a\":\"*\"}\t[{\"pattern\":{\"a\":\"1\"},\"data\":\"A1\"},{\"pattern\":{\"a\":\"9\"},\"data\":\"A9\"},{\"pattern\":{\"a\":\"10\"},\"data\":\"A10\"}]",
 		"listexact\t{}\t[{\"pattern\":{},\"data\":\"ROOT\"}]",
 		"matches\t{\"a\":\"1\",\"b\":\"2\"}\t[{\"pattern\":{\"a\":\"1\",\"b\":\"2\"},\"data\":\"AB\"},{\"pattern\":{\"a\":\"1\"},\"data\":\"A1\"},{\"pattern\":{},\"data\":\"ROOT\"}]",
@@ -467,11 +462,14 @@ func TestTSVHarness(t *testing.T) {
 		"add\t{\"a\":\"1\"}\tA1\nfind\t{\"a\":\"1\"}\tB",
 		"find\t{\"a\":\"1\"}\tnull\textra",
 		"get\t{\"\":\"1\"}\tA",
+		"get\t{\"\":\"1\"}\tnull",
 		"collect\t{}\t[\"A\"]",
 		"collect\t{}\t[]\t[]",
 		"collect\t{}\tnot json",
 		"list\t{}\t[{\"pattern\":{\"a\":\"1\"},\"data\":\"A\"}]",
 		"list\t{\"\":\"1\"}\t[{\"pattern\":{\"a\":\"1\"},\"data\":\"A\"}]",
+		"list\t{\"\":\"1\"}\t[]",
+		"listexact\t{\"\":\"1\"}\t[]",
 		"listexact\t{}\t[{\"pattern\":{},\"data\":\"A\"}]",
 		"matches\t{}\t[{\"pattern\":{},\"data\":\"A\"}]",
 		"string\t{}\t[\"x\"]",
