@@ -49,20 +49,41 @@ With no order the first key is `cmd`, and the answer is `'ANY-SRV'`.
 
 ## In Go
 
-Name the keys in `Options.Order`:
+Name the keys in `Options.Order`, and make the router with `NewWith`, which checks the options:
 
 ```go
-pm := patrun.New(patrun.Options{Order: []string{"srv"}})
-pm.Add(map[string]string{"cmd": "list"}, s("CMD"))
-pm.Add(map[string]string{"srv": "user"}, s("SRV"))
+pm, err := patrun.NewWith[string](patrun.Options{Order: []string{"srv"}})
+if err != nil {
+	panic(err)
+}
+err = errors.Join(
+	pm.Add(map[string]string{"cmd": "list"}, "CMD"),
+	pm.Add(map[string]string{"srv": "user"}, "SRV"),
+)
+if err != nil {
+	panic(err)
+}
 
 pm.Find(map[string]string{"cmd": "list", "srv": "user"}) // → "SRV"
 ```
 
-`New` copies the slice, so changing it afterwards changes nothing.
+`NewWith` copies the slice, so changing it afterwards changes nothing.
 
 ## What to watch for
 
-A router keeps the order it was made with. The order names each key once, and no key is the empty string: for any other order, `patrun` throws a `TypeError` and Go's `New` panics. It may name keys that no pattern has, which changes nothing.
+A router keeps the order it was made with. The order names each key once, and no key is the empty string. For any other order, `patrun` throws a `TypeError`, and Go's `NewWith` returns an error and no router:
 
-The same order decides how `collect` and `list` give patterns, and the order of the keys `toString` prints. The [JavaScript reference](/reference/javascript.html#patruncustom) and the [Go reference](/reference/go.html#options) state the option in full.
+```js
+const patrun = require('patrun')
+
+patrun({ order: ['srv', 'srv'] }) // throws TypeError
+```
+
+```go
+_, err := patrun.NewWith[string](patrun.Options{Order: []string{"srv", "srv"}})
+err != nil // → true
+```
+
+The order may name keys that no pattern has, which changes nothing.
+
+The same order decides how `collect`, `list`, and `toString` give patterns. The [JavaScript reference](/reference/javascript.html) and the [Go reference](/reference/go.html) state the option in full.

@@ -36,16 +36,25 @@ pm.find({ a: 1, b: 2 }) // → 'A'  only { a: 1 } matches
 
 ## In Go
 
+`Add` returns an error for a pattern it cannot take. These patterns are fixed in the program, so an error is a bug, and the example panics on it:
+
 ```go
-pm := patrun.New()
-pm.Add(map[string]string{"a": "1"}, s("A"))
-pm.Add(map[string]string{"a": "1", "b": "1"}, s("AB"))
-pm.Add(map[string]string{"b": "2", "c": "3"}, s("BC"))
+pm := patrun.New[string]()
+err := errors.Join(
+	pm.Add(map[string]string{"a": "1"}, "A"),
+	pm.Add(map[string]string{"a": "1", "b": "1"}, "AB"),
+	pm.Add(map[string]string{"b": "2", "c": "3"}, "BC"),
+)
+if err != nil {
+	panic(err)
+}
 
 pm.Find(map[string]string{"a": "1", "b": "1"})           // → "AB"
 pm.Find(map[string]string{"a": "1", "b": "9"})           // → "A"
 pm.Find(map[string]string{"a": "1", "b": "2", "c": "3"}) // → "BC"
 ```
+
+`Find` gives the data and whether a pattern matched. With no match, the data is the zero value of the router's data type.
 
 ## What to watch for
 
@@ -61,4 +70,4 @@ pm.add({ a: 1, b: 2 }, 'A-AND-B')
 pm.find({ a: 1, b: 2 }) // → 'A-AND-B'
 ```
 
-To put some keys before the others, see [Choose which keys come first](/how-to/choose-key-order.html). Every rule that orders the matches is in [How a match is chosen](/reference/matching.html).
+To put some keys before the others, see [Choose which keys come first](/how-to/choose-key-order.html). To get every pattern that matched, in the order `find` chooses between them, follow [See which patterns matched](/how-to/see-what-matched.html). Every rule that orders the matches is in [How a match is chosen](/reference/matching.html).

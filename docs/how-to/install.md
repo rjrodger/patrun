@@ -50,3 +50,5 @@ patrun.Version // → {{go_version}}
 ```
 
 The two ports have version numbers of their own, and are released apart. What each release changed is in the changelogs: [`ts/CHANGELOG.md`](https://github.com/rjrodger/patrun/blob/master/ts/CHANGELOG.md) for the npm package and [`go/CHANGELOG.md`](https://github.com/rjrodger/patrun/blob/master/go/CHANGELOG.md) for the Go module.
+
+To move a program from an earlier release of either port, see [Upgrade to patrun 10](/how-to/upgrade.html).
