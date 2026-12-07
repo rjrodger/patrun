@@ -43,7 +43,7 @@ import (
 )
 
 // Version is the version of the module.
-const Version = "0.4.0"
+const Version = "0.5.0"
 
 // The errors that the methods return, each wrapped with the name of the
 // method. Test for them with errors.Is.
