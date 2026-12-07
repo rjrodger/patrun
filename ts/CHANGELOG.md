@@ -5,7 +5,128 @@ own list in [go/CHANGELOG.md](https://github.com/rjrodger/patrun/blob/master/go/
 
 ## Unreleased
 
-No answer changes, and no call.
+A breaking update of the API, made in the Go module at the same time.
+A mistake that was accepted in silence now throws a `TypeError`. A call
+that had two meanings is now two methods. The customiser and the
+router's tree are no longer given out. No answer of `find` changes for a
+call that still works.
+
+### Removed, and what replaces each
+
+- **The customiser is removed.** `patrun(function (pattern, data) {...})`
+  throws a `TypeError`, as do the `find` and `remove` functions that it
+  returned. A listed entry has no `find`. The types `PatrunCustomizer`,
+  `PatrunFind` and `PatrunRemove` are removed, and so is the `Found`
+  type parameter of `PatrunRouter`. To change what `find` gives, change
+  the data it gives after the call. To hold many values at a pattern,
+  add an array as the data, and change it with `get` and `add`.
+- **The flags of `find` are removed.** `find(query, true)` is
+  `findExact(query)`. `find(query, false, true)` is `collect(query)`.
+  `find(query, true, true)` is `collectExact(query)`.
+- `findexact` is removed. Its name is `findExact`.
+- `list(part, true)` is removed. Its name is `listExact(part)`.
+- `toString(true)` and `toString(formatter, true)` are removed. The tree
+  text is `toTree()` and `toTree(formatter)`.
+- `toJSON(indent)` and the tree as JSON are removed. `toJSON()` gives
+  the entries, as `list()` does.
+- `inspect()` is removed. `console.log(router)` shows the patterns.
+- `top()` is removed. The tree is not given out. `list` gives every
+  pattern with its data, and `toTree` shows the tree.
+- `Gex` is no longer exported. The package still uses it for globs.
+  Code that needs it requires the `gex` package.
+
+### Refused now
+
+Each refusal throws a `TypeError` and leaves the router as it was.
+
+- `add` must be given data. `add(pattern)`, and data of `undefined` or
+  `null`, throw, and the message says to use `remove`. Before, such an
+  add cleared the pattern.
+- A key of a pattern must have a value. In `add`, `get`, `remove`,
+  `list` and `listExact`, a key whose value is `undefined` or `null`
+  throws. Before, the key was left out of the pattern.
+- A key of a pattern must be a string. A symbol key throws. Before, it
+  was ignored.
+- `get` and `list` throw for a pattern that `add` refuses, as `remove`
+  does. Before, they answered `null` and `[]`. A pattern that is no
+  map, a key that is the empty string, and a value that is not a
+  string, a number, or a boolean are refused, as before.
+- A removed flag throws, and the message names the method that replaces
+  it: `true` as the second or third argument of `find`, as the second
+  argument of `list`, and as the first or second argument of
+  `toString`. Only `true` throws there, so `queries.map(router.find)`
+  still works.
+- Every option is checked. An option that is not `gex`, `interval`, or
+  `order` throws, and the message names it. `gex` and `interval` must
+  be a boolean or an array of keys, and a key named twice throws. The
+  options must be a map. A function throws, and the message says that
+  the customiser was removed.
+
+A query is never refused. `find`, `findExact`, `collect`,
+`collectExact` and `matches` answer `null` or `[]` for a query that is
+no map. A key of a query whose value `add` would refuse is passed over,
+as before.
+
+### Notes on the options
+
+- An option whose value is `undefined` or `null` is not given, and the
+  default applies. So `patrun({ gex: true, order: undefined })` is
+  `patrun({ gex: true })`, and options built by spreading work as
+  before.
+- `patrun()`, `patrun(null)` and `patrun(undefined)` make a router with
+  no options.
+
+### Added: methods and options
+
+- `matches(query)` gives an entry `{ pattern, data }` for each pattern
+  that matches the query, the most specific first. Its data is the data
+  of `collect(query)`, in the order by which `find` chooses: more pairs
+  first, and among patterns with as many pairs, the order of `collect`.
+  Its first entry holds what `find(query)` gives.
+- `remove(pattern)` answers `true` if the pattern held data, and `false`
+  if it held none. It also takes out of the tree each node that is left
+  with no data and leads to none. After a pattern is added and removed,
+  the tree is that of a router that never had it, so memory does not
+  grow with cycles of add and remove.
+- `listExact(part)` gives the patterns that have exactly the keys of
+  `part`. `listExact()` and `listExact(null)` give the entry of the
+  empty pattern, if it holds data.
+- `toTree(formatter)` gives the text of the tree, which
+  `toString(true)` gave.
+- `gex` and `interval` take an array of keys. The matcher then works on
+  those keys only. At any other key, a value such as `x*` or `[1,2]` is
+  an exact value, in a pattern and in what `get`, `remove` and `list`
+  are asked. `true` means every key, as before, and an empty array
+  means no key. The star `*` means "has the key" at every key, with or
+  without a matcher.
+- `router instanceof Patrun` is `true`, and so is `router instanceof`
+  the default export, which is the same function.
+- `console.log(router)` shows what `toString()` gives. A router has a
+  method under `Symbol.for('nodejs.util.inspect.custom')`, which is not
+  an own key that `Object.keys` lists.
+
+### Changed: what the methods give
+
+- `toString(formatter)` gives the lines in the order of `list()`. It
+  sorted the values as text, so `a=10` came before `a=9`. The format of
+  a line is the same.
+- The default formatter of `toString` and `toTree` never throws. Data
+  with no text, such as a symbol or an object with no prototype, is
+  written in a form that does not throw.
+- `toJSON()` gives what `list()` gives, an array of
+  `{ pattern, data }`. It gave text. So `JSON.stringify(router)` and
+  `JSON.stringify({ r: router })` give the entries, encoded once. A
+  router is made again from them with
+  `for (const e of entries) router.add(e.pattern, e.data)`.
+- `findExact`, `collect`, `collectExact` and the other methods do not
+  call the router's `find`. Replacing `router.find` changes no other
+  method.
+- The data of a router whose type is not given is `unknown`, not `any`.
+  Code that reads it must narrow it, or give the router a type, as in
+  `patrun<string>()`.
+- In the types, the data of `add` is required and is not `null` or
+  `undefined`. A pattern's value is not `null` or `undefined`, and its
+  keys are not symbols.
 
 ### Added
 
