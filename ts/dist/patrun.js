@@ -580,9 +580,12 @@ function make(options) {
                 if (keymap.s) {
                     moved.s = keymap.s;
                 }
+                // The member is set, and not deleted: the engine keeps an object
+                // that members are deleted from as a hash table, which find reads
+                // more slowly.
                 if (keymap.g) {
                     moved.g = keymap.g;
-                    delete keymap.g;
+                    keymap.g = void 0;
                 }
                 // The keys moved along the skip path keep their own reach, the
                 // counts it is worked out from, and the note of their star.
@@ -870,7 +873,7 @@ function make(options) {
                     var ga = parent.g[parent.k];
                     ga.splice(ga.indexOf(ref), 1);
                     if (0 === ga.length)
-                        delete parent.g;
+                        parent.g = void 0;
                 }
             }
             var now = gone ? 0 : SKIP === step ? child.m : 1 + (child.m || 0);
