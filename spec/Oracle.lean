@@ -152,21 +152,13 @@ def addData (row : Row) : Option String :=
   | some d => some d
   | none => none
 
-/-- The expected answer of a row whose answer is not data: in the third
-column, where `list` has it, or else in the fourth. -/
+/-- The expected answer of a row whose answer is not data, in the third
+column, as for every operation but `add` and `refuse`. An empty third
+column is no answer. -/
 def expected (row : Row) : Option String :=
   match row.data with
-  | some d => if d.trimAscii.isEmpty then row.extra else some d
-  | none => row.extra
-
-/-- The expected answer of a `remove` row, if it has one: in the fourth
-column, or else in the third. -/
-def expectedRemove (row : Row) : Option String :=
-  match row.extra with
-  | some d => if d.trimAscii.isEmpty then row.data else some d
-  | none => match row.data with
-    | some d => if d.trimAscii.isEmpty then none else some d
-    | none => none
+  | some d => if d.trimAscii.isEmpty then none else some d
+  | none => none
 
 /-- The operations a row can have. `clear` starts a section, and
 `string`, the text of a router, is outside the definition. -/
@@ -175,13 +167,17 @@ def knownOps : List String :=
     "list", "listexact", "matches", "get", "string", "clear"]
 
 /-- What is wrong with a row whatever its section: an operation that no
-runner knows, or an `add` with no data or with `null`, which both ports
-refuse. -/
+runner knows, an `add` with no data or with `null`, which both ports
+refuse, or anything in the fourth column of a row but a `clear` row,
+whose options are the only thing that column holds. An answer put there
+would otherwise go unchecked. -/
 def rowProblem (file : String) (row : Row) : Option String :=
   let at_ := s!"{file}:{row.line}: {row.op} {row.pat}"
   if !knownOps.contains row.op then some s!"{at_}: unknown operation"
   else if row.op == "add" && (row.data.isNone || row.data == some "null") then
     some s!"{at_}: an add must have data: remove clears a pattern"
+  else if row.op != "clear" && (row.extra.any (!·.trimAscii.isEmpty)) then
+    some s!"{at_}: only a clear row has a fourth column, its options"
   else none
 
 /-- The expected answer of a `list` row, read back into patterns that
@@ -223,7 +219,7 @@ def checkSection (file : String) (order : KeyOrder) (rows : List Row) :
         bad := bad ++ [s!"{at_}: the definition cannot take this pattern"]
       -- A row with an expected answer checks it: whether the pattern held
       -- data. A row without one only removes.
-      match expectedRemove row with
+      match expected row with
       | some want =>
         checked := checked + 1
         let got := toString (r.held pairs)
@@ -556,7 +552,7 @@ def genSection (id : Nat) (order : KeyOrder) (compete : Bool) : Gen (List String
     -- This draw chose, once, between remove and an add with no data. It is
     -- kept so that the rows after it are drawn as they were.
     let _ ← below 2
-    out := out ++ [s!"remove\t{(patternJson p).compress}\t\t{held}"]
+    out := out ++ [s!"remove\t{(patternJson p).compress}\t{held}"]
   for _ in List.range 4 do
     let q ← query pats
     out := out ++ [row "find" (canon q) (showData (r.find (queryOf q))),
@@ -580,7 +576,7 @@ def rows : IO UInt32 := do
   IO.println "# every file here. The definition covers exact values and the"
   IO.println "# star. Every other section runs with gex on, where the star"
   IO.println "# must mean the same. A refuse row is an add that must be refused."
-  IO.println "# A remove row gives, in its fourth column, whether the pattern held data."
+  IO.println "# A remove row gives, in its third column, whether the pattern held data."
   IO.println s!"# Sections {plainSections + 1} to {allSections} take their patterns from the pairs of one"
   IO.println "# query, so that many patterns match it and the order of find must"
   IO.println "# choose. Most of them run with a key order, which is among the"

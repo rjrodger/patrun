@@ -291,16 +291,18 @@ options name. A star alone is not a glob, so a section with gex on
 whose only special value is the star is checked. It checks each
 `find`, `findexact`, `collect`, `collectexact`, `matches`, `list`,
 `listexact` and `get` row against the definition, and each `remove`
-row that gives an answer, `true` or `false`, in its fourth column or
-else its third. A
+row that gives an answer, `true` or `false`, in its third column. A
 `refuse` row is an add that both ports must refuse: it checks that the
 definition cannot take that pattern either, and that it can take the
 pattern of every `add` and `remove` row. A section is checked for the
 key order that its options give, and a key order that no router can be
 made with is reported. A `string` row, the text of a router, is outside
 the definition, and is skipped. The check fails on an `add` row with no
-data or with `null`, which both ports refuse, and on an operation that
-it does not know. Every hand-written row that it covers agrees.
+data or with `null`, which both ports refuse, on an operation that it
+does not know, and on a row other than `clear` that has a fourth
+column: the third column holds the data of an `add` or `refuse` and the
+answer of every other operation, and the fourth only a `clear` row's
+options. Every hand-written row that it covers agrees.
 
 `oracle rows` writes `test/data/spec.tsv`: 100 sections of patterns and
 queries, 7,306 rows to check, with the answers the definition gives. A

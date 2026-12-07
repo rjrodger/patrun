@@ -3,7 +3,7 @@
 # every file here. The definition covers exact values and the
 # star. Every other section runs with gex on, where the star
 # must mean the same. A refuse row is an add that must be refused.
-# A remove row gives, in its fourth column, whether the pattern held data.
+# A remove row gives, in its third column, whether the pattern held data.
 # Sections 61 to 100 take their patterns from the pairs of one
 # query, so that many patterns match it and the order of find must
 # choose. Most of them run with a key order, which is among the
@@ -70,8 +70,8 @@ list	{"d":"*"}	[{"data":"S1P2","pattern":{"a":"toString","c":"*","d":"1"}},{"dat
 listexact	{"d":"*"}	[]
 list	{"b":"*"}	[{"data":"S1P3","pattern":{"b":"*","constructor":"2","d":"toString"}}]
 listexact	{"b":"*"}	[]
-remove	{"b":"*","constructor":"2","d":"toString"}		true
-remove	{"a":"toString","c":"*","d":"1"}		true
+remove	{"b":"*","constructor":"2","d":"toString"}	true
+remove	{"a":"toString","c":"*","d":"1"}	true
 find	{}	S1P1
 collect	{}	["S1P1"]
 matches	{}	[{"data":"S1P1","pattern":{}}]
@@ -147,8 +147,8 @@ list	{"c":"toString","constructor":"2"}	[{"data":"S2P1","pattern":{"c":"toString
 listexact	{"c":"toString","constructor":"2"}	[{"data":"S2P1","pattern":{"c":"toString","constructor":"2"}}]
 list	{}	[{"data":"S2P1","pattern":{"c":"toString","constructor":"2"}}]
 listexact	{}	[]
-remove	{"c":"toString","constructor":"2"}		true
-remove	{"c":"toString","constructor":"2"}		false
+remove	{"c":"toString","constructor":"2"}	true
+remove	{"c":"toString","constructor":"2"}	false
 find	{"b":"1","c":"toString","constructor":"2"}	null
 collect	{"b":"1","c":"toString","constructor":"2"}	[]
 matches	{"b":"1","c":"toString","constructor":"2"}	[]
@@ -222,7 +222,7 @@ list	{}	[{"data":"S3P1","pattern":{"b":"toString"}},{"data":"S3P2","pattern":{"c
 listexact	{}	[]
 list	{}	[{"data":"S3P1","pattern":{"b":"toString"}},{"data":"S3P2","pattern":{"constructor":"10","d":"*"}},{"data":"S3P3","pattern":{"d":"1"}}]
 listexact	{}	[]
-remove	{"b":"toString"}		true
+remove	{"b":"toString"}	true
 find	{"b":"toString","constructor":"10"}	null
 collect	{"b":"toString","constructor":"10"}	[]
 matches	{"b":"toString","constructor":"10"}	[]
@@ -300,8 +300,8 @@ list	{"a":"2"}	[]
 listexact	{"a":"2"}	[]
 list	{"a":"1"}	[{"data":"S4P1","pattern":{"a":"1","b":"1"}}]
 listexact	{"a":"1"}	[]
-remove	{}		true
-remove	{}		false
+remove	{}	true
+remove	{}	false
 find	{"a":"1","b":"1"}	S4P1
 collect	{"a":"1","b":"1"}	["S4P1"]
 matches	{"a":"1","b":"1"}	[{"data":"S4P1","pattern":{"a":"1","b":"1"}}]
@@ -379,8 +379,8 @@ list	{"a":"*"}	[{"data":"S5P3","pattern":{"a":"1","b":"toString"}},{"data":"S5P5
 listexact	{"a":"*"}	[]
 list	{}	[{"data":"S5P2","pattern":{}},{"data":"S5P3","pattern":{"a":"1","b":"toString"}},{"data":"S5P5","pattern":{"a":"*","b":"*"}},{"data":"S5P1","pattern":{"constructor":"2"}},{"data":"S5P4","pattern":{"d":"*"}}]
 listexact	{}	[{"data":"S5P2","pattern":{}}]
-remove	{"c":"1"}		false
-remove	{"d":"*"}		true
+remove	{"c":"1"}	false
+remove	{"d":"*"}	true
 find	{"b":"2"}	S5P2
 collect	{"b":"2"}	["S5P2"]
 matches	{"b":"2"}	[{"data":"S5P2","pattern":{}}]
@@ -459,7 +459,7 @@ list	{}	[{"data":"S6P1","pattern":{"a":"1"}},{"data":"S6P2","pattern":{"c":"2"}}
 listexact	{}	[]
 list	{"c":"toString"}	[]
 listexact	{"c":"toString"}	[]
-remove	{"c":"*","constructor":"10","d":"1"}		false
+remove	{"c":"*","constructor":"10","d":"1"}	false
 find	{"c":"10","constructor":"2"}	S6P3
 collect	{"c":"10","constructor":"2"}	["S6P3"]
 matches	{"c":"10","constructor":"2"}	[{"data":"S6P3","pattern":{"c":"*","constructor":"2"}}]
@@ -533,7 +533,7 @@ list	{"b":"*"}	[{"data":"S7P2","pattern":{"b":"2","c":"2"}},{"data":"S7P1","patt
 listexact	{"b":"*"}	[]
 list	{}	[{"data":"S7P3","pattern":{"a":"1","c":"2"}},{"data":"S7P2","pattern":{"b":"2","c":"2"}},{"data":"S7P1","pattern":{"b":"2","c":"*"}}]
 listexact	{}	[]
-remove	{"b":"2","c":"*"}		true
+remove	{"b":"2","c":"*"}	true
 find	{"b":"2","c":"2","constructor":"2"}	S7P2
 collect	{"b":"2","c":"2","constructor":"2"}	["S7P2"]
 matches	{"b":"2","c":"2","constructor":"2"}	[{"data":"S7P2","pattern":{"b":"2","c":"2"}}]
@@ -608,8 +608,8 @@ list	{"a":"*"}	[{"data":"S8P1","pattern":{"a":"*","constructor":"toString","d":"
 listexact	{"a":"*"}	[]
 list	{"a":"*","constructor":"toString"}	[{"data":"S8P1","pattern":{"a":"*","constructor":"toString","d":"2"}}]
 listexact	{"a":"*","constructor":"toString"}	[]
-remove	{"b":"toString","constructor":"*"}		false
-remove	{"b":"1","c":"10"}		true
+remove	{"b":"toString","constructor":"*"}	false
+remove	{"b":"1","c":"10"}	true
 find	{"":"toString","a":"2","constructor":"toString","d":"2"}	S8P1
 collect	{"":"toString","a":"2","constructor":"toString","d":"2"}	["S8P3","S8P1"]
 matches	{"":"toString","a":"2","constructor":"toString","d":"2"}	[{"data":"S8P1","pattern":{"a":"*","constructor":"toString","d":"2"}},{"data":"S8P3","pattern":{}}]
@@ -689,7 +689,7 @@ list	{"constructor":"*"}	[{"data":"S9P1","pattern":{"b":"2","c":"*","constructor
 listexact	{"constructor":"*"}	[{"data":"S9P2","pattern":{"constructor":"2"}}]
 list	{"constructor":"2"}	[{"data":"S9P2","pattern":{"constructor":"2"}}]
 listexact	{"constructor":"2"}	[{"data":"S9P2","pattern":{"constructor":"2"}}]
-remove	{"b":"*","c":"1"}		false
+remove	{"b":"*","c":"1"}	false
 find	{"":"2","b":"10","d":"10"}	S9P5
 collect	{"":"2","b":"10","d":"10"}	["S9P3","S9P5"]
 matches	{"":"2","b":"10","d":"10"}	[{"data":"S9P5","pattern":{"b":"10","d":"*"}},{"data":"S9P3","pattern":{}}]
@@ -767,7 +767,7 @@ list	{"a":"1","constructor":"2"}	[{"data":"S10P4","pattern":{"a":"1","constructo
 listexact	{"a":"1","constructor":"2"}	[{"data":"S10P4","pattern":{"a":"1","constructor":"2"}}]
 list	{"a":"1","constructor":"2"}	[{"data":"S10P4","pattern":{"a":"1","constructor":"2"}}]
 listexact	{"a":"1","constructor":"2"}	[{"data":"S10P4","pattern":{"a":"1","constructor":"2"}}]
-remove	{"a":"toString","constructor":"toString"}		true
+remove	{"a":"toString","constructor":"toString"}	true
 find	{"a":"1","constructor":"2"}	S10P4
 collect	{"a":"1","constructor":"2"}	["S10P4"]
 matches	{"a":"1","constructor":"2"}	[{"data":"S10P4","pattern":{"a":"1","constructor":"2"}}]
@@ -845,8 +845,8 @@ list	{"constructor":"*","d":"10"}	[]
 listexact	{"constructor":"*","d":"10"}	[]
 list	{}	[{"data":"S11P2","pattern":{"a":"1","b":"*","c":"2"}},{"data":"S11P3","pattern":{"c":"*","constructor":"2"}},{"data":"S11P1","pattern":{"constructor":"*"}}]
 listexact	{}	[]
-remove	{"b":"10","d":"*"}		false
-remove	{}		false
+remove	{"b":"10","d":"*"}	false
+remove	{}	false
 find	{"a":"1","b":"toString","c":"2"}	S11P2
 collect	{"a":"1","b":"toString","c":"2"}	["S11P2"]
 matches	{"a":"1","b":"toString","c":"2"}	[{"data":"S11P2","pattern":{"a":"1","b":"*","c":"2"}}]
@@ -924,8 +924,8 @@ list	{"b":"*","c":"10"}	[{"data":"S12P4","pattern":{"b":"*","c":"10"}}]
 listexact	{"b":"*","c":"10"}	[{"data":"S12P4","pattern":{"b":"*","c":"10"}}]
 list	{}	[{"data":"S12P3","pattern":{}},{"data":"S12P2","pattern":{"a":"1","d":"1"}},{"data":"S12P1","pattern":{"a":"10","c":"10"}},{"data":"S12P4","pattern":{"b":"*","c":"10"}}]
 listexact	{}	[{"data":"S12P3","pattern":{}}]
-remove	{"constructor":"10"}		false
-remove	{"b":"*","c":"10"}		true
+remove	{"constructor":"10"}	false
+remove	{"b":"*","c":"10"}	true
 find	{"constructor":"2"}	S12P3
 collect	{"constructor":"2"}	["S12P3"]
 matches	{"constructor":"2"}	[{"data":"S12P3","pattern":{}}]
@@ -1002,8 +1002,8 @@ list	{"a":"toString"}	[{"data":"S13P3","pattern":{"a":"toString","c":"toString"}
 listexact	{"a":"toString"}	[]
 list	{"b":"1"}	[]
 listexact	{"b":"1"}	[]
-remove	{}		true
-remove	{"c":"1","d":"toString"}		true
+remove	{}	true
+remove	{"c":"1","d":"toString"}	true
 find	{}	null
 collect	{}	[]
 matches	{}	[]
@@ -1079,7 +1079,7 @@ list	{"c":"toString","d":"*"}	[{"data":"S14P1","pattern":{"c":"toString","d":"*"
 listexact	{"c":"toString","d":"*"}	[{"data":"S14P1","pattern":{"c":"toString","d":"*"}}]
 list	{"constructor":"toString"}	[{"data":"S14P3","pattern":{"constructor":"toString"}}]
 listexact	{"constructor":"toString"}	[{"data":"S14P3","pattern":{"constructor":"toString"}}]
-remove	{"a":"1","c":"*","constructor":"toString"}		false
+remove	{"a":"1","c":"*","constructor":"toString"}	false
 find	{"a":"1","constructor":"2","d":"2"}	null
 collect	{"a":"1","constructor":"2","d":"2"}	[]
 matches	{"a":"1","constructor":"2","d":"2"}	[]
@@ -1154,7 +1154,7 @@ list	{}	[{"data":"S15P1","pattern":{}}]
 listexact	{}	[{"data":"S15P1","pattern":{}}]
 list	{}	[{"data":"S15P1","pattern":{}}]
 listexact	{}	[{"data":"S15P1","pattern":{}}]
-remove	{"constructor":"*"}		false
+remove	{"constructor":"*"}	false
 find	{}	S15P1
 collect	{}	["S15P1"]
 matches	{}	[{"data":"S15P1","pattern":{}}]
@@ -1228,8 +1228,8 @@ list	{"a":"2","d":"toString"}	[]
 listexact	{"a":"2","d":"toString"}	[]
 list	{"constructor":"1","d":"*"}	[{"data":"S16P2","pattern":{"constructor":"1","d":"*"}}]
 listexact	{"constructor":"1","d":"*"}	[{"data":"S16P2","pattern":{"constructor":"1","d":"*"}}]
-remove	{"a":"2"}		false
-remove	{"constructor":"1","d":"*"}		true
+remove	{"a":"2"}	false
+remove	{"constructor":"1","d":"*"}	true
 find	{}	S16P3
 collect	{}	["S16P3"]
 matches	{}	[{"data":"S16P3","pattern":{}}]
@@ -1306,8 +1306,8 @@ list	{}	[{"data":"S17P3","pattern":{}},{"data":"S17P1","pattern":{"a":"toString"
 listexact	{}	[{"data":"S17P3","pattern":{}}]
 list	{"b":"2","d":"*"}	[]
 listexact	{"b":"2","d":"*"}	[]
-remove	{}		true
-remove	{}		false
+remove	{}	true
+remove	{}	false
 find	{"b":"10","c":"10","d":"toString"}	null
 collect	{"b":"10","c":"10","d":"toString"}	[]
 matches	{"b":"10","c":"10","d":"toString"}	[]
@@ -1385,7 +1385,7 @@ list	{}	[{"data":"S18P4","pattern":{}},{"data":"S18P1","pattern":{"a":"2","b":"*
 listexact	{}	[{"data":"S18P4","pattern":{}}]
 list	{}	[{"data":"S18P4","pattern":{}},{"data":"S18P1","pattern":{"a":"2","b":"*"}},{"data":"S18P2","pattern":{"b":"10","c":"10","constructor":"*"}},{"data":"S18P3","pattern":{"c":"toString","constructor":"2"}},{"data":"S18P5","pattern":{"constructor":"10","d":"*"}}]
 listexact	{}	[{"data":"S18P4","pattern":{}}]
-remove	{"constructor":"10","d":"*"}		true
+remove	{"constructor":"10","d":"*"}	true
 find	{"b":"10","c":"10","constructor":"10"}	S18P2
 collect	{"b":"10","c":"10","constructor":"10"}	["S18P4","S18P2"]
 matches	{"b":"10","c":"10","constructor":"10"}	[{"data":"S18P2","pattern":{"b":"10","c":"10","constructor":"*"}},{"data":"S18P4","pattern":{}}]
@@ -1461,7 +1461,7 @@ list	{}	[{"data":"S19P2","pattern":{"a":"10","constructor":"10"}},{"data":"S19P1
 listexact	{}	[]
 list	{}	[{"data":"S19P2","pattern":{"a":"10","constructor":"10"}},{"data":"S19P1","pattern":{"b":"10","c":"toString"}},{"data":"S19P3","pattern":{"b":"*","c":"1"}}]
 listexact	{}	[]
-remove	{"constructor":"*"}		false
+remove	{"constructor":"*"}	false
 find	{"b":"1","c":"1"}	S19P3
 collect	{"b":"1","c":"1"}	["S19P3"]
 matches	{"b":"1","c":"1"}	[{"data":"S19P3","pattern":{"b":"*","c":"1"}}]
@@ -1538,8 +1538,8 @@ list	{}	[{"data":"S20P2","pattern":{}},{"data":"S20P1","pattern":{"b":"*","c":"1
 listexact	{}	[{"data":"S20P2","pattern":{}}]
 list	{}	[{"data":"S20P2","pattern":{}},{"data":"S20P1","pattern":{"b":"*","c":"1"}},{"data":"S20P3","pattern":{"constructor":"2","d":"*"}}]
 listexact	{}	[{"data":"S20P2","pattern":{}}]
-remove	{"b":"1","d":"*"}		false
-remove	{"constructor":"2","d":"*"}		true
+remove	{"b":"1","d":"*"}	false
+remove	{"constructor":"2","d":"*"}	true
 find	{"":"2","constructor":"2","d":"10"}	S20P2
 collect	{"":"2","constructor":"2","d":"10"}	["S20P2"]
 matches	{"":"2","constructor":"2","d":"10"}	[{"data":"S20P2","pattern":{}}]
@@ -1613,8 +1613,8 @@ list	{"constructor":"2"}	[]
 listexact	{"constructor":"2"}	[]
 list	{}	[{"data":"S21P1","pattern":{}}]
 listexact	{}	[{"data":"S21P1","pattern":{}}]
-remove	{}		true
-remove	{"b":"2","d":"toString"}		false
+remove	{}	true
+remove	{"b":"2","d":"toString"}	false
 find	{}	null
 collect	{}	[]
 matches	{}	[]
@@ -1688,7 +1688,7 @@ list	{"c":"*","constructor":"10"}	[{"data":"S22P2","pattern":{"c":"*","construct
 listexact	{"c":"*","constructor":"10"}	[{"data":"S22P2","pattern":{"c":"*","constructor":"10"}}]
 list	{}	[{"data":"S22P4","pattern":{}},{"data":"S22P5","pattern":{"a":"10","c":"10","d":"*"}},{"data":"S22P3","pattern":{"c":"10","constructor":"*"}},{"data":"S22P2","pattern":{"c":"*","constructor":"10"}},{"data":"S22P1","pattern":{"constructor":"1"}}]
 listexact	{}	[{"data":"S22P4","pattern":{}}]
-remove	{"c":"*","constructor":"10"}		true
+remove	{"c":"*","constructor":"10"}	true
 find	{"b":"toString","c":"1","z":"toString"}	S22P4
 collect	{"b":"toString","c":"1","z":"toString"}	["S22P4"]
 matches	{"b":"toString","c":"1","z":"toString"}	[{"data":"S22P4","pattern":{}}]
@@ -1765,8 +1765,8 @@ list	{"d":"10"}	[{"data":"S23P2","pattern":{"d":"10"}}]
 listexact	{"d":"10"}	[{"data":"S23P2","pattern":{"d":"10"}}]
 list	{}	[{"data":"S23P1","pattern":{}},{"data":"S23P2","pattern":{"d":"10"}}]
 listexact	{}	[{"data":"S23P1","pattern":{}}]
-remove	{"d":"10"}		true
-remove	{}		true
+remove	{"d":"10"}	true
+remove	{}	true
 find	{}	null
 collect	{}	[]
 matches	{}	[]
@@ -1837,8 +1837,8 @@ list	{}	[{"data":"S24P1","pattern":{}},{"data":"S24P2","pattern":{"b":"*"}}]
 listexact	{}	[{"data":"S24P1","pattern":{}}]
 list	{}	[{"data":"S24P1","pattern":{}},{"data":"S24P2","pattern":{"b":"*"}}]
 listexact	{}	[{"data":"S24P1","pattern":{}}]
-remove	{"c":"toString","constructor":"2"}		false
-remove	{"b":"*"}		true
+remove	{"c":"toString","constructor":"2"}	false
+remove	{"b":"*"}	true
 find	{"z":"10"}	S24P1
 collect	{"z":"10"}	["S24P1"]
 matches	{"z":"10"}	[{"data":"S24P1","pattern":{}}]
@@ -1912,8 +1912,8 @@ list	{}	[{"data":"S25P1","pattern":{}},{"data":"S25P3","pattern":{"constructor":
 listexact	{}	[{"data":"S25P1","pattern":{}}]
 list	{"constructor":"1"}	[{"data":"S25P3","pattern":{"constructor":"1"}}]
 listexact	{"constructor":"1"}	[{"data":"S25P3","pattern":{"constructor":"1"}}]
-remove	{"constructor":"1"}		true
-remove	{"d":"*"}		true
+remove	{"constructor":"1"}	true
+remove	{"d":"*"}	true
 find	{}	S25P1
 collect	{}	["S25P1"]
 matches	{}	[{"data":"S25P1","pattern":{}}]
@@ -1987,7 +1987,7 @@ list	{}	[{"data":"S26P1","pattern":{"b":"*"}}]
 listexact	{}	[]
 list	{"b":"*"}	[{"data":"S26P1","pattern":{"b":"*"}}]
 listexact	{"b":"*"}	[{"data":"S26P1","pattern":{"b":"*"}}]
-remove	{"b":"*"}		true
+remove	{"b":"*"}	true
 find	{"b":"1","z":"toString"}	null
 collect	{"b":"1","z":"toString"}	[]
 matches	{"b":"1","z":"toString"}	[]
@@ -2061,7 +2061,7 @@ list	{}	[{"data":"S27P2","pattern":{}},{"data":"S27P1","pattern":{"a":"*"}}]
 listexact	{}	[{"data":"S27P2","pattern":{}}]
 list	{}	[{"data":"S27P2","pattern":{}},{"data":"S27P1","pattern":{"a":"*"}}]
 listexact	{}	[{"data":"S27P2","pattern":{}}]
-remove	{"a":"*"}		true
+remove	{"a":"*"}	true
 find	{"":"1","c":"toString","constructor":"10","d":"*"}	S27P2
 collect	{"":"1","c":"toString","constructor":"10","d":"*"}	["S27P2"]
 matches	{"":"1","c":"toString","constructor":"10","d":"*"}	[{"data":"S27P2","pattern":{}}]
@@ -2133,8 +2133,8 @@ list	{"d":"*"}	[]
 listexact	{"d":"*"}	[]
 list	{"constructor":"10"}	[{"data":"S28P1","pattern":{"constructor":"10"}}]
 listexact	{"constructor":"10"}	[{"data":"S28P1","pattern":{"constructor":"10"}}]
-remove	{"constructor":"10"}		true
-remove	{"constructor":"10"}		false
+remove	{"constructor":"10"}	true
+remove	{"constructor":"10"}	false
 find	{"constructor":"10"}	null
 collect	{"constructor":"10"}	[]
 matches	{"constructor":"10"}	[]
@@ -2209,8 +2209,8 @@ list	{"a":"1","b":"2"}	[{"data":"S29P2","pattern":{"a":"1","b":"2","d":"toString
 listexact	{"a":"1","b":"2"}	[]
 list	{}	[{"data":"S29P3","pattern":{}},{"data":"S29P2","pattern":{"a":"1","b":"2","d":"toString"}},{"data":"S29P1","pattern":{"constructor":"*"}}]
 listexact	{}	[{"data":"S29P3","pattern":{}}]
-remove	{}		true
-remove	{"constructor":"*"}		true
+remove	{}	true
+remove	{"constructor":"*"}	true
 find	{"a":"1","constructor":"2"}	null
 collect	{"a":"1","constructor":"2"}	[]
 matches	{"a":"1","constructor":"2"}	[]
@@ -2287,8 +2287,8 @@ list	{"a":"10"}	[{"data":"S30P4","pattern":{"a":"10","b":"2","c":"10"}}]
 listexact	{"a":"10"}	[]
 list	{}	[{"data":"S30P1","pattern":{"a":"1","constructor":"10"}},{"data":"S30P4","pattern":{"a":"10","b":"2","c":"10"}},{"data":"S30P3","pattern":{"b":"*","constructor":"2"}},{"data":"S30P2","pattern":{"c":"2","constructor":"2","d":"*"}}]
 listexact	{}	[]
-remove	{"constructor":"2"}		false
-remove	{"a":"1","constructor":"10"}		true
+remove	{"constructor":"2"}	false
+remove	{"a":"1","constructor":"10"}	true
 find	{"c":"2","constructor":"2","d":"10"}	S30P2
 collect	{"c":"2","constructor":"2","d":"10"}	["S30P2"]
 matches	{"c":"2","constructor":"2","d":"10"}	[{"data":"S30P2","pattern":{"c":"2","constructor":"2","d":"*"}}]
@@ -2364,7 +2364,7 @@ list	{}	[{"data":"S31P2","pattern":{}},{"data":"S31P3","pattern":{"a":"1","b":"2
 listexact	{}	[{"data":"S31P2","pattern":{}}]
 list	{}	[{"data":"S31P2","pattern":{}},{"data":"S31P3","pattern":{"a":"1","b":"2"}},{"data":"S31P1","pattern":{"b":"10"}},{"data":"S31P4","pattern":{"constructor":"*","d":"*"}}]
 listexact	{}	[{"data":"S31P2","pattern":{}}]
-remove	{"constructor":"*","d":"*"}		true
+remove	{"constructor":"*","d":"*"}	true
 find	{"b":"toString"}	S31P2
 collect	{"b":"toString"}	["S31P2"]
 matches	{"b":"toString"}	[{"data":"S31P2","pattern":{}}]
@@ -2443,8 +2443,8 @@ list	{}	[{"data":"S32P2","pattern":{}},{"data":"S32P3","pattern":{"a":"2","c":"1
 listexact	{}	[{"data":"S32P2","pattern":{}}]
 list	{}	[{"data":"S32P2","pattern":{}},{"data":"S32P3","pattern":{"a":"2","c":"10","constructor":"*"}},{"data":"S32P1","pattern":{"b":"toString"}},{"data":"S32P4","pattern":{"constructor":"*"}}]
 listexact	{}	[{"data":"S32P2","pattern":{}}]
-remove	{"constructor":"*"}		true
-remove	{}		true
+remove	{"constructor":"*"}	true
+remove	{}	true
 find	{"c":"1"}	null
 collect	{"c":"1"}	[]
 matches	{"c":"1"}	[]
@@ -2519,8 +2519,8 @@ list	{"d":"10"}	[]
 listexact	{"d":"10"}	[]
 list	{"a":"toString","d":"*"}	[]
 listexact	{"a":"toString","d":"*"}	[]
-remove	{}		true
-remove	{}		false
+remove	{}	true
+remove	{}	false
 find	{"b":"1","constructor":"*"}	null
 collect	{"b":"1","constructor":"*"}	[]
 matches	{"b":"1","constructor":"*"}	[]
@@ -2593,8 +2593,8 @@ list	{}	[{"data":"S34P1","pattern":{"b":"toString"}},{"data":"S34P2","pattern":{
 listexact	{}	[]
 list	{}	[{"data":"S34P1","pattern":{"b":"toString"}},{"data":"S34P2","pattern":{"d":"10"}}]
 listexact	{}	[]
-remove	{"b":"toString"}		true
-remove	{"d":"10"}		true
+remove	{"b":"toString"}	true
+remove	{"d":"10"}	true
 find	{"d":"1"}	null
 collect	{"d":"1"}	[]
 matches	{"d":"1"}	[]
@@ -2667,8 +2667,8 @@ list	{}	[{"data":"S35P2","pattern":{"a":"*","d":"10"}},{"data":"S35P1","pattern"
 listexact	{}	[]
 list	{}	[{"data":"S35P2","pattern":{"a":"*","d":"10"}},{"data":"S35P1","pattern":{"c":"2"}}]
 listexact	{}	[]
-remove	{"b":"*","d":"*"}		false
-remove	{"c":"2"}		true
+remove	{"b":"*","d":"*"}	false
+remove	{"c":"2"}	true
 find	{"a":"1","d":"10"}	S35P2
 collect	{"a":"1","d":"10"}	["S35P2"]
 matches	{"a":"1","d":"10"}	[{"data":"S35P2","pattern":{"a":"*","d":"10"}}]
@@ -2745,8 +2745,8 @@ list	{"a":"*","constructor":"*"}	[{"data":"S36P3","pattern":{"a":"*","c":"*","co
 listexact	{"a":"*","constructor":"*"}	[]
 list	{"a":"*","c":"*"}	[{"data":"S36P3","pattern":{"a":"*","c":"*","constructor":"*"}}]
 listexact	{"a":"*","c":"*"}	[]
-remove	{"constructor":"*"}		false
-remove	{"a":"2","b":"toString","d":"1"}		true
+remove	{"constructor":"*"}	false
+remove	{"a":"2","b":"toString","d":"1"}	true
 find	{"d":"1"}	null
 collect	{"d":"1"}	[]
 matches	{"d":"1"}	[]
@@ -2824,8 +2824,8 @@ list	{}	[{"data":"S37P2","pattern":{}},{"data":"S37P1","pattern":{"d":"*"}}]
 listexact	{}	[{"data":"S37P2","pattern":{}}]
 list	{}	[{"data":"S37P2","pattern":{}},{"data":"S37P1","pattern":{"d":"*"}}]
 listexact	{}	[{"data":"S37P2","pattern":{}}]
-remove	{"a":"1","c":"toString","constructor":"*"}		false
-remove	{}		true
+remove	{"a":"1","c":"toString","constructor":"*"}	false
+remove	{}	true
 find	{"constructor":"2","d":"toString","z":"1"}	S37P1
 collect	{"constructor":"2","d":"toString","z":"1"}	["S37P1"]
 matches	{"constructor":"2","d":"toString","z":"1"}	[{"data":"S37P1","pattern":{"d":"*"}}]
@@ -2902,8 +2902,8 @@ list	{"a":"10","b":"*"}	[]
 listexact	{"a":"10","b":"*"}	[]
 list	{}	[{"data":"S38P2","pattern":{}},{"data":"S38P4","pattern":{"b":"10","constructor":"toString","d":"*"}},{"data":"S38P3","pattern":{"b":"toString","constructor":"1","d":"toString"}},{"data":"S38P1","pattern":{"b":"*","c":"*","d":"2"}},{"data":"S38P5","pattern":{"c":"toString"}}]
 listexact	{}	[{"data":"S38P2","pattern":{}}]
-remove	{}		true
-remove	{"c":"toString"}		true
+remove	{}	true
+remove	{"c":"toString"}	true
 find	{}	null
 collect	{}	[]
 matches	{}	[]
@@ -2985,8 +2985,8 @@ list	{"c":"toString"}	[{"data":"S39P3","pattern":{"c":"toString","constructor":"
 listexact	{"c":"toString"}	[]
 list	{"constructor":"*","d":"10"}	[]
 listexact	{"constructor":"*","d":"10"}	[]
-remove	{"c":"toString","constructor":"1"}		true
-remove	{"d":"2"}		true
+remove	{"c":"toString","constructor":"1"}	true
+remove	{"d":"2"}	true
 find	{"c":"1","constructor":"2"}	S39P2
 collect	{"c":"1","constructor":"2"}	["S39P2","S39P5"]
 matches	{"c":"1","constructor":"2"}	[{"data":"S39P2","pattern":{"c":"1","constructor":"*"}},{"data":"S39P5","pattern":{"constructor":"*"}}]
@@ -3065,8 +3065,8 @@ list	{}	[{"data":"S40P3","pattern":{}},{"data":"S40P1","pattern":{"a":"1","c":"*
 listexact	{}	[{"data":"S40P3","pattern":{}}]
 list	{}	[{"data":"S40P3","pattern":{}},{"data":"S40P1","pattern":{"a":"1","c":"*","constructor":"*"}},{"data":"S40P2","pattern":{"d":"toString"}}]
 listexact	{}	[{"data":"S40P3","pattern":{}}]
-remove	{"d":"toString"}		true
-remove	{"d":"toString"}		false
+remove	{"d":"toString"}	true
+remove	{"d":"toString"}	false
 find	{"a":"1","constructor":"*"}	S40P3
 collect	{"a":"1","constructor":"*"}	["S40P3"]
 matches	{"a":"1","constructor":"*"}	[{"data":"S40P3","pattern":{}}]
@@ -3140,8 +3140,8 @@ list	{"a":"2","d":"10"}	[]
 listexact	{"a":"2","d":"10"}	[]
 list	{"b":"toString"}	[{"data":"S41P1","pattern":{"b":"toString","c":"toString"}}]
 listexact	{"b":"toString"}	[]
-remove	{"b":"toString","c":"toString"}		true
-remove	{"b":"toString","c":"toString"}		false
+remove	{"b":"toString","c":"toString"}	true
+remove	{"b":"toString","c":"toString"}	false
 find	{"b":"2","c":"toString"}	null
 collect	{"b":"2","c":"toString"}	[]
 matches	{"b":"2","c":"toString"}	[]
@@ -3212,8 +3212,8 @@ list	{"d":"*"}	[{"data":"S42P3","pattern":{"d":"10"}},{"data":"S42P1","pattern":
 listexact	{"d":"*"}	[{"data":"S42P3","pattern":{"d":"10"}},{"data":"S42P1","pattern":{"d":"*"}}]
 list	{"a":"1","d":"toString"}	[]
 listexact	{"a":"1","d":"toString"}	[]
-remove	{"constructor":"10"}		false
-remove	{"d":"*"}		true
+remove	{"constructor":"10"}	false
+remove	{"d":"*"}	true
 find	{"a":"2"}	S42P2
 collect	{"a":"2"}	["S42P2"]
 matches	{"a":"2"}	[{"data":"S42P2","pattern":{"a":"2"}}]
@@ -3291,7 +3291,7 @@ list	{}	[{"data":"S43P1","pattern":{}},{"data":"S43P2","pattern":{"a":"2"}},{"da
 listexact	{}	[{"data":"S43P1","pattern":{}}]
 list	{}	[{"data":"S43P1","pattern":{}},{"data":"S43P2","pattern":{"a":"2"}},{"data":"S43P3","pattern":{"b":"10","constructor":"toString","d":"1"}},{"data":"S43P4","pattern":{"d":"10"}}]
 listexact	{}	[{"data":"S43P1","pattern":{}}]
-remove	{}		true
+remove	{}	true
 find	{}	null
 collect	{}	[]
 matches	{}	[]
@@ -3367,7 +3367,7 @@ list	{}	[{"data":"S44P1","pattern":{}}]
 listexact	{}	[{"data":"S44P1","pattern":{}}]
 list	{"c":"10","d":"10"}	[]
 listexact	{"c":"10","d":"10"}	[]
-remove	{}		true
+remove	{}	true
 find	{"a":"10"}	null
 collect	{"a":"10"}	[]
 matches	{"a":"10"}	[]
@@ -3442,8 +3442,8 @@ list	{}	[{"data":"S45P3","pattern":{}},{"data":"S45P2","pattern":{"a":"1","b":"1
 listexact	{}	[{"data":"S45P3","pattern":{}}]
 list	{}	[{"data":"S45P3","pattern":{}},{"data":"S45P2","pattern":{"a":"1","b":"10","c":"10"}},{"data":"S45P1","pattern":{"c":"10"}}]
 listexact	{}	[{"data":"S45P3","pattern":{}}]
-remove	{}		true
-remove	{"c":"10"}		true
+remove	{}	true
+remove	{"c":"10"}	true
 find	{"c":"10","d":"toString"}	null
 collect	{"c":"10","d":"toString"}	[]
 matches	{"c":"10","d":"toString"}	[]
@@ -3521,7 +3521,7 @@ list	{"c":"2","constructor":"2"}	[{"data":"S46P4","pattern":{"c":"2","constructo
 listexact	{"c":"2","constructor":"2"}	[]
 list	{}	[{"data":"S46P2","pattern":{}},{"data":"S46P3","pattern":{"a":"toString"}},{"data":"S46P1","pattern":{"b":"*"}},{"data":"S46P4","pattern":{"c":"2","constructor":"2","d":"toString"}}]
 listexact	{}	[{"data":"S46P2","pattern":{}}]
-remove	{"a":"toString"}		true
+remove	{"a":"toString"}	true
 find	{"c":"2","constructor":"10","d":"toString"}	S46P2
 collect	{"c":"2","constructor":"10","d":"toString"}	["S46P2"]
 matches	{"c":"2","constructor":"10","d":"toString"}	[{"data":"S46P2","pattern":{}}]
@@ -3599,8 +3599,8 @@ list	{"b":"10"}	[{"data":"S47P2","pattern":{"b":"10"}}]
 listexact	{"b":"10"}	[{"data":"S47P2","pattern":{"b":"10"}}]
 list	{"b":"*","c":"10"}	[{"data":"S47P3","pattern":{"b":"*","c":"10"}}]
 listexact	{"b":"*","c":"10"}	[{"data":"S47P3","pattern":{"b":"*","c":"10"}}]
-remove	{"d":"*"}		false
-remove	{"constructor":"10"}		false
+remove	{"d":"*"}	false
+remove	{"constructor":"10"}	false
 find	{"b":"10"}	S47P2
 collect	{"b":"10"}	["S47P2"]
 matches	{"b":"10"}	[{"data":"S47P2","pattern":{"b":"10"}}]
@@ -3679,8 +3679,8 @@ list	{"a":"toString"}	[]
 listexact	{"a":"toString"}	[]
 list	{}	[{"data":"S48P3","pattern":{}},{"data":"S48P5","pattern":{"a":"2","c":"*","constructor":"toString"}},{"data":"S48P2","pattern":{"c":"2"}},{"data":"S48P1","pattern":{"c":"10","constructor":"10"}},{"data":"S48P4","pattern":{"c":"*"}}]
 listexact	{}	[{"data":"S48P3","pattern":{}}]
-remove	{}		true
-remove	{"constructor":"1"}		false
+remove	{}	true
+remove	{"constructor":"1"}	false
 find	{"":"2","c":"10","constructor":"10"}	S48P1
 collect	{"":"2","c":"10","constructor":"10"}	["S48P1","S48P4"]
 matches	{"":"2","c":"10","constructor":"10"}	[{"data":"S48P1","pattern":{"c":"10","constructor":"10"}},{"data":"S48P4","pattern":{"c":"*"}}]
@@ -3757,8 +3757,8 @@ list	{"b":"2","d":"*"}	[]
 listexact	{"b":"2","d":"*"}	[]
 list	{"c":"2"}	[{"data":"S49P2","pattern":{"c":"2","d":"toString"}}]
 listexact	{"c":"2"}	[]
-remove	{"c":"toString","constructor":"*"}		true
-remove	{"a":"1","c":"*"}		true
+remove	{"c":"toString","constructor":"*"}	true
+remove	{"a":"1","c":"*"}	true
 find	{"a":"1","c":"1","d":"2"}	null
 collect	{"a":"1","c":"1","d":"2"}	[]
 matches	{"a":"1","c":"1","d":"2"}	[]
@@ -3831,8 +3831,8 @@ list	{}	[{"data":"S50P2","pattern":{"b":"1","d":"*"}},{"data":"S50P1","pattern":
 listexact	{}	[]
 list	{"c":"10"}	[{"data":"S50P1","pattern":{"c":"10"}}]
 listexact	{"c":"10"}	[{"data":"S50P1","pattern":{"c":"10"}}]
-remove	{"b":"10","c":"1"}		false
-remove	{"constructor":"2"}		false
+remove	{"b":"10","c":"1"}	false
+remove	{"constructor":"2"}	false
 find	{"b":"1","d":"*"}	S50P2
 collect	{"b":"1","d":"*"}	["S50P2"]
 matches	{"b":"1","d":"*"}	[{"data":"S50P2","pattern":{"b":"1","d":"*"}}]
@@ -3909,7 +3909,7 @@ list	{"b":"10","constructor":"10"}	[{"data":"S51P1","pattern":{"b":"10","constru
 listexact	{"b":"10","constructor":"10"}	[{"data":"S51P1","pattern":{"b":"10","constructor":"10"}}]
 list	{"b":"toString","c":"10"}	[]
 listexact	{"b":"toString","c":"10"}	[]
-remove	{"b":"1","constructor":"10"}		false
+remove	{"b":"1","constructor":"10"}	false
 find	{"b":"10","constructor":"10"}	S51P1
 collect	{"b":"10","constructor":"10"}	["S51P3","S51P1"]
 matches	{"b":"10","constructor":"10"}	[{"data":"S51P1","pattern":{"b":"10","constructor":"10"}},{"data":"S51P3","pattern":{}}]
@@ -3985,7 +3985,7 @@ list	{"d":"*"}	[]
 listexact	{"d":"*"}	[]
 list	{"b":"*"}	[{"data":"S52P2","pattern":{"a":"*","b":"1","c":"toString"}},{"data":"S52P1","pattern":{"b":"*"}}]
 listexact	{"b":"*"}	[{"data":"S52P1","pattern":{"b":"*"}}]
-remove	{"a":"1","b":"toString"}		false
+remove	{"a":"1","b":"toString"}	false
 find	{"b":"1","z":"10"}	S52P1
 collect	{"b":"1","z":"10"}	["S52P1"]
 matches	{"b":"1","z":"10"}	[{"data":"S52P1","pattern":{"b":"*"}}]
@@ -4061,7 +4061,7 @@ list	{"a":"2","d":"10"}	[]
 listexact	{"a":"2","d":"10"}	[]
 list	{}	[{"data":"S53P3","pattern":{"a":"10","c":"10"}},{"data":"S53P2","pattern":{"constructor":"1","d":"*"}},{"data":"S53P1","pattern":{"constructor":"2"}},{"data":"S53P4","pattern":{"constructor":"10"}}]
 listexact	{}	[]
-remove	{}		false
+remove	{}	false
 find	{"c":"10","constructor":"1","d":"*"}	S53P2
 collect	{"c":"10","constructor":"1","d":"*"}	["S53P2"]
 matches	{"c":"10","constructor":"1","d":"*"}	[{"data":"S53P2","pattern":{"constructor":"1","d":"*"}}]
@@ -4134,7 +4134,7 @@ list	{}	[{"data":"S54P1","pattern":{"a":"*","c":"1","d":"10"}},{"data":"S54P2","
 listexact	{}	[]
 list	{}	[{"data":"S54P1","pattern":{"a":"*","c":"1","d":"10"}},{"data":"S54P2","pattern":{"b":"*"}}]
 listexact	{}	[]
-remove	{"b":"*"}		true
+remove	{"b":"*"}	true
 find	{"a":"2","c":"1","d":"10"}	S54P1
 collect	{"a":"2","c":"1","d":"10"}	["S54P1"]
 matches	{"a":"2","c":"1","d":"10"}	[{"data":"S54P1","pattern":{"a":"*","c":"1","d":"10"}}]
@@ -4206,8 +4206,8 @@ list	{"c":"2"}	[{"data":"S55P3","pattern":{"c":"2","d":"toString"}}]
 listexact	{"c":"2"}	[]
 list	{"a":"*"}	[{"data":"S55P1","pattern":{"a":"1","c":"10","constructor":"2"}}]
 listexact	{"a":"*"}	[]
-remove	{"a":"1","c":"10","constructor":"2"}		true
-remove	{"constructor":"10","d":"toString"}		true
+remove	{"a":"1","c":"10","constructor":"2"}	true
+remove	{"constructor":"10","d":"toString"}	true
 find	{"a":"2","c":"2","constructor":"toString","d":"10"}	null
 collect	{"a":"2","c":"2","constructor":"toString","d":"10"}	[]
 matches	{"a":"2","c":"2","constructor":"toString","d":"10"}	[]
@@ -4286,7 +4286,7 @@ list	{"c":"toString","d":"2"}	[{"data":"S56P4","pattern":{"c":"toString","d":"2"
 listexact	{"c":"toString","d":"2"}	[{"data":"S56P4","pattern":{"c":"toString","d":"2"}}]
 list	{}	[{"data":"S56P2","pattern":{}},{"data":"S56P1","pattern":{"a":"*","constructor":"*","d":"*"}},{"data":"S56P3","pattern":{"b":"*","constructor":"*"}},{"data":"S56P4","pattern":{"c":"toString","d":"2"}},{"data":"S56P5","pattern":{"constructor":"*","d":"10"}}]
 listexact	{}	[{"data":"S56P2","pattern":{}}]
-remove	{"c":"toString","d":"2"}		true
+remove	{"c":"toString","d":"2"}	true
 find	{"a":"toString","b":"2","constructor":"1","d":"2"}	S56P1
 collect	{"a":"toString","b":"2","constructor":"1","d":"2"}	["S56P2","S56P1","S56P3"]
 matches	{"a":"toString","b":"2","constructor":"1","d":"2"}	[{"data":"S56P1","pattern":{"a":"*","constructor":"*","d":"*"}},{"data":"S56P3","pattern":{"b":"*","constructor":"*"}},{"data":"S56P2","pattern":{}}]
@@ -4364,8 +4364,8 @@ list	{"a":"10","constructor":"toString"}	[{"data":"S57P2","pattern":{"a":"10","c
 listexact	{"a":"10","constructor":"toString"}	[{"data":"S57P2","pattern":{"a":"10","constructor":"toString"}}]
 list	{"a":"10","constructor":"toString"}	[{"data":"S57P2","pattern":{"a":"10","constructor":"toString"}}]
 listexact	{"a":"10","constructor":"toString"}	[{"data":"S57P2","pattern":{"a":"10","constructor":"toString"}}]
-remove	{"a":"2","constructor":"10"}		true
-remove	{"a":"2","constructor":"10"}		false
+remove	{"a":"2","constructor":"10"}	true
+remove	{"a":"2","constructor":"10"}	false
 find	{"a":"10","constructor":"toString"}	S57P2
 collect	{"a":"10","constructor":"toString"}	["S57P2"]
 matches	{"a":"10","constructor":"toString"}	[{"data":"S57P2","pattern":{"a":"10","constructor":"toString"}}]
@@ -4442,7 +4442,7 @@ list	{"c":"1","d":"*"}	[]
 listexact	{"c":"1","d":"*"}	[]
 list	{}	[{"data":"S58P3","pattern":{}},{"data":"S58P4","pattern":{"a":"2","d":"2"}},{"data":"S58P1","pattern":{"b":"1"}},{"data":"S58P2","pattern":{"d":"10"}}]
 listexact	{}	[{"data":"S58P3","pattern":{}}]
-remove	{"a":"*","c":"10","d":"1"}		false
+remove	{"a":"*","c":"10","d":"1"}	false
 find	{"":"2"}	S58P3
 collect	{"":"2"}	["S58P3"]
 matches	{"":"2"}	[{"data":"S58P3","pattern":{}}]
@@ -4520,7 +4520,7 @@ list	{"a":"1","b":"10"}	[{"data":"S59P2","pattern":{"a":"1","b":"10","c":"toStri
 listexact	{"a":"1","b":"10"}	[]
 list	{"a":"toString","c":"1"}	[]
 listexact	{"a":"toString","c":"1"}	[]
-remove	{"c":"toString","d":"1"}		true
+remove	{"c":"toString","d":"1"}	true
 find	{"c":"10","constructor":"1"}	null
 collect	{"c":"10","constructor":"1"}	[]
 matches	{"c":"10","constructor":"1"}	[]
@@ -4596,7 +4596,7 @@ list	{"b":"10","c":"toString"}	[{"data":"S60P2","pattern":{"b":"10","c":"toStrin
 listexact	{"b":"10","c":"toString"}	[{"data":"S60P2","pattern":{"b":"10","c":"toString"}}]
 list	{"c":"10"}	[{"data":"S60P4","pattern":{"a":"*","b":"10","c":"10"}}]
 listexact	{"c":"10"}	[]
-remove	{"constructor":"*"}		true
+remove	{"constructor":"*"}	true
 find	{"b":"10","c":"toString"}	S60P2
 collect	{"b":"10","c":"toString"}	["S60P3","S60P2","S60P5"]
 matches	{"b":"10","c":"toString"}	[{"data":"S60P2","pattern":{"b":"10","c":"toString"}},{"data":"S60P5","pattern":{"b":"*"}},{"data":"S60P3","pattern":{}}]
@@ -4677,7 +4677,7 @@ list	{"b":"2"}	[{"data":"S61P3","pattern":{"b":"2"}}]
 listexact	{"b":"2"}	[{"data":"S61P3","pattern":{"b":"2"}}]
 list	{"b":"toString","constructor":"1"}	[]
 listexact	{"b":"toString","constructor":"1"}	[]
-remove	{"a":"1","c":"10","constructor":"*"}		false
+remove	{"a":"1","c":"10","constructor":"*"}	false
 find	{"a":"1","b":"2","c":"2","constructor":"2","d":"10"}	S61P1
 collect	{"a":"1","b":"2","c":"2","constructor":"2","d":"10"}	["S61P2","S61P3","S61P1","S61P4"]
 matches	{"a":"1","b":"2","c":"2","constructor":"2","d":"10"}	[{"data":"S61P1","pattern":{"c":"2","constructor":"*","d":"10"}},{"data":"S61P3","pattern":{"b":"2"}},{"data":"S61P4","pattern":{"d":"*"}},{"data":"S61P2","pattern":{}}]
@@ -4763,7 +4763,7 @@ list	{"b":"2"}	[{"data":"S62P1","pattern":{"a":"10","b":"2","c":"10","constructo
 listexact	{"b":"2"}	[{"data":"S62P3","pattern":{"b":"2"}}]
 list	{}	[{"data":"S62P1","pattern":{"a":"10","b":"2","c":"10","constructor":"1"}},{"data":"S62P5","pattern":{"a":"10","d":"2"}},{"data":"S62P7","pattern":{"constructor":"1","d":"2"}},{"data":"S62P3","pattern":{"b":"2"}},{"data":"S62P2","pattern":{"b":"2","d":"2"}},{"data":"S62P4","pattern":{"b":"*"}},{"data":"S62P6","pattern":{"c":"10","d":"2"}}]
 listexact	{}	[]
-remove	{"constructor":"*"}		false
+remove	{"constructor":"*"}	false
 find	{"b":"toString","c":"*"}	S62P4
 collect	{"b":"toString","c":"*"}	["S62P4"]
 matches	{"b":"toString","c":"*"}	[{"data":"S62P4","pattern":{"b":"*"}}]
@@ -4846,8 +4846,8 @@ list	{}	[{"data":"S63P1","pattern":{}},{"data":"S63P2","pattern":{"constructor":
 listexact	{}	[{"data":"S63P1","pattern":{}}]
 list	{"c":"toString"}	[]
 listexact	{"c":"toString"}	[]
-remove	{"constructor":"*","d":"toString"}		true
-remove	{}		true
+remove	{"constructor":"*","d":"toString"}	true
+remove	{}	true
 find	{"a":"10","b":"1","c":"2","constructor":"2","d":"toString"}	S63P3
 collect	{"a":"10","b":"1","c":"2","constructor":"2","d":"toString"}	["S63P3"]
 matches	{"a":"10","b":"1","c":"2","constructor":"2","d":"toString"}	[{"data":"S63P3","pattern":{"d":"toString"}}]
@@ -4925,7 +4925,7 @@ list	{"c":"1"}	[{"data":"S64P1","pattern":{"c":"1"}}]
 listexact	{"c":"1"}	[{"data":"S64P1","pattern":{"c":"1"}}]
 list	{}	[{"data":"S64P2","pattern":{}},{"data":"S64P1","pattern":{"c":"1"}}]
 listexact	{}	[{"data":"S64P2","pattern":{}}]
-remove	{}		true
+remove	{}	true
 find	{"a":"10","b":"2","c":"toString","constructor":"2","d":"toString"}	null
 collect	{"a":"10","b":"2","c":"toString","constructor":"2","d":"toString"}	[]
 matches	{"a":"10","b":"2","c":"toString","constructor":"2","d":"toString"}	[]
@@ -5001,7 +5001,7 @@ list	{}	[{"data":"S65P2","pattern":{}},{"data":"S65P1","pattern":{"d":"2"}},{"da
 listexact	{}	[{"data":"S65P2","pattern":{}}]
 list	{"a":"10","constructor":"1"}	[]
 listexact	{"a":"10","constructor":"1"}	[]
-remove	{}		true
+remove	{}	true
 find	{"a":"1","b":"toString","c":"2","constructor":"10","d":"2"}	S65P1
 collect	{"a":"1","b":"toString","c":"2","constructor":"10","d":"2"}	["S65P1","S65P3"]
 matches	{"a":"1","b":"toString","c":"2","constructor":"10","d":"2"}	[{"data":"S65P1","pattern":{"d":"2"}},{"data":"S65P3","pattern":{"constructor":"10"}}]
@@ -5083,7 +5083,7 @@ list	{"a":"1"}	[]
 listexact	{"a":"1"}	[]
 list	{"d":"*"}	[{"data":"S66P4","pattern":{"d":"*"}}]
 listexact	{"d":"*"}	[{"data":"S66P4","pattern":{"d":"*"}}]
-remove	{"constructor":"toString"}		true
+remove	{"constructor":"toString"}	true
 find	{"a":"1","b":"1","c":"10","constructor":"toString","d":"1"}	S66P3
 collect	{"a":"1","b":"1","c":"10","constructor":"toString","d":"1"}	["S66P3","S66P5","S66P1","S66P4"]
 matches	{"a":"1","b":"1","c":"10","constructor":"toString","d":"1"}	[{"data":"S66P3","pattern":{"b":"*"}},{"data":"S66P5","pattern":{"c":"10"}},{"data":"S66P1","pattern":{"constructor":"*"}},{"data":"S66P4","pattern":{"d":"*"}}]
@@ -5168,8 +5168,8 @@ list	{"c":"*"}	[{"data":"S67P3","pattern":{"b":"*","c":"10","constructor":"10","
 listexact	{"c":"*"}	[{"data":"S67P1","pattern":{"c":"10"}},{"data":"S67P2","pattern":{"c":"*"}}]
 list	{"c":"*"}	[{"data":"S67P3","pattern":{"b":"*","c":"10","constructor":"10","d":"*"}},{"data":"S67P4","pattern":{"b":"toString","c":"*","constructor":"*","d":"2"}},{"data":"S67P1","pattern":{"c":"10"}},{"data":"S67P2","pattern":{"c":"*"}}]
 listexact	{"c":"*"}	[{"data":"S67P1","pattern":{"c":"10"}},{"data":"S67P2","pattern":{"c":"*"}}]
-remove	{"c":"*"}		true
-remove	{"b":"*","c":"10","constructor":"10","d":"*"}		true
+remove	{"c":"*"}	true
+remove	{"b":"*","c":"10","constructor":"10","d":"*"}	true
 find	{"a":"2","b":"*","c":"10","constructor":"10","d":"10"}	S67P1
 collect	{"a":"2","b":"*","c":"10","constructor":"10","d":"10"}	["S67P1"]
 matches	{"a":"2","b":"*","c":"10","constructor":"10","d":"10"}	[{"data":"S67P1","pattern":{"c":"10"}}]
@@ -5252,8 +5252,8 @@ list	{"c":"*","constructor":"toString"}	[]
 listexact	{"c":"*","constructor":"toString"}	[]
 list	{"b":"*","constructor":"*"}	[{"data":"S68P5","pattern":{"b":"*","constructor":"*"}}]
 listexact	{"b":"*","constructor":"*"}	[{"data":"S68P5","pattern":{"b":"*","constructor":"*"}}]
-remove	{"c":"*"}		true
-remove	{}		true
+remove	{"c":"*"}	true
+remove	{}	true
 find	{}	null
 collect	{}	[]
 matches	{}	[]
@@ -5336,7 +5336,7 @@ list	{}	[{"data":"S69P3","pattern":{"a":"10","d":"toString"}},{"data":"S69P4","p
 listexact	{}	[]
 list	{"d":"*"}	[{"data":"S69P3","pattern":{"a":"10","d":"toString"}},{"data":"S69P2","pattern":{"a":"*","d":"*"}},{"data":"S69P5","pattern":{"c":"*","d":"toString"}}]
 listexact	{"d":"*"}	[]
-remove	{"a":"*","constructor":"*"}		true
+remove	{"a":"*","constructor":"*"}	true
 find	{"a":"10","d":"toString"}	S69P3
 collect	{"a":"10","d":"toString"}	["S69P3","S69P2"]
 matches	{"a":"10","d":"toString"}	[{"data":"S69P3","pattern":{"a":"10","d":"toString"}},{"data":"S69P2","pattern":{"a":"*","d":"*"}}]
@@ -5424,7 +5424,7 @@ list	{"a":"2","constructor":"toString"}	[]
 listexact	{"a":"2","constructor":"toString"}	[]
 list	{}	[{"data":"S70P3","pattern":{"a":"toString","b":"2"}},{"data":"S70P5","pattern":{"a":"toString","d":"*"}},{"data":"S70P2","pattern":{"c":"*","constructor":"toString"}},{"data":"S70P4","pattern":{"constructor":"toString","d":"*"}},{"data":"S70P1","pattern":{"c":"10","constructor":"*"}},{"data":"S70P6","pattern":{"b":"2","c":"10"}},{"data":"S70P7","pattern":{"b":"*","c":"10"}}]
 listexact	{}	[]
-remove	{"constructor":"*"}		false
+remove	{"constructor":"*"}	false
 find	{"a":"toString","b":"2","c":"10","constructor":"toString","d":"1"}	S70P3
 collect	{"a":"toString","b":"2","c":"10","constructor":"toString","d":"1"}	["S70P3","S70P5","S70P2","S70P4","S70P1","S70P6","S70P7"]
 matches	{"a":"toString","b":"2","c":"10","constructor":"toString","d":"1"}	[{"data":"S70P3","pattern":{"a":"toString","b":"2"}},{"data":"S70P5","pattern":{"a":"toString","d":"*"}},{"data":"S70P2","pattern":{"c":"*","constructor":"toString"}},{"data":"S70P4","pattern":{"constructor":"toString","d":"*"}},{"data":"S70P1","pattern":{"c":"10","constructor":"*"}},{"data":"S70P6","pattern":{"b":"2","c":"10"}},{"data":"S70P7","pattern":{"b":"*","c":"10"}}]
@@ -5512,8 +5512,8 @@ list	{"b":"2","c":"*"}	[{"data":"S71P4","pattern":{"a":"2","b":"2","c":"2"}},{"d
 listexact	{"b":"2","c":"*"}	[{"data":"S71P3","pattern":{"b":"2","c":"*"}}]
 list	{"a":"toString","c":"1"}	[]
 listexact	{"a":"toString","c":"1"}	[]
-remove	{"b":"10"}		false
-remove	{}		false
+remove	{"b":"10"}	false
+remove	{}	false
 find	{"a":"2","c":"2","d":"toString"}	S71P2
 collect	{"a":"2","c":"2","d":"toString"}	["S71P2","S71P7","S71P1","S71P5"]
 matches	{"a":"2","c":"2","d":"toString"}	[{"data":"S71P2","pattern":{"a":"2","c":"*","d":"toString"}},{"data":"S71P1","pattern":{"a":"*","c":"2","d":"*"}},{"data":"S71P7","pattern":{"a":"2","d":"toString"}},{"data":"S71P5","pattern":{"d":"toString"}}]
@@ -5599,8 +5599,8 @@ list	{"b":"1","c":"*","d":"1"}	[{"data":"S72P2","pattern":{"b":"1","c":"10","d":
 listexact	{"b":"1","c":"*","d":"1"}	[{"data":"S72P2","pattern":{"b":"1","c":"10","d":"1"}},{"data":"S72P1","pattern":{"b":"1","c":"*","d":"1"}}]
 list	{"b":"1","c":"*","d":"1"}	[{"data":"S72P2","pattern":{"b":"1","c":"10","d":"1"}},{"data":"S72P1","pattern":{"b":"1","c":"*","d":"1"}}]
 listexact	{"b":"1","c":"*","d":"1"}	[{"data":"S72P2","pattern":{"b":"1","c":"10","d":"1"}},{"data":"S72P1","pattern":{"b":"1","c":"*","d":"1"}}]
-remove	{"b":"1","c":"10","constructor":"1"}		true
-remove	{"c":"1","constructor":"*","d":"*"}		false
+remove	{"b":"1","c":"10","constructor":"1"}	true
+remove	{"c":"1","constructor":"*","d":"*"}	false
 find	{"a":"1","b":"1","c":"10","constructor":"1","d":"1"}	S72P2
 collect	{"a":"1","b":"1","c":"10","constructor":"1","d":"1"}	["S72P2","S72P1"]
 matches	{"a":"1","b":"1","c":"10","constructor":"1","d":"1"}	[{"data":"S72P2","pattern":{"b":"1","c":"10","d":"1"}},{"data":"S72P1","pattern":{"b":"1","c":"*","d":"1"}}]
@@ -5682,7 +5682,7 @@ list	{"a":"1","b":"10"}	[{"data":"S73P1","pattern":{"a":"1","b":"10","c":"*"}}]
 listexact	{"a":"1","b":"10"}	[]
 list	{}	[{"data":"S73P4","pattern":{"a":"1","b":"*","constructor":"*","d":"*"}},{"data":"S73P1","pattern":{"a":"1","b":"10","c":"*"}},{"data":"S73P2","pattern":{"a":"*","b":"10","c":"*"}},{"data":"S73P3","pattern":{"c":"*"}}]
 listexact	{}	[]
-remove	{"c":"*"}		true
+remove	{"c":"*"}	true
 find	{"a":"1","b":"10","c":"10","constructor":"2","d":"2"}	S73P4
 collect	{"a":"1","b":"10","c":"10","constructor":"2","d":"2"}	["S73P4","S73P1","S73P2"]
 matches	{"a":"1","b":"10","c":"10","constructor":"2","d":"2"}	[{"data":"S73P4","pattern":{"a":"1","b":"*","constructor":"*","d":"*"}},{"data":"S73P1","pattern":{"a":"1","b":"10","c":"*"}},{"data":"S73P2","pattern":{"a":"*","b":"10","c":"*"}}]
@@ -5770,8 +5770,8 @@ list	{"constructor":"*"}	[{"data":"S74P2","pattern":{"a":"2","constructor":"2","
 listexact	{"constructor":"*"}	[{"data":"S74P7","pattern":{"constructor":"*"}}]
 list	{}	[{"data":"S74P2","pattern":{"a":"2","constructor":"2","d":"*"}},{"data":"S74P4","pattern":{"a":"2","d":"toString"}},{"data":"S74P3","pattern":{"a":"*","constructor":"*","d":"toString"}},{"data":"S74P6","pattern":{"b":"1","c":"*","constructor":"2"}},{"data":"S74P5","pattern":{"b":"*","c":"*","constructor":"*"}},{"data":"S74P1","pattern":{"c":"2","constructor":"2","d":"toString"}},{"data":"S74P8","pattern":{"c":"2","d":"toString"}},{"data":"S74P7","pattern":{"constructor":"*"}}]
 listexact	{}	[]
-remove	{"a":"2","c":"*"}		false
-remove	{"c":"2","constructor":"2","d":"toString"}		true
+remove	{"a":"2","c":"*"}	false
+remove	{"c":"2","constructor":"2","d":"toString"}	true
 find	{"a":"2","c":"2","constructor":"2","d":"toString"}	S74P2
 collect	{"a":"2","c":"2","constructor":"2","d":"toString"}	["S74P2","S74P4","S74P3","S74P8","S74P7"]
 matches	{"a":"2","c":"2","constructor":"2","d":"toString"}	[{"data":"S74P2","pattern":{"a":"2","constructor":"2","d":"*"}},{"data":"S74P3","pattern":{"a":"*","constructor":"*","d":"toString"}},{"data":"S74P4","pattern":{"a":"2","d":"toString"}},{"data":"S74P8","pattern":{"c":"2","d":"toString"}},{"data":"S74P7","pattern":{"constructor":"*"}}]
@@ -5861,8 +5861,8 @@ list	{"b":"*","constructor":"*"}	[{"data":"S75P5","pattern":{"b":"toString","con
 listexact	{"b":"*","constructor":"*"}	[{"data":"S75P5","pattern":{"b":"toString","constructor":"1"}},{"data":"S75P1","pattern":{"b":"*","constructor":"1"}}]
 list	{"b":"*","c":"toString","constructor":"1"}	[{"data":"S75P3","pattern":{"b":"*","c":"toString","constructor":"1"}}]
 listexact	{"b":"*","c":"toString","constructor":"1"}	[{"data":"S75P3","pattern":{"b":"*","c":"toString","constructor":"1"}}]
-remove	{"b":"10"}		false
-remove	{"constructor":"toString"}		false
+remove	{"b":"10"}	false
+remove	{"constructor":"toString"}	false
 find	{"b":"toString","constructor":"1"}	S75P5
 collect	{"b":"toString","constructor":"1"}	["S75P2","S75P6","S75P5","S75P1","S75P8"]
 matches	{"b":"toString","constructor":"1"}	[{"data":"S75P5","pattern":{"b":"toString","constructor":"1"}},{"data":"S75P1","pattern":{"b":"*","constructor":"1"}},{"data":"S75P6","pattern":{"constructor":"1"}},{"data":"S75P8","pattern":{"b":"toString"}},{"data":"S75P2","pattern":{}}]
@@ -5951,8 +5951,8 @@ list	{"d":"10"}	[]
 listexact	{"d":"10"}	[]
 list	{"a":"toString"}	[]
 listexact	{"a":"toString"}	[]
-remove	{"d":"*"}		true
-remove	{"d":"1"}		true
+remove	{"d":"*"}	true
+remove	{"d":"1"}	true
 find	{"a":"10","b":"2","c":"10","constructor":"2","d":"1"}	S76P6
 collect	{"a":"10","b":"2","c":"10","constructor":"2","d":"1"}	["S76P3","S76P6","S76P5","S76P4"]
 matches	{"a":"10","b":"2","c":"10","constructor":"2","d":"1"}	[{"data":"S76P6","pattern":{"b":"*","constructor":"2"}},{"data":"S76P4","pattern":{"constructor":"2","d":"1"}},{"data":"S76P3","pattern":{"a":"*"}},{"data":"S76P5","pattern":{"c":"10"}}]
@@ -6040,7 +6040,7 @@ list	{}	[{"data":"S77P6","pattern":{"a":"toString","c":"*","d":"2"}},{"data":"S7
 listexact	{}	[]
 list	{}	[{"data":"S77P6","pattern":{"a":"toString","c":"*","d":"2"}},{"data":"S77P2","pattern":{"b":"10","c":"10","constructor":"10"}},{"data":"S77P3","pattern":{"b":"10","constructor":"*","d":"2"}},{"data":"S77P4","pattern":{"b":"*","c":"10","constructor":"10"}},{"data":"S77P1","pattern":{"constructor":"10","d":"2"}},{"data":"S77P5","pattern":{"constructor":"*","d":"*"}}]
 listexact	{}	[]
-remove	{"b":"*","c":"10","constructor":"10"}		true
+remove	{"b":"*","c":"10","constructor":"10"}	true
 find	{"b":"10","c":"10","constructor":"10"}	S77P2
 collect	{"b":"10","c":"10","constructor":"10"}	["S77P2"]
 matches	{"b":"10","c":"10","constructor":"10"}	[{"data":"S77P2","pattern":{"b":"10","c":"10","constructor":"10"}}]
@@ -6125,8 +6125,8 @@ list	{"constructor":"*","d":"1"}	[{"data":"S78P5","pattern":{"constructor":"*","
 listexact	{"constructor":"*","d":"1"}	[{"data":"S78P5","pattern":{"constructor":"*","d":"1"}}]
 list	{"c":"1","constructor":"10"}	[]
 listexact	{"c":"1","constructor":"10"}	[]
-remove	{"constructor":"*"}		true
-remove	{"d":"toString"}		false
+remove	{"constructor":"*"}	true
+remove	{"d":"toString"}	false
 find	{"constructor":"10","d":"1"}	S78P5
 collect	{"constructor":"10","d":"1"}	["S78P2","S78P1","S78P5"]
 matches	{"constructor":"10","d":"1"}	[{"data":"S78P5","pattern":{"constructor":"*","d":"1"}},{"data":"S78P1","pattern":{"constructor":"10"}},{"data":"S78P2","pattern":{}}]
@@ -6209,8 +6209,8 @@ list	{}	[{"data":"S79P3","pattern":{}},{"data":"S79P1","pattern":{"c":"2"}},{"da
 listexact	{}	[{"data":"S79P3","pattern":{}}]
 list	{}	[{"data":"S79P3","pattern":{}},{"data":"S79P1","pattern":{"c":"2"}},{"data":"S79P2","pattern":{"c":"*"}},{"data":"S79P4","pattern":{"d":"1"}}]
 listexact	{}	[{"data":"S79P3","pattern":{}}]
-remove	{}		true
-remove	{"c":"2"}		true
+remove	{}	true
+remove	{"c":"2"}	true
 find	{"":"2","a":"toString","b":"2"}	null
 collect	{"":"2","a":"toString","b":"2"}	[]
 matches	{"":"2","a":"toString","b":"2"}	[]
@@ -6294,8 +6294,8 @@ list	{"b":"*","d":"*"}	[{"data":"S80P4","pattern":{"a":"1","b":"2","c":"*","d":"
 listexact	{"b":"*","d":"*"}	[{"data":"S80P1","pattern":{"b":"2","d":"*"}},{"data":"S80P2","pattern":{"b":"*","d":"toString"}}]
 list	{"b":"*","d":"toString"}	[{"data":"S80P4","pattern":{"a":"1","b":"2","c":"*","d":"toString"}},{"data":"S80P2","pattern":{"b":"*","d":"toString"}}]
 listexact	{"b":"*","d":"toString"}	[{"data":"S80P2","pattern":{"b":"*","d":"toString"}}]
-remove	{"constructor":"*"}		false
-remove	{"b":"2","d":"*"}		true
+remove	{"constructor":"*"}	false
+remove	{"b":"2","d":"*"}	true
 find	{"b":"2","d":"toString"}	S80P2
 collect	{"b":"2","d":"toString"}	["S80P2"]
 matches	{"b":"2","d":"toString"}	[{"data":"S80P2","pattern":{"b":"*","d":"toString"}}]
@@ -6381,7 +6381,7 @@ list	{}	[{"data":"S81P1","pattern":{"b":"2"}},{"data":"S81P4","pattern":{"b":"2"
 listexact	{}	[]
 list	{}	[{"data":"S81P1","pattern":{"b":"2"}},{"data":"S81P4","pattern":{"b":"2","c":"toString","constructor":"2","d":"*"}},{"data":"S81P2","pattern":{"b":"2","c":"toString","constructor":"*"}},{"data":"S81P5","pattern":{"b":"*"}},{"data":"S81P3","pattern":{"b":"*","c":"*","constructor":"2"}}]
 listexact	{}	[]
-remove	{"b":"2","c":"toString","constructor":"2","d":"*"}		true
+remove	{"b":"2","c":"toString","constructor":"2","d":"*"}	true
 find	{"a":"10","b":"2","c":"toString","constructor":"2"}	S81P2
 collect	{"a":"10","b":"2","c":"toString","constructor":"2"}	["S81P1","S81P2","S81P5","S81P3"]
 matches	{"a":"10","b":"2","c":"toString","constructor":"2"}	[{"data":"S81P2","pattern":{"b":"2","c":"toString","constructor":"*"}},{"data":"S81P3","pattern":{"b":"*","c":"*","constructor":"2"}},{"data":"S81P1","pattern":{"b":"2"}},{"data":"S81P5","pattern":{"b":"*"}}]
@@ -6464,8 +6464,8 @@ list	{"d":"10"}	[{"data":"S82P3","pattern":{"d":"10"}}]
 listexact	{"d":"10"}	[{"data":"S82P3","pattern":{"d":"10"}}]
 list	{"a":"2"}	[{"data":"S82P4","pattern":{"a":"2"}}]
 listexact	{"a":"2"}	[{"data":"S82P4","pattern":{"a":"2"}}]
-remove	{"b":"*"}		true
-remove	{"a":"2"}		true
+remove	{"b":"*"}	true
+remove	{"a":"2"}	true
 find	{"d":"10"}	S82P3
 collect	{"d":"10"}	["S82P1","S82P3"]
 matches	{"d":"10"}	[{"data":"S82P3","pattern":{"d":"10"}},{"data":"S82P1","pattern":{}}]
@@ -6547,8 +6547,8 @@ list	{}	[{"data":"S83P2","pattern":{}},{"data":"S83P4","pattern":{"a":"1","c":"1
 listexact	{}	[{"data":"S83P2","pattern":{}}]
 list	{"b":"*"}	[{"data":"S83P1","pattern":{"b":"toString","constructor":"toString","d":"*"}},{"data":"S83P3","pattern":{"a":"1","b":"*"}}]
 listexact	{"b":"*"}	[]
-remove	{"a":"1","b":"*"}		true
-remove	{}		true
+remove	{"a":"1","b":"*"}	true
+remove	{}	true
 find	{"b":"toString","c":"10","constructor":"toString","d":"10"}	S83P1
 collect	{"b":"toString","c":"10","constructor":"toString","d":"10"}	["S83P1"]
 matches	{"b":"toString","c":"10","constructor":"toString","d":"10"}	[{"data":"S83P1","pattern":{"b":"toString","constructor":"toString","d":"*"}}]
@@ -6626,8 +6626,8 @@ list	{"a":"toString"}	[]
 listexact	{"a":"toString"}	[]
 list	{"a":"*","constructor":"*"}	[]
 listexact	{"a":"*","constructor":"*"}	[]
-remove	{"a":"1","c":"*"}		true
-remove	{"a":"2","d":"toString"}		false
+remove	{"a":"1","c":"*"}	true
+remove	{"a":"2","d":"toString"}	false
 find	{"a":"1","c":"toString"}	null
 collect	{"a":"1","c":"toString"}	[]
 matches	{"a":"1","c":"toString"}	[]
@@ -6708,8 +6708,8 @@ list	{"a":"*"}	[{"data":"S85P1","pattern":{"a":"*","b":"2","d":"2"}}]
 listexact	{"a":"*"}	[]
 list	{"b":"*","constructor":"*","d":"2"}	[{"data":"S85P2","pattern":{"b":"*","constructor":"*","d":"2"}}]
 listexact	{"b":"*","constructor":"*","d":"2"}	[{"data":"S85P2","pattern":{"b":"*","constructor":"*","d":"2"}}]
-remove	{"a":"*","b":"2","d":"2"}		true
-remove	{"b":"2","constructor":"1","d":"*"}		true
+remove	{"a":"*","b":"2","d":"2"}	true
+remove	{"b":"2","constructor":"1","d":"*"}	true
 find	{"b":"2","constructor":"1","d":"2"}	S85P2
 collect	{"b":"2","constructor":"1","d":"2"}	["S85P2"]
 matches	{"b":"2","constructor":"1","d":"2"}	[{"data":"S85P2","pattern":{"b":"*","constructor":"*","d":"2"}}]
@@ -6788,7 +6788,7 @@ list	{"b":"*"}	[{"data":"S86P1","pattern":{"a":"*","b":"10","constructor":"10","
 listexact	{"b":"*"}	[{"data":"S86P4","pattern":{"b":"*"}}]
 list	{"d":"*"}	[{"data":"S86P1","pattern":{"a":"*","b":"10","constructor":"10","d":"toString"}}]
 listexact	{"d":"*"}	[]
-remove	{}		false
+remove	{}	false
 find	{"constructor":"10"}	S86P2
 collect	{"constructor":"10"}	["S86P2"]
 matches	{"constructor":"10"}	[{"data":"S86P2","pattern":{"constructor":"10"}}]
@@ -6872,8 +6872,8 @@ list	{}	[{"data":"S87P3","pattern":{"c":"toString","d":"10"}},{"data":"S87P4","p
 listexact	{}	[]
 list	{"a":"toString"}	[]
 listexact	{"a":"toString"}	[]
-remove	{"b":"*","d":"2"}		false
-remove	{}		false
+remove	{"b":"*","d":"2"}	false
+remove	{}	false
 find	{"c":"toString","constructor":"2"}	S87P2
 collect	{"c":"toString","constructor":"2"}	["S87P2","S87P1"]
 matches	{"c":"toString","constructor":"2"}	[{"data":"S87P2","pattern":{"c":"toString","constructor":"*"}},{"data":"S87P1","pattern":{"c":"*","constructor":"2"}}]
@@ -6961,8 +6961,8 @@ list	{}	[{"data":"S88P1","pattern":{"b":"1","constructor":"10"}},{"data":"S88P3"
 listexact	{}	[]
 list	{"constructor":"*"}	[{"data":"S88P1","pattern":{"b":"1","constructor":"10"}},{"data":"S88P3","pattern":{"b":"*","constructor":"*"}}]
 listexact	{"constructor":"*"}	[]
-remove	{"a":"*"}		true
-remove	{"a":"*"}		false
+remove	{"a":"*"}	true
+remove	{"a":"*"}	false
 find	{"a":"2","b":"1","c":"toString","constructor":"10","d":"10"}	S88P1
 collect	{"a":"2","b":"1","c":"toString","constructor":"10","d":"10"}	["S88P1","S88P3","S88P5","S88P6"]
 matches	{"a":"2","b":"1","c":"toString","constructor":"10","d":"10"}	[{"data":"S88P1","pattern":{"b":"1","constructor":"10"}},{"data":"S88P3","pattern":{"b":"*","constructor":"*"}},{"data":"S88P5","pattern":{"c":"toString"}},{"data":"S88P6","pattern":{"c":"*"}}]
@@ -7050,7 +7050,7 @@ list	{}	[{"data":"S89P1","pattern":{"b":"2"}},{"data":"S89P3","pattern":{"b":"*"
 listexact	{}	[]
 list	{"constructor":"1","d":"*"}	[]
 listexact	{"constructor":"1","d":"*"}	[]
-remove	{}		false
+remove	{}	false
 find	{"c":"2"}	S89P5
 collect	{"c":"2"}	["S89P5"]
 matches	{"c":"2"}	[{"data":"S89P5","pattern":{"c":"*"}}]
@@ -7133,8 +7133,8 @@ list	{}	[{"data":"S90P4","pattern":{}},{"data":"S90P1","pattern":{"b":"toString"
 listexact	{}	[{"data":"S90P4","pattern":{}}]
 list	{"c":"2"}	[]
 listexact	{"c":"2"}	[]
-remove	{"b":"toString","constructor":"2"}		true
-remove	{"b":"toString","constructor":"*"}		true
+remove	{"b":"toString","constructor":"2"}	true
+remove	{"b":"toString","constructor":"*"}	true
 find	{"a":"1","b":"toString","c":"2","constructor":"2","d":"10"}	S90P2
 collect	{"a":"1","b":"toString","c":"2","constructor":"2","d":"10"}	["S90P4","S90P2"]
 matches	{"a":"1","b":"toString","c":"2","constructor":"2","d":"10"}	[{"data":"S90P2","pattern":{"b":"*","c":"*"}},{"data":"S90P4","pattern":{}}]
@@ -7217,7 +7217,7 @@ list	{}	[{"data":"S91P1","pattern":{"b":"toString","c":"toString","constructor":
 listexact	{}	[]
 list	{"c":"toString"}	[{"data":"S91P1","pattern":{"b":"toString","c":"toString","constructor":"2","d":"*"}},{"data":"S91P2","pattern":{"c":"toString","d":"*"}}]
 listexact	{"c":"toString"}	[]
-remove	{"b":"*","c":"*","constructor":"*","d":"*"}		true
+remove	{"b":"*","c":"*","constructor":"*","d":"*"}	true
 find	{"a":"toString","b":"toString","c":"toString","constructor":"2","d":"2"}	S91P1
 collect	{"a":"toString","b":"toString","c":"toString","constructor":"2","d":"2"}	["S91P1","S91P3","S91P2"]
 matches	{"a":"toString","b":"toString","c":"toString","constructor":"2","d":"2"}	[{"data":"S91P1","pattern":{"b":"toString","c":"toString","constructor":"2","d":"*"}},{"data":"S91P3","pattern":{"b":"toString","c":"*","constructor":"2","d":"*"}},{"data":"S91P2","pattern":{"c":"toString","d":"*"}}]
@@ -7298,8 +7298,8 @@ list	{}	[{"data":"S92P3","pattern":{}},{"data":"S92P2","pattern":{"a":"*","b":"1
 listexact	{}	[{"data":"S92P3","pattern":{}}]
 list	{"a":"2"}	[]
 listexact	{"a":"2"}	[]
-remove	{"b":"1","c":"1","constructor":"1","d":"*"}		true
-remove	{"b":"1","c":"1","constructor":"1","d":"*"}		false
+remove	{"b":"1","c":"1","constructor":"1","d":"*"}	true
+remove	{"b":"1","c":"1","constructor":"1","d":"*"}	false
 find	{"a":"2","b":"1","c":"1","d":"toString"}	S92P1
 collect	{"a":"2","b":"1","c":"1","d":"toString"}	["S92P3","S92P1"]
 matches	{"a":"2","b":"1","c":"1","d":"toString"}	[{"data":"S92P1","pattern":{"b":"1"}},{"data":"S92P3","pattern":{}}]
@@ -7385,8 +7385,8 @@ list	{"c":"toString"}	[{"data":"S93P2","pattern":{"b":"1","c":"toString","d":"to
 listexact	{"c":"toString"}	[{"data":"S93P4","pattern":{"c":"toString"}}]
 list	{}	[{"data":"S93P1","pattern":{}},{"data":"S93P2","pattern":{"b":"1","c":"toString","d":"toString"}},{"data":"S93P4","pattern":{"c":"toString"}},{"data":"S93P6","pattern":{"constructor":"10"}},{"data":"S93P3","pattern":{"constructor":"*"}},{"data":"S93P5","pattern":{"d":"toString"}}]
 listexact	{}	[{"data":"S93P1","pattern":{}}]
-remove	{}		true
-remove	{"a":"*"}		false
+remove	{}	true
+remove	{"a":"*"}	false
 find	{"d":"toString"}	S93P5
 collect	{"d":"toString"}	["S93P5"]
 matches	{"d":"toString"}	[{"data":"S93P5","pattern":{"d":"toString"}}]
@@ -7471,7 +7471,7 @@ list	{"a":"*","b":"toString"}	[{"data":"S94P3","pattern":{"a":"*","b":"toString"
 listexact	{"a":"*","b":"toString"}	[]
 list	{}	[{"data":"S94P4","pattern":{"d":"2"}},{"data":"S94P1","pattern":{"c":"toString","constructor":"toString","d":"2"}},{"data":"S94P2","pattern":{"c":"*","constructor":"*","d":"*"}},{"data":"S94P3","pattern":{"a":"*","b":"toString","constructor":"toString"}},{"data":"S94P5","pattern":{"constructor":"toString"}}]
 listexact	{}	[]
-remove	{"constructor":"toString"}		true
+remove	{"constructor":"toString"}	true
 find	{"a":"2","b":"toString","c":"toString","constructor":"toString","d":"2"}	S94P1
 collect	{"a":"2","b":"toString","c":"toString","constructor":"toString","d":"2"}	["S94P4","S94P1","S94P2","S94P3"]
 matches	{"a":"2","b":"toString","c":"toString","constructor":"toString","d":"2"}	[{"data":"S94P1","pattern":{"c":"toString","constructor":"toString","d":"2"}},{"data":"S94P2","pattern":{"c":"*","constructor":"*","d":"*"}},{"data":"S94P3","pattern":{"a":"*","b":"toString","constructor":"toString"}},{"data":"S94P4","pattern":{"d":"2"}}]
@@ -7558,8 +7558,8 @@ list	{"a":"*"}	[{"data":"S95P3","pattern":{"a":"2","c":"toString"}},{"data":"S95
 listexact	{"a":"*"}	[]
 list	{}	[{"data":"S95P3","pattern":{"a":"2","c":"toString"}},{"data":"S95P5","pattern":{"a":"2","d":"toString"}},{"data":"S95P1","pattern":{"a":"*","c":"toString"}},{"data":"S95P2","pattern":{"b":"2","c":"*"}},{"data":"S95P6","pattern":{"constructor":"1","d":"*"}},{"data":"S95P4","pattern":{"constructor":"*","d":"*"}}]
 listexact	{}	[]
-remove	{"a":"*","c":"toString"}		true
-remove	{"a":"*","c":"toString"}		false
+remove	{"a":"*","c":"toString"}	true
+remove	{"a":"*","c":"toString"}	false
 find	{"constructor":"1","d":"toString"}	S95P6
 collect	{"constructor":"1","d":"toString"}	["S95P6","S95P4"]
 matches	{"constructor":"1","d":"toString"}	[{"data":"S95P6","pattern":{"constructor":"1","d":"*"}},{"data":"S95P4","pattern":{"constructor":"*","d":"*"}}]
@@ -7643,7 +7643,7 @@ list	{"b":"2","constructor":"10"}	[]
 listexact	{"b":"2","constructor":"10"}	[]
 list	{"c":"10","d":"1"}	[]
 listexact	{"c":"10","d":"1"}	[]
-remove	{"a":"10","d":"*"}		true
+remove	{"a":"10","d":"*"}	true
 find	{"a":"10","d":"10"}	null
 collect	{"a":"10","d":"10"}	[]
 matches	{"a":"10","d":"10"}	[]
@@ -7726,7 +7726,7 @@ list	{}	[{"data":"S97P2","pattern":{"c":"10","constructor":"1"}},{"data":"S97P1"
 listexact	{}	[]
 list	{}	[{"data":"S97P2","pattern":{"c":"10","constructor":"1"}},{"data":"S97P1","pattern":{"b":"2"}},{"data":"S97P3","pattern":{"b":"*"}},{"data":"S97P4","pattern":{"constructor":"1"}}]
 listexact	{}	[]
-remove	{"b":"2"}		true
+remove	{"b":"2"}	true
 find	{"a":"2","b":"2","c":"10","constructor":"1","d":"toString"}	S97P2
 collect	{"a":"2","b":"2","c":"10","constructor":"1","d":"toString"}	["S97P2","S97P3","S97P4"]
 matches	{"a":"2","b":"2","c":"10","constructor":"1","d":"toString"}	[{"data":"S97P2","pattern":{"c":"10","constructor":"1"}},{"data":"S97P3","pattern":{"b":"*"}},{"data":"S97P4","pattern":{"constructor":"1"}}]
@@ -7807,8 +7807,8 @@ list	{"a":"toString","constructor":"2"}	[{"data":"S98P5","pattern":{"a":"toStrin
 listexact	{"a":"toString","constructor":"2"}	[]
 list	{}	[{"data":"S98P3","pattern":{}},{"data":"S98P5","pattern":{"a":"toString","b":"toString","constructor":"2","d":"*"}},{"data":"S98P2","pattern":{"a":"*","b":"toString","constructor":"2"}},{"data":"S98P4","pattern":{"b":"toString","c":"*","constructor":"2"}},{"data":"S98P1","pattern":{"a":"toString","c":"10","constructor":"*"}}]
 listexact	{}	[{"data":"S98P3","pattern":{}}]
-remove	{"a":"*","b":"toString","constructor":"2"}		true
-remove	{"b":"toString","c":"*","constructor":"2"}		true
+remove	{"a":"*","b":"toString","constructor":"2"}	true
+remove	{"b":"toString","c":"*","constructor":"2"}	true
 find	{"b":"toString","c":"10","constructor":"2","d":"10"}	S98P3
 collect	{"b":"toString","c":"10","constructor":"2","d":"10"}	["S98P3"]
 matches	{"b":"toString","c":"10","constructor":"2","d":"10"}	[{"data":"S98P3","pattern":{}}]
@@ -7899,7 +7899,7 @@ list	{"b":"*"}	[{"data":"S99P3","pattern":{"a":"*","b":"1"}},{"data":"S99P7","pa
 listexact	{"b":"*"}	[]
 list	{}	[{"data":"S99P2","pattern":{"a":"1","c":"2"}},{"data":"S99P1","pattern":{"a":"1","constructor":"*"}},{"data":"S99P3","pattern":{"a":"*","b":"1"}},{"data":"S99P5","pattern":{"a":"*","constructor":"*"}},{"data":"S99P7","pattern":{"b":"1","c":"*","constructor":"*","d":"*"}},{"data":"S99P6","pattern":{"b":"1","d":"*"}},{"data":"S99P8","pattern":{"b":"*","c":"2","constructor":"2","d":"10"}},{"data":"S99P4","pattern":{"b":"*","d":"10"}}]
 listexact	{}	[]
-remove	{"b":"1","d":"*"}		true
+remove	{"b":"1","d":"*"}	true
 find	{"a":"1","constructor":"2"}	S99P1
 collect	{"a":"1","constructor":"2"}	["S99P1","S99P5"]
 matches	{"a":"1","constructor":"2"}	[{"data":"S99P1","pattern":{"a":"1","constructor":"*"}},{"data":"S99P5","pattern":{"a":"*","constructor":"*"}}]
@@ -7987,7 +7987,7 @@ list	{}	[{"data":"S100P4","pattern":{"constructor":"toString"}},{"data":"S100P3"
 listexact	{}	[]
 list	{"a":"10","b":"*","constructor":"toString"}	[{"data":"S100P3","pattern":{"a":"10","b":"*","constructor":"toString"}}]
 listexact	{"a":"10","b":"*","constructor":"toString"}	[{"data":"S100P3","pattern":{"a":"10","b":"*","constructor":"toString"}}]
-remove	{"a":"10"}		true
+remove	{"a":"10"}	true
 find	{"b":"2"}	S100P5
 collect	{"b":"2"}	["S100P5"]
 matches	{"b":"2"}	[{"data":"S100P5","pattern":{"b":"2"}}]
