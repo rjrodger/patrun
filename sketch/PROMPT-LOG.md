@@ -56,3 +56,9 @@ Yes
 ```
 reflect on the design of the patrun function api form a software best practices perspective
 ```
+
+## 2026-12-07 13:49 UTC, Claude Code, session_01U3n7wVLqJHc2m1dh3Fqswp
+
+```
+what are your recommendations specifically in list form
+```
