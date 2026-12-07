@@ -234,7 +234,7 @@ A router has no lock. `Find`, `FindExact`, `Collect`, `CollectExact`, `Matches`,
 | `gex: ['name']`, `interval: ['size']` | `GexKeys`, `IntervalKeys` |
 | `toString`, and `console.log` | `String`, and `fmt.Println` |
 | `toTree` | none |
-| `JSON.stringify(router)` | `json.Marshal(router)`, the same JSON, though `<`, `>`, and `&` are written as escapes |
+| `JSON.stringify(router)` | `json.Marshal(router)`, which means the same, though its bytes can differ, as [JSON](#json) says |
 | A message names the method in lower case, as `patrun: add:` | A message names the method as Go spells it, as `patrun: Add:` |
 
 The answers are the same: a router of each, given the same patterns, gives the same data for the same query. The one exception is a glob too large for Go's `regexp` package to compile, which the Go module holds as an exact value, as [`Options`](#options) says. Go orders keys as Go compares strings, which for UTF-8 is by code point, as JavaScript's order is.
