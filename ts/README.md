@@ -6,8 +6,8 @@
 
 patrun matches an object's properties against a set of patterns, and
 gives the data of the pattern that matches most specifically. It
-replaces a chain of `if` statements with a table of rules that can be
-added to, listed, and inspected. The [Seneca](https://senecajs.org)
+replaces a chain of `if` statements with a table of patterns that can
+be added to, listed, and printed. The [Seneca](https://senecajs.org)
 framework uses it to choose the action that handles each message.
 
 The documentation is at
@@ -38,12 +38,14 @@ pm.find({ a: 1 }) // → 'A'
 pm.find({ a: 1, b: 1 }) // → 'B'
 pm.find({ a: 1, z: 9 }) // → 'A'
 pm.find({ a: 2 }) // → null
+pm.remove({ a: 1, b: 2 }) // → true
 ```
 
 A query matches a pattern when it has every property of the pattern,
 and a pattern with more matching properties beats one with fewer. A
 property that no pattern has is ignored. The order of adding makes no
-difference.
+difference. `remove` takes a pattern out, and answers whether it held
+data.
 
 [Build your first router](https://rjrodger.github.io/patrun/tutorials/first-router.html)
 is a lesson that starts from here, and

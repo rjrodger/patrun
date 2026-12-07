@@ -3,7 +3,7 @@ title: Build your first router
 description: Install patrun, add patterns to a router, and find the data of the pattern that best matches each query, in JavaScript.
 order: 1
 ---
-In this tutorial we build a router of sales-tax rates in JavaScript. We add a general rate and some special cases, ask the router for the rate of a sale, and see how it chooses between patterns that both match. It takes about 10 minutes.
+In this tutorial we build a router of sales-tax rates in JavaScript. We add a general rate and some special cases, ask the router for the rate of a sale, and see how it chooses between patterns that both match. Then we take a pattern out again. It takes about 10 minutes.
 
 You need Node.js 24 or later. Make a directory, and install patrun into it:
 
@@ -86,7 +86,16 @@ The empty pattern has no properties, so every other pattern that matches is more
 tax.collect({ country: 'IE', type: 'books' }) // → [0.2, 0.23, 0]
 ```
 
-That is the empty pattern, then Ireland, then books in Ireland. Each begins with the properties of the one before, so here they come from the least specific to the most. `find` answers with the one that has the most properties, books in Ireland.
+That is the empty pattern, then Ireland, then books in Ireland. Each begins with the properties of the one before, so here they come from the least specific to the most.
+
+`matches` gives the same patterns the other way round, the most specific first, and each with its pattern as well as its data:
+
+<!-- test: after -->
+```js
+tax.matches({ country: 'IE', type: 'books' }).map((entry) => entry.data) // → [0, 0.23, 0.2]
+```
+
+The first of them is the one `find` answers with, books in Ireland.
 
 ## List what the router holds
 
@@ -117,8 +126,27 @@ again.find({ country: 'IE', type: 'books' }) // → 0
 again.toString() === tax.toString() // → true
 ```
 
-`add` returns the router, so the calls chain. The two routers hold the same patterns, and they give the same answers: a router's answer depends on its patterns alone. We have built a table of rules that we can add to one case at a time!
+`add` returns the router, so the calls chain. `toString` gives one line for each pattern, in the order of `list`. The two routers hold the same patterns, so their text is the same, and they give the same answers: a router's answer depends on its patterns alone. We have built a table of rates that we can add to one case at a time!
+
+## Take a pattern out
+
+Germany's reduced rate for books is to end. Remove its pattern:
+
+<!-- test: after -->
+```js
+tax.remove({ country: 'DE', type: 'books' }) // → true
+
+tax.find({ country: 'DE', type: 'books' }) // → 0.19
+tax.list().length // → 4
+```
+
+`remove` answers `true` because the pattern held data. With the pattern gone, a sale of books in Germany matches only the pattern for Germany, and gets its standard rate. Removing the same pattern again changes nothing, and answers `false`:
+
+<!-- test: after -->
+```js
+tax.remove({ country: 'DE', type: 'books' }) // → false
+```
 
 ## Next
 
-To decide which of two patterns wins when they match the same number of properties, see [Choose which keys come first](/how-to/choose-key-order.html). The rules that order every match are in [How a match is chosen](/reference/matching.html).
+To decide which of two patterns wins when they match the same number of properties, see [Choose which keys come first](/how-to/choose-key-order.html). The guide [See which patterns matched](/how-to/see-what-matched.html) shows which pattern answered a query. The rules that order every match are in [How a match is chosen](/reference/matching.html).

@@ -24,25 +24,29 @@ package main
 
 import (
 	"fmt"
+	"log"
 
 	patrun "github.com/rjrodger/patrun/go"
 )
 
-func s(v string) *string { return &v }
-
 func main() {
-	pm := patrun.New()
-	pm.Add(map[string]string{"a": "1"}, s("A"))
-	pm.Add(map[string]string{"a": "1", "b": "2"}, s("AB"))
+	pm := patrun.New[string]()
+	if err := pm.Add(map[string]string{"a": "1"}, "A"); err != nil {
+		log.Fatal(err)
+	}
+	if err := pm.Add(map[string]string{"a": "1", "b": "2"}, "AB"); err != nil {
+		log.Fatal(err)
+	}
 
 	d, ok := pm.Find(map[string]string{"a": "1", "b": "2"})
-	fmt.Println(*d, ok) // AB true
+	fmt.Println(d, ok) // AB true
 }
 ```
 
 A query matches a pattern when it has every key of the pattern, and a
-pattern with more matching keys beats one with fewer. A pattern's data
-is a `*string`, and `nil` is no data.
+pattern with more matching keys beats one with fewer. `New[T]` makes a
+router whose data is of type `T`, here a string. `Add` returns an error
+for a pattern it cannot take, and no function of the package panics.
 [Build your first router in Go](https://rjrodger.github.io/patrun/tutorials/first-router-go.html)
 is a lesson that starts from here.
 
