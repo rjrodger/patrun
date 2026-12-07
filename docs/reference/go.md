@@ -5,7 +5,7 @@ order: 5
 ---
 The package is `github.com/rjrodger/patrun/go`, imported as `patrun`. Its version is the constant `patrun.Version`, {{go_version}} for this page.
 
-No exported function or method of the package panics, whatever it is given. A method that cannot take what it is given returns an error, and changes nothing.
+No exported function or method of the package panics, whatever it is given. A method that cannot take what it is given returns an error, and changes nothing. A panic in your own code stays yours: if the `MarshalJSON` or `UnmarshalJSON` of a `T` panics, the panic comes through `json.Marshal` or `json.Unmarshal`, and the router is left as it was.
 
 ## `Router[T]`
 
@@ -180,7 +180,9 @@ pm.List(nil)                       // → []
 
 ## JSON
 
-`json.Marshal` of a `*Router[T]` gives its entries in the order of `List`, as a JSON array of `{"pattern":{...},"data":...}`. The JSON means what `JSON.stringify` gives for a router of the JavaScript package with the same patterns and data, and each reads the other's, with one exception: data that is a `nil` pointer, map, or slice is written as `null`, which the JavaScript package's `add` refuses. The bytes can differ: `encoding/json` writes `<`, `>`, and `&` in a string as `\u003c`, `\u003e`, and `\u0026`, so a pattern with the interval `>5` is written another way.
+`json.Marshal` of a `*Router[T]` gives its entries in the order of `List`, as a JSON array of `{"pattern":{...},"data":...}`. The JSON means what `JSON.stringify` gives for a router of the JavaScript package with the same patterns and data, and each reads the other's, with one exception: data that is a `nil` pointer, map, or slice is written as `null`, which the JavaScript package's `add` refuses. The bytes can differ in two ways. `encoding/json` writes `<`, `>`, `&`, U+2028, and U+2029 in a string as escapes, so a pattern with the interval `>5` is written as `\u003e5`. It also writes the keys of a pattern in the order of their text, where JavaScript writes the keys that are whole numbers first.
+
+A key or a value of a pattern that is not valid UTF-8 does not come back as it was. `encoding/json` writes U+FFFD in place of each bad byte, as it does in any string.
 
 Give `json.Marshal` the pointer to a router, as `New` and `NewWith` return it. The methods are on `*Router[T]`, so `encoding/json` does not call `MarshalJSON` for a `Router[T]` value that is not addressable, and writes it as `{}`:
 

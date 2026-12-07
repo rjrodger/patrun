@@ -93,6 +93,8 @@ The data must be something JSON can hold. A function, a `Map`, or a class instan
 
 In Go, give `json.Marshal` the pointer to the router, as `New` and `NewWith` return it. A `Router[T]` value that is not addressable is written as `{}`, with no error. [The Go reference](/reference/go.html#json) shows both.
 
-The two ports write the same entries, and either can read what the other writes. One entry does not cross: Go writes data that is a `nil` pointer, map, or slice as `null`, and JavaScript's `add` refuses `null`. The bytes can differ: `encoding/json` writes `<`, `>`, and `&` inside a string as `\u003c`, `\u003e`, and `\u0026`, so a pattern with the interval `>5` is written as `\u003e5` in Go. Both mean the same string.
+The two ports write the same entries, and either can read what the other writes. One entry does not cross: Go writes data that is a `nil` pointer, map, or slice as `null`, and JavaScript's `add` refuses `null`. The bytes can differ: `encoding/json` writes `<`, `>`, and `&` inside a string as `\u003c`, `\u003e`, and `\u0026`, so a pattern with the interval `>5` is written as `\u003e5` in Go. Both mean the same string. The keys of a pattern can also come in another order, which changes nothing.
+
+In Go, keep the text of a pattern valid UTF-8 if the router is to be saved. `encoding/json` writes U+FFFD in place of each byte that is not, so such a pattern does not come back as it was.
 
 In JavaScript, `add` throws on the first entry it refuses, and the entries added before it stay in the router. Load into a new router, and use it only when every entry is in. [Handle a pattern that is refused](/how-to/handle-refused-patterns.html) says what `add` refuses.
