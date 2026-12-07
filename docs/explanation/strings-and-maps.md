@@ -25,7 +25,7 @@ A query often comes from outside the program: a message, a request, or a row of 
 
 ## Why Go returns errors
 
-patrun is a component other code is built on, and in Go it never panics. A panic in a library ends the caller's program for a mistake the caller could have handled, and a router is often given patterns read from configuration or another service. So every method that takes a pattern returns an error for one it cannot hold, and changes nothing. A caller tests the error with `errors.Is`, and decides what the mistake means for its own program. The reading methods take any query and cannot fail, as in JavaScript.
+patrun is a component other code is built on, and in Go it never panics. Only a panic in the caller's own code, such as the `MarshalJSON` of its data, is passed on. A panic in a library ends the caller's program for a mistake the caller could have handled, and a router is often given patterns read from configuration or another service. So every method that takes a pattern returns an error for one it cannot hold, and changes nothing. A caller tests the error with `errors.Is`, and decides what the mistake means for its own program. The reading methods take any query and cannot fail, as in JavaScript.
 
 ## Why Go takes strings, and data of any type
 

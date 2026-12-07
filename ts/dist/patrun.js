@@ -335,49 +335,94 @@ function ranked(valmap, missing) {
 // its own node reaches, or for the skip trail as many. A branch that is
 // new reached none before, and one that is gone reaches none.
 //
-// The node keeps a count of its branches by how far each reaches, and its
-// own reach is the furthest that any of them reaches. So remove sets the
-// reach of a node from the counts, which are as many as the longest
-// pattern has pairs, and not from the values of its key, which have no
-// limit. The counts are kept as long as the reach, so that two trees that
-// hold the same patterns are the same.
+// The node keeps a count of its branches by how far each reaches. Its
+// reach, m, is the furthest that any of them reaches, and n is how many
+// reach that far. The others are counted in c, which holds a reach and
+// then the number of branches that have it, the nearer reaches first. So
+// remove sets the reach of a node from the counts, and not from the values
+// of its key, which have no limit.
+//
+// There is a count only for a reach that some branch has, so the counts
+// take no more room than the node has branches, however many pairs a
+// pattern has. A node has no c unless its branches differ in their reach,
+// so that two trees that hold the same patterns are the same.
 function branch(node, from, to) {
     if (from === to)
         return;
-    var counts = node.c;
-    if (void 0 === counts)
-        counts = node.c = [0];
-    while (counts.length <= to)
-        counts.push(0);
-    if (0 < to)
-        counts[to]++;
-    if (0 < from)
-        counts[from]--;
-    var most = node.m;
-    if (void 0 === most) {
-        node.m = to;
+    var most = node.m || 0;
+    var top = node.n || 0;
+    var others = node.c;
+    var at;
+    // The branch is no longer counted where it reached.
+    if (0 < from) {
+        if (from === most) {
+            top--;
+        }
+        else if (others) {
+            at = others.length - 2;
+            while (0 <= at && from !== others[at])
+                at -= 2;
+            if (0 <= at && 0 === --others[at + 1])
+                others.splice(at, 2);
+        }
     }
-    else if (most < to) {
-        node.m = to;
+    // It is counted where it now reaches.
+    if (0 < to) {
+        if (to === most) {
+            top++;
+        }
+        else if (most < to) {
+            // It reaches further than any other: the reach that the node had
+            // is now one of the others, and the furthest of them.
+            if (0 < top) {
+                if (!others)
+                    others = [];
+                others.push(most, top);
+            }
+            most = to;
+            top = 1;
+        }
+        else {
+            if (!others)
+                others = [];
+            at = others.length;
+            while (0 < at && to < others[at - 2])
+                at -= 2;
+            if (0 < at && to === others[at - 2]) {
+                others[at - 1]++;
+            }
+            else {
+                others.splice(at, 0, to, 1);
+            }
+        }
     }
-    else if (from === most && 0 === counts[most]) {
-        do {
-            most--;
-        } while (0 < most && 0 === counts[most]);
-        counts.length = most + 1;
-        node.m = most;
+    // No branch reaches as far as the node did, so the furthest of the
+    // others is its reach, or with no branch left it reaches nothing.
+    if (0 === top) {
+        if (others && 0 < others.length) {
+            top = others.pop();
+            most = others.pop();
+        }
+        else {
+            most = 0;
+        }
     }
+    if (others && 0 === others.length)
+        others = void 0;
+    node.m = most;
+    node.n = top;
+    if (others !== node.c)
+        node.c = others;
 }
 // Whether a node with a key still has a value of it: an exact value, the
 // star, or a matcher's value. Its branches are counted, and the skip trail
 // is one of them, so the values of the key are not gone through.
 function hasvalues(node) {
-    var counts = node.c;
-    var branches = 0;
-    for (var far = 1; counts && far < counts.length; far++) {
-        branches += counts[far];
-    }
-    return (node.s ? 1 : 0) < branches;
+    var top = node.n || 0;
+    // Two branches or more, of which the skip trail is at most one.
+    if (1 < top || void 0 !== node.c)
+        return true;
+    return 1 === top && !node.s;
 }
 // No values. It is shared, and never changed.
 const NONE = [];
@@ -591,7 +636,9 @@ function make(options) {
                 // counts it is worked out from, and the note of their star.
                 var reached = keymap.m;
                 moved.m = reached;
-                moved.c = keymap.c;
+                moved.n = keymap.n;
+                if (void 0 !== keymap.c)
+                    moved.c = keymap.c;
                 if (void 0 !== keymap.a) {
                     moved.a = keymap.a;
                     keymap.a = void 0;
@@ -601,7 +648,9 @@ function make(options) {
                 keymap.v = strmap();
                 // The node starts again with one branch, the skip path.
                 keymap.m = 0;
-                keymap.c = [0];
+                keymap.n = 0;
+                if (void 0 !== keymap.c)
+                    keymap.c = void 0;
                 branch(keymap, 0, reached);
             }
             // Follow skip path: the patterns that do not have this key
@@ -906,7 +955,9 @@ function make(options) {
             if (void 0 !== skip.a || void 0 !== node.a)
                 node.a = skip.a;
             node.m = skip.m;
-            node.c = skip.c;
+            node.n = skip.n;
+            if (void 0 !== skip.c || void 0 !== node.c)
+                node.c = skip.c;
         }
         else {
             delete node.k;
@@ -918,8 +969,10 @@ function make(options) {
             // more slowly.
             if (void 0 !== node.a)
                 node.a = void 0;
+            if (void 0 !== node.c)
+                node.c = void 0;
             node.m = void 0;
-            node.c = void 0;
+            node.n = void 0;
         }
     }
     // The data held at exactly this pattern, or null if the pattern holds

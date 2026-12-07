@@ -233,8 +233,9 @@ func (km *keymap[T]) move(was, now int) {
 					below = below[:last]
 				}
 			}
-		} else {
-			i := reachAt(below, was)
+		} else if i := reachAt(below, was); i < len(below) && below[i].r == was {
+			// The branch has a count, as every branch does. The test is
+			// here so that no slip in the counts could make this panic.
 			below[i].n--
 			if below[i].n == 0 {
 				below = append(below[:i], below[i+1:]...)

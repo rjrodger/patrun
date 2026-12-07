@@ -547,6 +547,50 @@ describe('api', function () {
     })
   })
 
+  describe('long-patterns', function () {
+    it('a-pattern-of-very-many-pairs', async () => {
+      // What a node keeps of how far its branches reach takes no more
+      // room than it has branches. Kept as one count for each number of
+      // pairs up to its reach, the counts of this one pattern would be
+      // five thousand million. No method but toTree goes a level deeper
+      // for each pair, so none runs out of stack.
+      var pairs = 100000
+      var long = {}
+      for (var i = 0; i < pairs; i++) {
+        long['k' + i] = 'v'
+      }
+
+      var start = process.hrtime.bigint()
+
+      var pm = Patrun().add({ k0: 'v' }, 'SHORT').add(long, 'LONG')
+
+      assert.equal(pm.find(long), 'LONG')
+      assert.equal(pm.findExact(long), 'LONG')
+      assert.equal(pm.find({ k0: 'v', k1: 'x' }), 'SHORT')
+      assert.equal(pm.get(long), 'LONG')
+      assert.deepStrictEqual(pm.collect(long), ['SHORT', 'LONG'])
+      assert.deepStrictEqual(pm.collectExact(long), ['LONG'])
+      assert.deepStrictEqual(
+        pm.matches(long).map((entry) => entry.data),
+        ['LONG', 'SHORT'],
+      )
+      assert.deepStrictEqual(
+        pm.list().map((entry) => Object.keys(entry.pattern).length),
+        [1, pairs],
+      )
+      assert.equal(pm.listExact(long).length, 1)
+      assert.equal(pm.toString().split('\n').length, 2)
+      assert.equal(JSON.parse(JSON.stringify(pm)).length, 2)
+
+      assert.equal(pm.remove(long), true)
+      assert.equal(pm.remove(long), false)
+      assert.equal(pm.toTree(), Patrun().add({ k0: 'v' }, 'SHORT').toTree())
+
+      var took = Number(process.hrtime.bigint() - start) / 1e6
+      assert.ok(took < 20000, 'a pattern of ' + pairs + ' pairs took ' + took + ' ms')
+    })
+  })
+
   describe('matches', function () {
     it('the-law-on-random-routers', async () => {
       // matches has the data of collect, ordered by number of pairs, most

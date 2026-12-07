@@ -5,7 +5,7 @@ order: 5
 ---
 The package is `github.com/rjrodger/patrun/go`, imported as `patrun`. Its version is the constant `patrun.Version`, {{go_version}} for this page.
 
-No exported function or method of the package panics, whatever it is given. A method that cannot take what it is given returns an error, and changes nothing. A panic in your own code stays yours: if the `MarshalJSON` or `UnmarshalJSON` of a `T` panics, the panic comes through `json.Marshal` or `json.Unmarshal`, and the router is left as it was.
+No exported function or method of the package panics, whatever it is given. A method that cannot take what it is given returns an error, and changes nothing. A panic in your own code stays yours: if the `MarshalJSON` or `UnmarshalJSON` of a `T` panics, the panic comes through `json.Marshal` or `json.Unmarshal`, and the router is left as it was. `String` writes a panic in the `String` method of a `T` as `fmt.Sprint` writes it, into the text.
 
 ## `Router[T]`
 
@@ -184,7 +184,7 @@ pm.List(nil)                       // → []
 
 A key or a value of a pattern that is not valid UTF-8 does not come back as it was. `encoding/json` writes U+FFFD in place of each bad byte, as it does in any string.
 
-Give `json.Marshal` the pointer to a router, as `New` and `NewWith` return it. The methods are on `*Router[T]`, so `encoding/json` does not call `MarshalJSON` for a `Router[T]` value that is not addressable, and writes it as `{}`:
+Give `json.Marshal` the pointer to a router, as `New` and `NewWith` return it. The methods are on `*Router[T]`, so `encoding/json` does not call `MarshalJSON` for a `Router[T]` value that is not addressable, and writes it as `{}`. `go vet` reports a `Router[T]` that is passed or copied by value, as it reports a copied `sync.Mutex`, so it reports the first call here:
 
 ```go
 held := patrun.Router[string]{}
