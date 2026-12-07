@@ -1,0 +1,65 @@
+# listExact: the patterns that hold data and have exactly the keys of a
+# part, and every pair of it, in the order of list. A value of the part is
+# had exactly, or is the star, which asks only that a pattern has the key.
+# With the part {}, it is the empty pattern, if it holds data. It is what
+# list with its exact flag was.
+# Columns, separated by tabs: the operation; the pattern, query or part
+# (JSON); for add and refuse the data, and for every other operation the
+# answer expected; and on a clear row only, the options (JSON).
+# For listexact, the answer is a JSON array of
+# {"pattern":{...},"data":"..."}.
+
+# Only the patterns with no other keys than those of the part
+add	{}	ROOT
+add	{"a":"1"}	A
+add	{"a":"1","b":"2"}	AB
+add	{"a":"*"}	AS
+add	{"b":"2"}	B
+add	{"a":"2","b":"*"}	A2BS
+listexact	{}	[{"pattern":{},"data":"ROOT"}]
+listexact	{"a":"1"}	[{"pattern":{"a":"1"},"data":"A"}]
+listexact	{"a":"*"}	[{"pattern":{"a":"1"},"data":"A"},{"pattern":{"a":"*"},"data":"AS"}]
+listexact	{"a":"2"}	[]
+listexact	{"b":"2"}	[{"pattern":{"b":"2"},"data":"B"}]
+listexact	{"b":"*"}	[{"pattern":{"b":"2"},"data":"B"}]
+listexact	{"a":"*","b":"*"}	[{"pattern":{"a":"1","b":"2"},"data":"AB"},{"pattern":{"a":"2","b":"*"},"data":"A2BS"}]
+listexact	{"a":"1","b":"*"}	[{"pattern":{"a":"1","b":"2"},"data":"AB"}]
+listexact	{"a":"2","b":"*"}	[{"pattern":{"a":"2","b":"*"},"data":"A2BS"}]
+listexact	{"c":"1"}	[]
+list	{"a":"1"}	[{"pattern":{"a":"1"},"data":"A"},{"pattern":{"a":"1","b":"2"},"data":"AB"}]
+list	{}	[{"pattern":{},"data":"ROOT"},{"pattern":{"a":"1"},"data":"A"},{"pattern":{"a":"1","b":"2"},"data":"AB"},{"pattern":{"a":"2","b":"*"},"data":"A2BS"},{"pattern":{"a":"*"},"data":"AS"},{"pattern":{"b":"2"},"data":"B"}]
+clear
+
+# With no empty pattern, the part {} lists nothing
+add	{"a":"1"}	A
+listexact	{}	[]
+clear
+
+# An empty router lists nothing
+listexact	{}	[]
+listexact	{"a":"1"}	[]
+clear	{}		{"gex":true,"interval":true}
+
+# A glob or an interval of the part is that value itself, never a test of
+# others. An interval is asked for by any of its spellings.
+add	{"a":"x*"}	GLOB
+add	{"a":"x1"}	EXACT
+add	{"a":"x*","b":"1"}	GLOB-B
+add	{"n":"[1,5]"}	RANGE
+listexact	{"a":"x*"}	[{"pattern":{"a":"x*"},"data":"GLOB"}]
+listexact	{"a":"x1"}	[{"pattern":{"a":"x1"},"data":"EXACT"}]
+listexact	{"a":"x2"}	[]
+listexact	{"a":"*"}	[{"pattern":{"a":"x1"},"data":"EXACT"},{"pattern":{"a":"x*"},"data":"GLOB"}]
+listexact	{"n":"1..5"}	[{"pattern":{"n":"[1,5]"},"data":"RANGE"}]
+listexact	{"n":">=1&<=5"}	[{"pattern":{"n":"[1,5]"},"data":"RANGE"}]
+listexact	{"n":"3"}	[]
+clear	{}		{"order":["srv"]}
+
+# With a key order, in the order of list
+add	{"cmd":"a","srv":"s"}	AS
+add	{"cmd":"b","srv":"s"}	BS
+add	{"cmd":"a","srv":"t"}	AT
+listexact	{"cmd":"*","srv":"*"}	[{"pattern":{"srv":"s","cmd":"a"},"data":"AS"},{"pattern":{"srv":"s","cmd":"b"},"data":"BS"},{"pattern":{"srv":"t","cmd":"a"},"data":"AT"}]
+listexact	{"cmd":"a","srv":"*"}	[{"pattern":{"srv":"s","cmd":"a"},"data":"AS"},{"pattern":{"srv":"t","cmd":"a"},"data":"AT"}]
+listexact	{"srv":"s"}	[]
+clear

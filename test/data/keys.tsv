@@ -1,8 +1,11 @@
 # Keys: the empty string is not a key, and keys are ordered by code point.
-# Columns: operation	pattern (JSON)	data	expected	options (JSON, optional)
-# Operations: add, refuse, find, findexact, collect, list, remove, clear
+# Columns, separated by tabs: the operation; the pattern, query or part
+# (JSON); for add and refuse the data, and for every other operation the
+# answer expected; and on a clear row only, the options (JSON).
 # "refuse" is an add that the port must refuse with an error (a TypeError in
-# TypeScript, a panic in Go), leaving the router as it was.
+# TypeScript, an error in Go), leaving the router as it was. get, remove,
+# list and listExact refuse such a pattern too, so no row here asks them
+# about one: the ports' own tests do. A query is never refused.
 
 # A pattern cannot have the empty string as a key
 add	{"a":"1"}	A
@@ -45,13 +48,11 @@ findexact	{}	R
 collect	{"":"x","a":"1","b":"2"}	["R","A","AB","BS"]
 clear
 
-# A partial pattern with the empty string as a key lists nothing: no
-# pattern has such a pair
+# A query with the empty string as a key matches by its other pairs
 add	{}	R
 add	{"a":"1"}	A
-list	{"":"1"}	[]
-list	{"":"*"}	[]
-list	{"":"1","a":"1"}	[]
+matches	{"":"1","a":"1"}	[{"pattern":{"a":"1"},"data":"A"},{"pattern":{},"data":"R"}]
+matches	{"":"1"}	[{"pattern":{},"data":"R"}]
 clear	{}		{"gex":true}
 
 # The same with gex on
@@ -62,7 +63,6 @@ find	{"":"1"}	null
 find	{"":"1","a":"1"}	A
 findexact	{"":"1","a":"1"}	null
 collect	{"":"1","a":"1"}	["A"]
-list	{"":"*"}	[]
 list	{}	[{"pattern":{"a":"1"},"data":"A"}]
 clear
 

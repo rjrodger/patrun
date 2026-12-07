@@ -6,7 +6,40 @@ const path = require('node:path')
 const Patrun = require('../dist/patrun')
 
 // The rows both ports run, in the repository's test/data.
+//
+// A row has at most four columns, separated by tabs:
+//   1. the operation
+//   2. the pattern, query or part, as JSON
+//   3. for add and refuse, the data; for every other operation, the
+//      answer expected: the data or null for find, findexact and get; a
+//      JSON array of data for collect and collectexact; a JSON array of
+//      {"pattern":{...},"data":"..."} for list, listexact and matches; a
+//      JSON array of the lines of toString() for string; and for remove,
+//      if it is there, true or false, the result
+//   4. only on a clear row: the options of the router, as JSON
+//
+// A clear row starts a section, which runs on a new router. Anything this
+// harness does not know is an error, so that a row is never left
+// unchecked: an operation it does not know, an add with no data or with
+// null, a fourth column on any row but clear, and JSON that does not
+// parse.
 const DATA_DIR = path.join(__dirname, '..', '..', 'test', 'data')
+
+const OPERATIONS = [
+  'add',
+  'refuse',
+  'remove',
+  'find',
+  'findexact',
+  'get',
+  'collect',
+  'collectexact',
+  'list',
+  'listexact',
+  'matches',
+  'string',
+  'clear',
+]
 
 function parseTSV(filepath) {
   const content = fs.readFileSync(filepath, 'utf8')
@@ -17,20 +50,70 @@ function parseTSV(filepath) {
     const trimmed = lines[i].trim()
     if (!trimmed || trimmed.startsWith('#')) continue
 
+    const at = `${path.basename(filepath)}:${i + 1}`
     const parts = trimmed.split('\t')
     const op = parts[0]
-    const patStr = parts[1] || '{}'
-    const data = parts[2] !== undefined ? parts[2] : undefined
-    const extra = parts[3] || undefined
+
+    if (!OPERATIONS.includes(op)) {
+      throw new Error(`${at}: unknown operation ${JSON.stringify(op)}`)
+    }
+
+    if (4 < parts.length) {
+      throw new Error(`${at}: a row has at most four columns`)
+    }
+
+    const third = parts[2]
+    const fourth = parts[3]
+
+    if ('clear' !== op && undefined !== fourth && '' !== fourth) {
+      throw new Error(
+        `${at}: only a clear row has a fourth column, the options: ${op} has ${JSON.stringify(fourth)}`,
+      )
+    }
+
+    if (('add' === op || 'refuse' === op) && (undefined === third || '' === third || 'null' === third)) {
+      throw new Error(`${at}: an ${op} row must have data, which is not null`)
+    }
+
+    if ('remove' === op && undefined !== third && !['', 'true', 'false'].includes(third)) {
+      throw new Error(`${at}: the result of remove is true or false, not ${JSON.stringify(third)}`)
+    }
 
     let pat
     try {
-      pat = JSON.parse(patStr)
-    } catch {
-      pat = {}
+      pat = JSON.parse(parts[1] || '{}')
+    } catch (e) {
+      throw new Error(`${at}: the second column is not JSON: ${parts[1]}`)
     }
 
-    ops.push({ op, pat, data, extra, line: i + 1 })
+    // The definition's oracle reads a pattern as keys with string values.
+    if (null === pat || 'object' !== typeof pat || Array.isArray(pat) ||
+      Object.values(pat).some((val) => 'string' !== typeof val)) {
+      throw new Error(`${at}: the second column must be a map of strings: ${parts[1]}`)
+    }
+
+    let opts = {}
+    if ('clear' === op && undefined !== fourth && '' !== fourth) {
+      try {
+        opts = JSON.parse(fourth)
+      } catch (e) {
+        throw new Error(`${at}: the options are not JSON: ${fourth}`)
+      }
+    }
+
+    let expected = third
+    if (['collect', 'collectexact', 'list', 'listexact', 'matches', 'string'].includes(op)) {
+      try {
+        expected = JSON.parse(third)
+      } catch (e) {
+        throw new Error(`${at}: the expected answer of ${op} is not JSON: ${third}`)
+      }
+      if (!Array.isArray(expected)) {
+        throw new Error(`${at}: the expected answer of ${op} is a JSON array`)
+      }
+    }
+
+    ops.push({ op, pat, data: third, expected, opts, line: i + 1 })
   }
 
   return ops
@@ -47,11 +130,7 @@ function groupSections(ops) {
       if (current.ops.length > 0) {
         sections.push(current)
       }
-      let opts = {}
-      if (op.extra) {
-        try { opts = JSON.parse(op.extra) } catch {}
-      }
-      current = { opts, ops: [] }
+      current = { opts: op.opts, ops: [] }
     } else {
       current.ops.push(op)
     }
@@ -64,6 +143,8 @@ function groupSections(ops) {
   return sections
 }
 
+const entries = (list) => list.map((r) => ({ pattern: r.pattern, data: r.data }))
+
 function runTSVFile(filepath) {
   const filename = path.basename(filepath, '.tsv')
   const ops = parseTSV(filepath)
@@ -72,86 +153,93 @@ function runTSVFile(filepath) {
   describe(`tsv: ${filename}`, () => {
     for (let si = 0; si < sections.length; si++) {
       const section = sections[si]
-      const assertions = section.ops.filter(o =>
-        ['find', 'findexact', 'collect', 'collectexact', 'list', 'get'].includes(o.op)
-      )
-      if (assertions.length === 0) continue
-
-      const firstAssert = assertions[0]
-      const label = `section ${si + 1}: ${assertions.map(a => `${a.op}@L${a.line}`).join(', ')}`
+      const asked = section.ops.filter((o) => !['add', 'refuse'].includes(o.op))
+      const label = `section ${si + 1}: ` +
+        (0 < asked.length
+          ? asked.map((a) => `${a.op}@L${a.line}`).join(', ')
+          : `add@L${section.ops[0].line}`)
 
       test(label, () => {
         const pr = Patrun(section.opts)
 
-        for (const { op, pat, data, extra, line } of section.ops) {
+        for (const { op, pat, data, expected, line } of section.ops) {
+          const at = `L${line}: ${op}(${JSON.stringify(pat)})`
+
           switch (op) {
             case 'add':
-              pr.add(pat, data === 'null' ? null : data)
+              pr.add(pat, data)
               break
 
             // An add that must be refused, leaving the router as it was.
-            case 'refuse':
-              assert.throws(
-                () => pr.add(pat, data === 'null' ? null : data),
-                TypeError,
-                `L${line}: add(${JSON.stringify(pat)}) should be refused`)
-              break
-
-            case 'find': {
-              const result = pr.find(pat)
-              const expected = data === 'null' ? null : data
-              assert.strictEqual(result, expected,
-                `L${line}: find(${JSON.stringify(pat)}) expected ${JSON.stringify(expected)} got ${JSON.stringify(result)}`)
+            case 'refuse': {
+              const before = pr.toTree()
+              assert.throws(() => pr.add(pat, data), TypeError, `${at} should be refused`)
+              assert.equal(pr.toTree(), before, `${at} changed the router`)
               break
             }
 
-            // findExact, and its earlier spelling.
-            case 'findexact': {
-              const result = pr.findExact(pat)
-              const expected = data === 'null' ? null : data
-              assert.strictEqual(result, expected,
-                `L${line}: findExact(${JSON.stringify(pat)}) expected ${JSON.stringify(expected)} got ${JSON.stringify(result)}`)
-              assert.strictEqual(pr.findexact(pat), expected,
-                `L${line}: findexact(${JSON.stringify(pat)}) expected ${JSON.stringify(expected)}`)
+            // The result is checked when the row gives it.
+            case 'remove': {
+              const result = pr.remove(pat)
+              if ('true' === data || 'false' === data) {
+                assert.strictEqual(result, 'true' === data, `${at} expected ${data} got ${result}`)
+              }
               break
             }
 
-            case 'remove':
-              pr.remove(pat)
-              break
-
-            // The data held at exactly the pattern.
+            case 'find':
+            case 'findexact':
             case 'get': {
-              const result = pr.get(pat)
-              const expected = data === 'null' ? null : data
-              assert.strictEqual(result, expected,
-                `L${line}: get(${JSON.stringify(pat)}) expected ${JSON.stringify(expected)} got ${JSON.stringify(result)}`)
+              const result = 'find' === op ? pr.find(pat)
+                : 'findexact' === op ? pr.findExact(pat)
+                  : pr.get(pat)
+              const want = data === 'null' ? null : data
+              assert.strictEqual(result, want,
+                `${at} expected ${JSON.stringify(want)} got ${JSON.stringify(result)}`)
               break
             }
 
-            // collect and collectExact, and the flags of find that they
-            // name: collectexact is find with both exact and collect.
             case 'collect':
             case 'collectexact': {
               const result = 'collectexact' === op ? pr.collectExact(pat) : pr.collect(pat)
-              let expected
-              try { expected = JSON.parse(data) } catch { expected = [] }
               assert.deepStrictEqual(result, expected,
-                `L${line}: ${op}(${JSON.stringify(pat)}) expected ${JSON.stringify(expected)} got ${JSON.stringify(result)}`)
-              assert.deepStrictEqual(pr.find(pat, 'collectexact' === op, true), expected,
-                `L${line}: find with the flags of ${op}(${JSON.stringify(pat)}) expected ${JSON.stringify(expected)}`)
+                `${at} expected ${JSON.stringify(expected)} got ${JSON.stringify(result)}`)
               break
             }
 
-            case 'list': {
-              const result = pr.list(pat)
-              let expected
-              try { expected = JSON.parse(data) } catch { expected = [] }
-              const simplified = result.map(r => ({ pattern: r.pattern, data: r.data }))
-              assert.deepStrictEqual(simplified, expected,
-                `L${line}: list(${JSON.stringify(pat)}) expected ${JSON.stringify(expected)} got ${JSON.stringify(simplified)}`)
+            case 'list':
+            case 'listexact':
+            case 'matches': {
+              const result = entries(
+                'list' === op ? pr.list(pat)
+                  : 'listexact' === op ? pr.listExact(pat)
+                    : pr.matches(pat))
+              assert.deepStrictEqual(result, expected,
+                `${at} expected ${JSON.stringify(expected)} got ${JSON.stringify(result)}`)
+
+              // What matches gives agrees with collect and find.
+              if ('matches' === op) {
+                assert.deepStrictEqual(
+                  result.map((e) => e.data).sort(),
+                  pr.collect(pat).slice().sort(),
+                  `${at} has the data of collect`)
+                assert.strictEqual(pr.find(pat), 0 < result.length ? result[0].data : null,
+                  `${at} begins with find`)
+              }
               break
             }
+
+            // The lines of toString. An empty router has none.
+            case 'string': {
+              const text = pr.toString()
+              const result = '' === text ? [] : text.split('\n')
+              assert.deepStrictEqual(result, expected,
+                `${at} expected ${JSON.stringify(expected)} got ${JSON.stringify(result)}`)
+              break
+            }
+
+            default:
+              assert.fail(`${at}: unknown operation`)
           }
         }
       })
@@ -165,3 +253,40 @@ const tsvFiles = fs.readdirSync(DATA_DIR).filter(f => f.endsWith('.tsv')).sort()
 for (const file of tsvFiles) {
   runTSVFile(path.join(DATA_DIR, file))
 }
+
+// The harness refuses what it does not know, so that no row goes
+// unchecked.
+describe('tsv: the harness', () => {
+  const scratch = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'patrun-tsv-'))
+  const refused = (rows) => {
+    const file = path.join(scratch, 'rows.tsv')
+    fs.writeFileSync(file, rows.join('\n') + '\n')
+    return () => parseTSV(file)
+  }
+
+  test('refuses what it does not know', () => {
+    assert.throws(refused(['frobnicate\t{}\tX']), /unknown operation "frobnicate"/)
+    assert.throws(refused(['add\t{"a":"1"}\tnull']), /must have data/)
+    assert.throws(refused(['add\t{"a":"1"}']), /must have data/)
+    assert.throws(refused(['add\t{"a":"1"}\t']), /must have data/)
+    assert.throws(refused(['find\t{"a":"1"}\t\tA']), /only a clear row has a fourth column/)
+    assert.throws(refused(['remove\t{"a":"1"}\t\ttrue']), /only a clear row has a fourth column/)
+    assert.throws(refused(['remove\t{"a":"1"}\tyes']), /true or false/)
+    assert.throws(refused(['list\t{}\tnot json']), /not JSON/)
+    assert.throws(refused(['list\t{}\t{}']), /JSON array/)
+    assert.throws(refused(['add\t{"a":1}\tA']), /map of strings/)
+    assert.throws(refused(['add\t{a}\tA']), /not JSON/)
+  })
+
+  test('takes what it knows', () => {
+    const ops = refused([
+      'clear\t{}\t\t{"gex":["a"]}',
+      'add\t{"a":"x*"}\tG',
+      'remove\t{"a":"x*"}\ttrue',
+      'remove\t{"a":"x*"}',
+      'string\t{}\t[]',
+    ])()
+    assert.deepStrictEqual(ops.map((o) => o.op), ['clear', 'add', 'remove', 'remove', 'string'])
+    assert.deepStrictEqual(ops[0].opts, { gex: ['a'] })
+  })
+})

@@ -1,7 +1,9 @@
 # A router's key order. The keys that its order option names come
 # first, in the order given, and every other key after them, in the order
 # of strings. It decides between patterns with as many pairs.
-# Columns: operation	pattern (JSON)	data	expected	options (JSON, optional)
+# Columns, separated by tabs: the operation; the pattern, query or part
+# (JSON); for add and refuse the data, and for every other operation the
+# answer expected; and on a clear row only, the options (JSON).
 # The options of a section are on the clear row before it.
 clear	{}		{"order":["srv"]}
 

@@ -1,0 +1,88 @@
+# string: the lines of toString() in the npm port and String() in the Go
+# port. There is one line for each pattern that holds data, in the order
+# of list. A line is the pattern's pairs, each written key=value, or
+# key~value for a glob or an interval, joined by a comma and a space; then
+# " -> "; then the data between < and >. The empty pattern's line is
+# " -> <data>", with nothing before the arrow. An empty router has no
+# lines.
+# Columns, separated by tabs: the operation; the pattern, query or part
+# (JSON); for add and refuse the data, and for every other operation the
+# answer expected; and on a clear row only, the options (JSON).
+# For string, the second column is {} and the answer is a JSON array of
+# the lines.
+
+# An empty router
+string	{}	[]
+clear
+
+# The empty pattern
+add	{}	ROOT
+string	{}	[" -> <ROOT>"]
+add	{"a":"1"}	A
+string	{}	[" -> <ROOT>","a=1 -> <A>"]
+clear
+
+# The order of list: whole numbers first, in numeric order, then other
+# values as text, then the star. So a=9 comes before a=10.
+add	{"a":"x"}	X
+add	{"a":"*"}	STAR
+add	{"a":"10"}	TEN
+add	{"a":"9"}	NINE
+add	{"a":"b"}	B
+add	{"a":"100"}	HUNDRED
+add	{"a":"-1"}	MINUS-ONE
+string	{}	["a=9 -> <NINE>","a=10 -> <TEN>","a=100 -> <HUNDRED>","a=-1 -> <MINUS-ONE>","a=b -> <B>","a=x -> <X>","a=* -> <STAR>"]
+list	{}	[{"pattern":{"a":"9"},"data":"NINE"},{"pattern":{"a":"10"},"data":"TEN"},{"pattern":{"a":"100"},"data":"HUNDRED"},{"pattern":{"a":"-1"},"data":"MINUS-ONE"},{"pattern":{"a":"b"},"data":"B"},{"pattern":{"a":"x"},"data":"X"},{"pattern":{"a":"*"},"data":"STAR"}]
+clear
+
+# A pattern comes before those that add pairs to it, and the pairs of a
+# line come in the router's key order
+add	{"a":"2","b":"10"}	A2-B10
+add	{"a":"10"}	A10
+add	{"a":"2","b":"9"}	A2-B9
+add	{"b":"3"}	B3
+add	{"a":"2"}	A2
+add	{}	ROOT
+string	{}	[" -> <ROOT>","a=2 -> <A2>","a=2, b=9 -> <A2-B9>","a=2, b=10 -> <A2-B10>","a=10 -> <A10>","b=3 -> <B3>"]
+clear	{}		{"order":["srv"]}
+
+# With a key order, the keys it names first
+add	{"cmd":"list"}	CMD
+add	{"srv":"user"}	SRV
+add	{"cmd":"x","srv":"user","role":"r"}	ALL
+string	{}	["srv=user -> <SRV>","srv=user, cmd=x, role=r -> <ALL>","cmd=list -> <CMD>"]
+clear	{}		{"gex":true,"interval":true}
+
+# A glob or an interval is written with ~, after the exact values of its
+# key and before the star
+add	{"a":"*"}	STAR
+add	{"a":"x*"}	GLOB
+add	{"a":"x"}	X
+add	{"a":">5"}	OVER
+add	{"a":"[1,5]"}	RANGE
+add	{"a":"x*","b":"1"}	GLOB-B
+string	{}	["a=x -> <X>","a~x* -> <GLOB>","a~x*, b=1 -> <GLOB-B>","a~[1,5] -> <RANGE>","a~>5 -> <OVER>","a=* -> <STAR>"]
+clear
+
+# With no matcher, the same values are exact, and written with =
+add	{"a":"x*"}	TEXT
+add	{"a":">5"}	MORE
+string	{}	["a=>5 -> <MORE>","a=x* -> <TEXT>"]
+clear
+
+# The empty string is a value
+add	{"a":"","b":"1"}	EMPTY
+string	{}	["a=, b=1 -> <EMPTY>"]
+clear
+
+# A removed pattern has no line
+add	{"a":"1"}	A
+add	{"a":"1","b":"2"}	AB
+add	{"b":"2"}	B
+remove	{"a":"1"}	true
+string	{}	["a=1, b=2 -> <AB>","b=2 -> <B>"]
+remove	{"a":"1","b":"2"}	true
+string	{}	["b=2 -> <B>"]
+remove	{"b":"2"}	true
+string	{}	[]
+clear

@@ -1,6 +1,8 @@
 # List tests
-# Columns: operation	pattern (JSON)	data	expected
-# For list operations, expected is a JSON array of {pattern, data} objects
+# Columns, separated by tabs: the operation; the pattern, query or part
+# (JSON); for add and refuse the data, and for every other operation the
+# answer expected; and on a clear row only, the options (JSON).
+# For list, the answer is a JSON array of {"pattern":{...},"data":"..."}.
 
 # Basic list
 add	{"a":"1"}	A1

@@ -1,7 +1,9 @@
 # The star: a pattern value of * takes any value. A query matches it if it
 # has a value for the key, whatever the value, and does not if it has none.
 # It is the same with or without gex, which does not treat a lone * as a glob.
-# Columns: operation	pattern (JSON)	data	expected	options (JSON, optional)
+# Columns, separated by tabs: the operation; the pattern, query or part
+# (JSON); for add and refuse the data, and for every other operation the
+# answer expected; and on a clear row only, the options (JSON).
 
 # Any value matches, the empty string too, but not a missing key
 add	{"a":"*"}	AS

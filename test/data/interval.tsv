@@ -1,5 +1,7 @@
 # Interval matcher tests
-# Columns: operation	pattern (JSON)	data	expected	options (JSON, optional)
+# Columns, separated by tabs: the operation; the pattern, query or part
+# (JSON); for add and refuse the data, and for every other operation the
+# answer expected; and on a clear row only, the options (JSON).
 # Use options {"interval":true} on clear to create interval-enabled instance
 
 # Basic greater than
