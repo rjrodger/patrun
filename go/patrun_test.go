@@ -935,7 +935,7 @@ func TestPatternsAreMaps(t *testing.T) {
 }
 
 // shape writes out every node of the tree, the ones that hold no data too,
-// with the reach of each, so that two trees can be compared for what was
+// with the reach of each and its count of branches by reach, so that two trees can be compared for what was
 // made in them. A nil node is an empty one.
 func shape[T any](km *keymap[T]) string {
 	return shapeWith(km, false)
@@ -989,7 +989,11 @@ func shapeOf[T any](b *strings.Builder, km *keymap[T], bySense bool) {
 		shapeOf(b, km.s, bySense)
 		b.WriteString(";")
 	}
-	fmt.Fprintf(b, "m=%d}", km.m)
+	fmt.Fprintf(b, "m=%d;n=%d", km.m, km.n)
+	if km.c != nil {
+		fmt.Fprintf(b, ";c=%v", *km.c)
+	}
+	b.WriteString("}")
 }
 
 // Remove looks for the pattern's own node, so a pattern that was never

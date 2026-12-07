@@ -313,9 +313,12 @@ func newWithT[T any](t testing.TB, opts Options) *Router[T] {
 
 // checkReach fails unless every node's reach is the most pairs that a
 // pattern has from it on: one more than the reach of a value's node, or
-// the reach along the skip path. It also fails on a node that leads
-// nowhere and holds nothing, below the top.
-func checkReach[T any](t *testing.T, km *keymap[T], top bool) {
+// the reach along the skip path. It fails unless every node's counts of its
+// branches by reach are a count of them made again: how many reach as far
+// as the node, and one count for each reach below that a branch has, in
+// order, or nil with none. It also fails on a node that leads nowhere and
+// holds nothing, below the top.
+func checkReach[T any](t testing.TB, km *keymap[T], top bool) {
 	t.Helper()
 	if km == nil {
 		return
@@ -327,20 +330,43 @@ func checkReach[T any](t *testing.T, km *keymap[T], top bool) {
 		t.Fatalf("a node has the key %q with no values", km.k)
 	}
 	m := 0
+	byReach := map[int]int{}
+	branch := func(r int) {
+		m = max(m, r)
+		if r > 0 {
+			byReach[r]++
+		}
+	}
 	if km.s != nil {
 		checkReach(t, km.s, false)
-		m = km.s.m
+		branch(km.s.m)
 	}
 	for _, node := range km.v {
 		checkReach(t, node, false)
-		m = max(m, node.m+1)
+		branch(node.m + 1)
 	}
 	for _, held := range km.g {
 		checkReach(t, held.node, false)
-		m = max(m, held.node.m+1)
+		branch(held.node.m + 1)
 	}
 	if km.m != m {
 		t.Fatalf("a node of the key %q has the reach %d, not %d", km.k, km.m, m)
+	}
+	var count []reachCount
+	for r := 1; r < m; r++ {
+		if n := byReach[r]; n > 0 {
+			count = append(count, reachCount{r: r, n: n})
+		}
+	}
+	var below []reachCount
+	if km.c != nil {
+		below = *km.c
+		if len(below) == 0 {
+			t.Fatalf("a node of the key %q points to no counts below its reach", km.k)
+		}
+	}
+	if int(km.n) != byReach[m] || !reflect.DeepEqual(below, count) {
+		t.Fatalf("a node of the key %q counts %d branches at its reach %d and %v below it, not %d and %v", km.k, km.n, m, below, byReach[m], count)
 	}
 }
 
@@ -728,4 +754,65 @@ func TestNoPanics(t *testing.T) {
 	call("UnmarshalJSON of a func", func() {
 		_ = New[func()]().UnmarshalJSON([]byte(`[{"pattern":{},"data":1}]`))
 	})
+}
+
+// panicky is data whose own methods panic.
+type panicky string
+
+func (panicky) String() string                { panic("String panics") }
+func (panicky) MarshalJSON() ([]byte, error)  { panic("MarshalJSON panics") }
+func (*panicky) UnmarshalJSON(b []byte) error { panic("UnmarshalJSON panics") }
+
+// A panic in the caller's own code is the caller's: one in the MarshalJSON
+// or UnmarshalJSON of the data comes through, and the router is as it was.
+// String writes one in the String method of the data, as fmt.Sprint does.
+func TestCallersPanic(t *testing.T) {
+	r := New[panicky]()
+	mustAdd(t, r, map[string]string{"a": "1"}, "A")
+	mustAdd(t, r, map[string]string{"a": "1", "b": "2"}, "AB")
+	before := shape(r.top)
+	entries, _ := r.List(nil)
+
+	caught := func(name string, fn func()) (got any) {
+		t.Helper()
+		defer func() { got = recover() }()
+		fn()
+		t.Errorf("%s did not panic", name)
+		return nil
+	}
+	unchanged := func(name string) {
+		t.Helper()
+		if got := shape(r.top); got != before {
+			t.Errorf("after %s panicked, the tree is\n%s\nnot\n%s", name, got, before)
+		}
+		if got, _ := r.List(nil); !reflect.DeepEqual(got, entries) {
+			t.Errorf("after %s panicked, List gives %v, not %v", name, got, entries)
+		}
+	}
+
+	if got := caught("MarshalJSON", func() { _, _ = r.MarshalJSON() }); got != "MarshalJSON panics" {
+		t.Errorf("MarshalJSON panicked with %v", got)
+	}
+	unchanged("MarshalJSON")
+
+	if got := caught("json.Marshal", func() { _, _ = json.Marshal(r) }); got != "MarshalJSON panics" {
+		t.Errorf("json.Marshal panicked with %v", got)
+	}
+	unchanged("json.Marshal")
+
+	text := []byte(`[{"pattern":{"c":"3"},"data":"C"}]`)
+	if got := caught("UnmarshalJSON", func() { _ = r.UnmarshalJSON(text) }); got != "UnmarshalJSON panics" {
+		t.Errorf("UnmarshalJSON panicked with %v", got)
+	}
+	unchanged("UnmarshalJSON")
+
+	if got := caught("json.Unmarshal", func() { _ = json.Unmarshal(text, r) }); got != "UnmarshalJSON panics" {
+		t.Errorf("json.Unmarshal panicked with %v", got)
+	}
+	unchanged("json.Unmarshal")
+
+	if got := r.String(); !strings.Contains(got, "a=1 -> <%!v(PANIC=String method: String panics)>") {
+		t.Errorf("String gave %q", got)
+	}
+	unchanged("String")
 }

@@ -7,7 +7,8 @@ own list in [ts/CHANGELOG.md](https://github.com/rjrodger/patrun/blob/master/ts/
 
 A breaking change of the API, to be released as 0.5.0, and made in the
 npm package as 10.0.0. No exported function or method panics now: each
-refusal is a returned error. A router is generic in the type of its data,
+refusal is a returned error. A panic in the data's own `MarshalJSON` or
+`UnmarshalJSON` still passes on, and leaves the router as it was. A router is generic in the type of its data,
 and its zero value is ready to use. The answers of `Find`, `FindExact`,
 `Collect`, `CollectExact`, `Get` and `List` do not change.
 
@@ -87,6 +88,13 @@ and its zero value is ready to use. The answers of `Find`, `FindExact`,
   npm package's, and mean the same. Give `json.Marshal` the pointer: a
   `Router[T]` value that is not addressable is still written as `{}`.
   It gave `{}` for the pointer too.
+- **`Entry` has JSON tags**, so `json.Marshal` of one entry writes
+  `"pattern"` and `"data"`, where `ListEntry` wrote `"Pattern"` and
+  `"Data"`.
+- **A key or a value that is not valid UTF-8 does not survive JSON.**
+  `Add` takes it, and `json.Marshal` of the router writes U+FFFD in place
+  of each bad byte, as `encoding/json` writes any string, so the pattern
+  read back is not the pattern that was added.
 - **The errors.** Each is wrapped with the name of the method, in the
   form `patrun: Add: the pattern must be a map, not nil`, and
   `errors.Is` tells it: `ErrNilPattern`, `ErrEmptyKey`, `ErrNilRouter`,
@@ -101,6 +109,9 @@ and its zero value is ready to use. The answers of `Find`, `FindExact`,
 - **The zero value of a `Router` is an empty router**, ready to use. A
   nil `*Router` reads as an empty one, and its `Add` returns
   `ErrNilRouter`. Reading a zero router writes nothing to it.
+- **`go vet` reports a `Router` that is copied**, as it reports a
+  `sync.Mutex` that is copied: passed by value, assigned, or given to
+  `json.Marshal` or `fmt.Println` as a value and not a pointer.
 - **`NewWith`** checks `Order`, `GexKeys` and `IntervalKeys`: each must
   name no key twice and not the empty string. It copies them.
 - **`Options.GexKeys` and `Options.IntervalKeys`** turn globs or

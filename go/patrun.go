@@ -15,7 +15,11 @@
 // errors.Is tells as ErrNilPattern or ErrEmptyKey, for anything else, and
 // then change nothing. A query may be any map: nothing matches a nil query,
 // and a key that is the empty string is one that no pattern has. No
-// function or method of the package panics.
+// function or method of the package panics. A panic in the caller's own
+// code is the caller's: one in the MarshalJSON or UnmarshalJSON of the data
+// passes on through MarshalJSON or UnmarshalJSON, and leaves the router as
+// it was. String writes a panic in the String method of the data, as
+// fmt.Sprint does.
 //
 // The zero value of a Router is an empty router with no options, ready to
 // use. A Router has no lock. Find, FindExact, Collect, CollectExact,
@@ -51,8 +55,8 @@ var (
 	// empty string as a key.
 	ErrEmptyKey = errors.New("the pattern must not have the empty string as a key")
 
-	// ErrNilRouter is returned by a method that changes a router when it is
-	// called on a nil *Router.
+	// ErrNilRouter is returned by Add and UnmarshalJSON when they are called
+	// on a nil *Router.
 	ErrNilRouter = errors.New("the router must not be nil")
 
 	// ErrEmptyOptionKey is returned by NewWith when Order, GexKeys or
@@ -120,7 +124,17 @@ type Entry[T any] struct {
 // Data is held by value: what a method returns is a copy, and changing it
 // changes nothing in the router, unless T is a type that shares what it
 // refers to, such as a pointer, a slice or a map.
+//
+// A Router is used through a pointer, as its methods take one, and go vet
+// reports one that is copied. A copy shares the tree of the router it was
+// copied from, and json.Marshal and fmt write a Router value that is not
+// addressable as a struct, and not as its entries.
 type Router[T any] struct {
+	// go vet reports a Router that is copied: its methods have pointer
+	// receivers, and a copy shares the tree with the router it was copied
+	// from.
+	_ noCopy
+
 	top *keymap[T]
 
 	gex      keysOn
@@ -129,6 +143,13 @@ type Router[T any] struct {
 	// The place of each key that Options.Order names, or nil with none.
 	place map[string]int
 }
+
+// noCopy makes go vet report a struct that holds it and is copied, as
+// copylocks reports a sync.Mutex that is copied. It holds nothing.
+type noCopy struct{}
+
+func (*noCopy) Lock()   {}
+func (*noCopy) Unlock() {}
 
 // keysOn says at which keys a matcher works: every key, or those named.
 type keysOn struct {
@@ -150,6 +171,12 @@ type keymap[T any] struct {
 	d   T                     // the data of the pattern that ends here
 	has bool                  // whether d is data
 
+	// How many of the node's branches reach m: see c. It is put here, in
+	// the room that has leaves, so the node is no larger for it. A node of
+	// 2^31 branches would take hundreds of gigabytes, so an int32 holds
+	// the count.
+	n int32
+
 	// The star's node, v["*"], if this key has it. find looks for it at
 	// every key it matches.
 	a *keymap[T]
@@ -158,6 +185,107 @@ type keymap[T any] struct {
 	// the tree on, along the skip path too. find uses this to leave
 	// branches that cannot do better than the match it has.
 	m int
+
+	// The branches of the node, counted by how far each reaches. A branch
+	// is the node of an exact value, the star's among them, or of a
+	// matcher's value, which reaches one more than that node's m, or the
+	// skip node, which reaches its m. m is the furthest that a branch
+	// reaches, or 0 with none, and n is how many branches reach m. c
+	// counts the branches that reach less far, with one count for each
+	// reach that a branch has, in the order of the reach, and none for a
+	// reach of 0. It is nil with none, so that two trees that hold the
+	// same patterns are equal. Add and Remove keep the counts, so that
+	// Remove need not look at every value of a key to set m again.
+	//
+	// The counts are kept only for the reaches that branches have, and not
+	// for every reach up to m, as a node at the start of a pattern of k
+	// pairs reaches k, and a pattern would then take memory that grows as
+	// k squared. Most nodes have every branch at their m, and need no c,
+	// so it is a pointer, which takes less room in each node than a slice.
+	c *[]reachCount
+}
+
+// reachCount is how many of a node's branches reach r pairs.
+type reachCount struct {
+	r, n int
+}
+
+// move moves one of a node's branches from the reach was to the reach now,
+// where 0 is no branch, and sets the node's reach from its branches.
+func (km *keymap[T]) move(was, now int) {
+	if was == now {
+		return
+	}
+
+	var below []reachCount
+	if km.c != nil {
+		below = *km.c
+	}
+
+	if was > 0 {
+		if was == km.m {
+			km.n--
+			if km.n == 0 {
+				// The furthest of the branches that reach less far.
+				km.m = 0
+				if last := len(below) - 1; last >= 0 {
+					km.m, km.n = below[last].r, int32(below[last].n)
+					below = below[:last]
+				}
+			}
+		} else {
+			i := reachAt(below, was)
+			below[i].n--
+			if below[i].n == 0 {
+				below = append(below[:i], below[i+1:]...)
+			}
+		}
+	}
+
+	if now > 0 {
+		switch {
+		case now == km.m:
+			km.n++
+		case now > km.m:
+			if km.m > 0 {
+				below = append(below, reachCount{r: km.m, n: int(km.n)})
+			}
+			km.m, km.n = now, 1
+		default:
+			i := reachAt(below, now)
+			if i < len(below) && below[i].r == now {
+				below[i].n++
+			} else {
+				below = append(below, reachCount{})
+				copy(below[i+1:], below[i:])
+				below[i] = reachCount{r: now, n: 1}
+			}
+		}
+	}
+
+	switch {
+	case len(below) == 0:
+		km.c = nil
+	case km.c == nil:
+		km.c = new([]reachCount)
+		*km.c = below
+	default:
+		*km.c = below
+	}
+}
+
+// reachAt returns the index of the count of a reach, or where it would go.
+func reachAt(c []reachCount, r int) int {
+	lo, hi := 0, len(c)
+	for lo < hi {
+		mid := int(uint(lo+hi) >> 1)
+		if c[mid].r < r {
+			lo = mid + 1
+		} else {
+			hi = mid
+		}
+	}
+	return lo
 }
 
 // mvNode is a matcher's value of a key and the node it leads to.
@@ -406,64 +534,68 @@ func (r *Router[T]) Add(pattern map[string]string, data T) error {
 		key := keys[i]
 		fix := pattern[key]
 
-		mv := r.matchValue(key, fix)
+		// This pattern has this many pairs still to match from here. The
+		// branch that it takes reaches at least as far.
+		still := len(keys) - i
 
-		// This pattern has this many pairs still to match from here.
-		reached := km.m
-		if km.m < len(keys)-i {
-			km.m = len(keys) - i
+		if km.v != nil && key != km.k && !r.keyLess(key, km.k) {
+			// Follow skip path. The key is not yet placed, so as many
+			// pairs are still to match from the skip node.
+			was := 0
+			if km.s == nil {
+				km.s = &keymap[T]{}
+			} else {
+				was = km.s.m
+			}
+			km.move(was, max(was, still))
+			km = km.s
+			continue
 		}
 
-		if km.v != nil && key == km.k {
-			// Existing key matches
-			if mv != nil {
-				km = km.addMV(mv)
-			} else {
-				km = km.value(fix)
-			}
-			i++
-		} else if km.v == nil {
+		if km.v == nil {
 			// End of key path, new key.
 			km.k = key
 			km.v = make(map[string]*keymap[T])
-
-			if mv != nil {
-				km = km.addMV(mv)
-			} else {
-				km = km.value(fix)
-			}
-			i++
-		} else if r.keyLess(key, km.k) {
+		} else if key != km.k {
 			// Insert before the existing key. The keys moved along the skip
-			// path keep their own reach, their matchers' values and their
-			// star.
+			// path keep their own reach and branches, their matchers'
+			// values and their star. This node then has one branch, the
+			// skip node, until the value is put in.
 			km.s = &keymap[T]{
 				k: km.k,
 				v: km.v,
 				g: km.g,
 				a: km.a,
 				s: km.s,
-				m: reached,
+				m: km.m,
+				n: km.n,
+				c: km.c,
 			}
 			km.a = nil
 			km.g = nil
+			km.m, km.n, km.c = 0, 0, nil
+			km.move(0, km.s.m)
 
 			km.k = key
 			km.v = make(map[string]*keymap[T])
-
-			if mv != nil {
-				km = km.addMV(mv)
-			} else {
-				km = km.value(fix)
-			}
-			i++
-		} else {
-			// Follow skip path. The key is not yet placed.
-			if km.s == nil {
-				km.s = &keymap[T]{}
-			}
-			km = km.s
 		}
+
+		var next *keymap[T]
+		var made bool
+		if mv := r.matchValue(key, fix); mv != nil {
+			next, made = km.addMV(mv)
+		} else {
+			next, made = km.value(fix)
+		}
+
+		// A value's node reaches one more than its own reach.
+		was := 0
+		if !made {
+			was = next.m + 1
+		}
+		km.move(was, max(was, still))
+		km = next
+		i++
 	}
 
 	km.d = data
@@ -473,17 +605,18 @@ func (r *Router[T]) Add(pattern map[string]string, data T) error {
 }
 
 // value returns the node for a value of this node's key, made if need be,
-// and notes the star's.
-func (km *keymap[T]) value(fix string) *keymap[T] {
+// and notes the star's. It reports whether it made the node.
+func (km *keymap[T]) value(fix string) (*keymap[T], bool) {
 	node := km.v[fix]
-	if node == nil {
+	made := node == nil
+	if made {
 		node = &keymap[T]{}
 		km.v[fix] = node
 	}
 	if fix == star {
 		km.a = node
 	}
-	return node
+	return node, made
 }
 
 // addMV returns the node for a matcher's value of a node's key, made if
@@ -494,13 +627,15 @@ func (km *keymap[T]) value(fix string) *keymap[T] {
 //
 // An interval can be written in more than one way, and is the same pattern
 // however it is written. It is kept as it was last written.
-func (km *keymap[T]) addMV(mv matchValue) *keymap[T] {
+//
+// It reports whether it made the node.
+func (km *keymap[T]) addMV(mv matchValue) (*keymap[T], bool) {
 	for _, held := range km.g {
 		if held.mv.same(mv) {
 			if iv, ok := held.mv.(*intervalMatchValue); ok {
 				iv.text = mv.fix()
 			}
-			return held.node
+			return held.node, false
 		}
 	}
 
@@ -512,7 +647,7 @@ func (km *keymap[T]) addMV(mv matchValue) *keymap[T] {
 	km.g = append(km.g, mvNode[T]{})
 	copy(km.g[at+1:], km.g[at:])
 	km.g[at] = mvNode[T]{mv: mv, node: node}
-	return node
+	return node, true
 }
 
 // mvLess reports whether one matcher's value comes before another for the
@@ -855,16 +990,30 @@ func (r *Router[T]) Remove(pattern map[string]string) (bool, error) {
 // A node that has no values of its key left takes the place of the node
 // along its skip path, so that the keys of the tree are as Add would have
 // laid them out for the patterns that are left. Its own data stays.
+//
+// Each node counts its branches by how far they reach, so its reach is set
+// again from the one branch that changed, and not from all of them.
 func prune[T any](steps []step[T], km *keymap[T]) {
 	node := km
-	changed := tidy(node)
+	// The reach of node before the data was cleared, which clearing the
+	// data does not change.
+	nodeWas := node.m
 
 	for i := len(steps) - 1; i >= 0; i-- {
 		st := steps[i]
 		from := st.from
+		fromWas := from.m
 
-		if node.empty() {
-			changed = true
+		// How far the branch to node reached before and reaches now: a
+		// value's node one more than its own reach, the skip node its own.
+		was, now := nodeWas, node.m
+		if !st.skip {
+			was, now = was+1, now+1
+		}
+
+		gone := node.empty()
+		if gone {
+			now = 0
 			switch {
 			case st.skip:
 				from.s = nil
@@ -881,17 +1030,15 @@ func prune[T any](steps []step[T], km *keymap[T]) {
 			}
 		}
 
-		if tidy(from) {
-			changed = true
-		}
+		from.move(was, now)
+		tidied := from.tidyKey()
 
-		// Nothing below has changed what this node holds or reaches, so
-		// nothing above it changes either.
-		if !changed {
+		// This node has lost no branch, and reaches as far as it did, so
+		// nothing above it changes.
+		if !gone && !tidied && from.m == fromWas {
 			return
 		}
-		changed = false
-		node = from
+		node, nodeWas = from, fromWas
 	}
 }
 
@@ -903,42 +1050,19 @@ func (km *keymap[T]) empty() bool {
 // tidyKey makes a node that has no values of its key left the node along
 // its skip path, or a node with no key. It reports whether the node
 // changed.
+//
+// The skip node is then the node's one branch, so the node reaches as far
+// as the skip node, and takes its branches with the rest.
 func (km *keymap[T]) tidyKey() bool {
 	if km.v == nil || len(km.v) > 0 || len(km.g) > 0 {
 		return false
 	}
 	if s := km.s; s != nil {
-		km.k, km.v, km.g, km.a, km.s, km.m = s.k, s.v, s.g, s.a, s.s, s.m
+		km.k, km.v, km.g, km.a, km.s, km.m, km.n, km.c = s.k, s.v, s.g, s.a, s.s, s.m, s.n, s.c
 	} else {
 		km.k, km.v, km.g, km.a = "", nil, nil, nil
 	}
 	return true
-}
-
-// tidy is tidyKey, and then sets the reach of the node from its values and
-// its skip path. It reports whether the node changed.
-func tidy[T any](km *keymap[T]) bool {
-	changed := km.tidyKey()
-
-	m := 0
-	if km.s != nil {
-		m = km.s.m
-	}
-	for _, node := range km.v {
-		if m < node.m+1 {
-			m = node.m + 1
-		}
-	}
-	for _, held := range km.g {
-		if m < held.node.m+1 {
-			m = held.node.m + 1
-		}
-	}
-	if km.m != m {
-		km.m = m
-		changed = true
-	}
-	return changed
 }
 
 // Get returns the data held at exactly a pattern, and true, or the zero
@@ -1019,7 +1143,7 @@ func (r *Router[T]) list(part map[string]string, exact bool, emit func([]pair, *
 	}
 
 	l := lister[T]{r: r, part: part, exact: exact, emit: emit}
-	l.descend(r.top, len(part))
+	l.walk(r.top, len(part))
 }
 
 // lister is one listing.
@@ -1031,7 +1155,7 @@ type lister[T any] struct {
 
 	// The pairs on the way to the node that is being listed. One slice
 	// serves the whole listing: a pair is put on it for the patterns that
-	// have it, and taken off after them.
+	// have it, after the pairs that they have before it.
 	path []pair
 
 	// A value of the part that a matcher takes, as the matcher's value, by
@@ -1053,93 +1177,157 @@ func (l *lister[T]) askedValue(key, fix string) matchValue {
 	return mv
 }
 
-// value lists the patterns that have a value of a key. missing is how many
-// of the part's pairs are still to come after this one.
-func (l *lister[T]) value(p pair, next *keymap[T], missing int) {
-	// No pattern from the node on has as many pairs as the part still asks
-	// for, going by the reach that Add noted on the node: the most pairs
-	// that a pattern has from there on, along the skip path too.
-	if next == nil || next.m < missing {
-		return
-	}
+// place is a node that a listing is at, with how far it is through the
+// values of its key. A listing keeps one for each pair on the way to the
+// node that it is at, and one for that node: it goes into a value's node,
+// and comes back to the place once the patterns that have that value are
+// listed.
+type place[T any] struct {
+	// The node. It is fresh when the listing has just come to it, from a
+	// value or along the skip path, and has not yet looked at its key.
+	km    *keymap[T]
+	fresh bool
 
-	l.path = append(l.path, p)
+	// How many of the part's pairs the patterns from the node on are still
+	// to have, and how many after a value of its key.
+	missing, after int
 
-	if missing == 0 && next.has {
-		l.emit(l.path, next)
-	}
+	// The exact values of the key that are to be gone into, in order, and
+	// how many of them have been.
+	vals []string
+	vi   int
 
-	// With exact, a pattern that has every pair asked for has no other.
-	if !(l.exact && missing == 0) {
-		l.descend(next, missing)
-	}
+	// The matchers' values likewise, and the one that they are to be the
+	// same as, or nil for every one.
+	g    []mvNode[T]
+	gi   int
+	want matchValue
 
-	l.path = l.path[:len(l.path)-1]
+	// Whether the star is still to be gone into.
+	star bool
 }
 
-// every lists the patterns that have any value of a node's key, in ranking
-// order: the exact values, which are sorted for this, then the matchers'
-// values, as the tree keeps them, then the star. A value is left out before
-// the sort if no pattern that has it can have the pairs still asked for.
-func (l *lister[T]) every(km *keymap[T], missing int) {
-	key := km.k
-	for _, val := range listedValues(km.v, missing) {
-		if val != star {
-			l.value(pair{key, val, false}, km.v[val], missing)
-		}
-	}
+// walk lists the patterns from a node on: at each node, those that have a
+// value of its key, in ranking order, and then, along the skip path, those
+// that do not, a key at a time. A value's node is gone into before the next
+// value: the exact values, which are sorted for this, then the matchers'
+// values, as the tree keeps them, then the star.
+//
+// It is one loop, which calls nothing to go down the tree or along it, so a
+// pattern may have more pairs, and the tree more keys, than the stack of
+// the goroutine has room for. The places of the listing are kept in a
+// slice, the one that it is at last.
+func (l *lister[T]) walk(top *keymap[T], missing int) {
+	places := []place[T]{{km: top, fresh: true, missing: missing}}
 
-	for _, held := range km.g {
-		l.value(pair{key, held.mv.fix(), true}, held.node, missing)
-	}
+	for len(places) > 0 {
+		at := &places[len(places)-1]
+		km := at.km
 
-	if node := km.v[star]; node != nil {
-		l.value(pair{key, star, false}, node, missing)
-	}
-}
+		var p pair
+		var next *keymap[T]
 
-// descend lists the patterns from a node on: those that have a value of
-// its key, and then, along the skip path, those that do not, a key at a
-// time. The path is as long as the tree has keys, so it is followed in a
-// loop. The depth of the calls is the number of pairs of a pattern.
-func (l *lister[T]) descend(km *keymap[T], missing int) {
-	for ; km != nil && km.v != nil; km = km.s {
-		// No pattern from here on, along the path either, has as many
-		// pairs as the part still asks for.
-		if km.m < missing {
-			return
-		}
-
-		key := km.k
-		want, has := l.part[key]
-
-		switch {
-		// A key that the part lacks may have any value, unless the
-		// patterns are to have no other keys.
-		case !has:
-			if !l.exact {
-				l.every(km, missing)
+		if at.fresh {
+			// The skip path has ended, or no pattern from here on, along the
+			// path either, has as many pairs as the part still asks for,
+			// going by the reach that Add noted on the node. The listing
+			// goes back to the place that it left for this path.
+			if km == nil || km.v == nil || km.m < at.missing {
+				places = places[:len(places)-1]
+				continue
 			}
 
-		// A star in the part asks only that a pattern has the key.
-		case want == star:
-			l.every(km, missing-1)
+			key := km.k
+			want, has := l.part[key]
 
-		// One value is asked for. It is looked up, and nothing is sorted:
-		// an exact value of the key, or the matcher's value that is the
-		// same as it.
-		default:
-			l.value(pair{key, want, false}, km.v[want], missing-1)
+			// A key that the part lacks may have any value, unless the
+			// patterns are to have no other keys.
+			if !has && l.exact {
+				at.km = km.s
+				continue
+			}
 
-			if len(km.g) > 0 {
-				if mv := l.askedValue(key, want); mv != nil {
-					for _, held := range km.g {
-						if held.mv.same(mv) {
-							l.value(pair{key, held.mv.fix(), true}, held.node, missing-1)
-						}
+			*at = place[T]{km: km, missing: at.missing}
+
+			switch {
+			// Every value of the key, when the part lacks it or has the
+			// star, which asks only that a pattern has the key. A value is
+			// left out before the sort if no pattern that has it can have
+			// the pairs still asked for.
+			case !has || want == star:
+				at.after = at.missing
+				if has {
+					at.after = at.missing - 1
+				}
+				at.vals = listedValues(km.v, at.after)
+				at.g = km.g
+				at.star = true
+
+			// One value is asked for. It is looked up, and nothing is
+			// sorted: an exact value of the key, and then each matcher's
+			// value that is the same as it.
+			default:
+				at.after = at.missing - 1
+				p = pair{key, want, false}
+				next = km.v[want]
+				if len(km.g) > 0 {
+					if mv := l.askedValue(key, want); mv != nil {
+						at.g = km.g
+						at.want = mv
 					}
 				}
 			}
+		}
+
+		// The next of the values still to be gone into.
+		for next == nil && at.vi < len(at.vals) {
+			val := at.vals[at.vi]
+			at.vi++
+			if val != star {
+				p = pair{km.k, val, false}
+				next = km.v[val]
+			}
+		}
+		for next == nil && at.gi < len(at.g) {
+			held := at.g[at.gi]
+			at.gi++
+			if at.want == nil || held.mv.same(at.want) {
+				p = pair{km.k, held.mv.fix(), true}
+				next = held.node
+			}
+		}
+		if next == nil && at.star {
+			at.star = false
+			p = pair{km.k, star, false}
+			next = km.v[star]
+		}
+
+		// Every value of the key is listed. The patterns that lack the key
+		// come next.
+		if next == nil {
+			at.km = km.s
+			at.fresh = true
+			continue
+		}
+
+		// No pattern that has the value has as many pairs as the part
+		// still asks for.
+		if next.m < at.after {
+			continue
+		}
+
+		// The pairs before this one are those of the places before this.
+		l.path = append(l.path[:len(places)-1], p)
+
+		if at.after == 0 && next.has {
+			l.emit(l.path, next)
+		}
+
+		// The patterns that have these pairs and more: the value's node is
+		// gone into. With exact, a pattern that has every pair asked for
+		// has no other.
+		if next.v != nil && !(l.exact && at.after == 0) {
+			places = append(places, place[T]{km: next, fresh: true, missing: at.after})
 		}
 	}
 }
