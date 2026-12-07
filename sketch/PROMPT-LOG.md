@@ -88,3 +88,14 @@ yes, run the release
 ```
 make sure the senecaaccess lean spec is full up to date with the latest patrun lean spec
 ```
+
+## 2026-12-07 18:41 UTC, Claude Code, session_01U3n7wVLqJHc2m1dh3Fqswp
+
+```
+in SenecaAccess now build and verify using lean the following worked examples. use these to demonstrate that the access model has sufficient strength to implement the example. if the model is insufficient, document the failings, but do not fix them. indicate what percentage can be implemented. use opus subagents; pr and merge each analysis separately; provide brief summary reports in this session. we are not interested in implementation efficient at this stage, only in coverage, so we assume that permission checks are applied fresh when needed, and are not cached, and are applied individually to each entity. ask me questions if you need rulings or clarifications. here are the examples:
+a) a standard ecommerce application with visitors, guests, registered users, staff and admins
+b) a B2B SaaS with users in organisations, but each org is closed and does not share data. However users can be invited as guest users to more than one org, as well as being members of a given org
+c) the permission model of slack
+d) the permission model of github
+e) the permission model of cloudflare
+```
