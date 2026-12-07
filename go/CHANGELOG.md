@@ -5,7 +5,134 @@ own list in [ts/CHANGELOG.md](https://github.com/rjrodger/patrun/blob/master/ts/
 
 ## Unreleased
 
-No answer changes, and no call.
+A breaking change of the API, to be released as 0.5.0, and made in the
+npm package as 10.0.0. No exported function or method panics now: each
+refusal is a returned error. A panic in the data's own `MarshalJSON` or
+`UnmarshalJSON` still passes on, and leaves the router as it was. A router is generic in the type of its data,
+and its zero value is ready to use. The answers of `Find`, `FindExact`,
+`Collect`, `CollectExact`, `Get` and `List` do not change.
+
+### Removed
+
+- **The types `Patrun` and `ListEntry`, and their aliases.** `Router[T]`
+  and `Entry[T]` replace them, with the data of type `T`.
+- **`Top`**, which gave the tree. Nothing replaces it.
+- **`ToJSON`**, which gave the tree as JSON. `json.Marshal` of a router
+  now gives its entries (see below).
+- **The exported matcher types**: `Matcher`, `MatchValue`, `GexMatcher`
+  and `IntervalMatcher`. Globs and intervals are turned on with
+  `Options`, as before.
+- **The variadic `New`**, which took any number of `Options`, read only
+  the first, and panicked on a bad `Order`. `New[T]()` takes none, and
+  `NewWith[T](opts)` takes them and returns an error.
+- **`Add` with nil data**, which cleared a pattern. `Remove` clears it.
+
+### Changed
+
+- **Data is held by value, of any type.** `Find` gave the pointer that
+  `Add` was given, so a caller could write into the router through it.
+  Now a method returns a copy. A caller who wants shared data chooses a
+  pointer type for `T`.
+
+  ```go
+  // before
+  p := patrun.New(patrun.Options{Gex: true})
+  d := "A"
+  p.Add(map[string]string{"a": "x*"}, &d)
+  res, ok := p.Find(map[string]string{"a": "xy"}) // *string
+
+  // after
+  r, err := patrun.NewWith[string](patrun.Options{Gex: true})
+  err = r.Add(map[string]string{"a": "x*"}, "A")
+  res, ok := r.Find(map[string]string{"a": "xy"}) // string
+  ```
+
+- **`Add` returns an error, not the router**, so calls no longer chain.
+  For a nil pattern or one with the empty string as a key it returned
+  nothing and panicked. `Remove` panicked too.
+- **`Get` returns `(T, bool, error)`.** It gave nil and false for a nil
+  pattern or one with the empty string as a key. It now returns the
+  error that `Add` returns.
+
+  ```go
+  // before
+  res, ok := p.Get(pattern)
+  // after
+  res, ok, err := r.Get(pattern)
+  ```
+
+- **`Remove` returns `(bool, error)`**: true if the pattern held data,
+  which is now cleared, and false if it held none. It also takes out of
+  the tree every node that then holds no data and leads to none, so
+  memory does not grow with cycles of adding and removing. Before, the
+  nodes stayed.
+
+  ```go
+  // before
+  p.Remove(pattern)
+  // after
+  removed, err := r.Remove(pattern)
+  ```
+
+- **`List` returns `([]Entry[T], error)`.** A nil part still lists every
+  pattern. A part with the empty string as a key gave no entries; it now
+  returns the error that `Add` returns.
+- **`String` gives the patterns in the order of `List`.** It sorted the
+  values of a key as text, so `a=10` came before `a=9`, where `List`
+  gives 9 first. The format of a line does not change. Data is written
+  as `fmt.Sprint` writes it.
+- **`json.Marshal` of a router gives its entries**, in the order of
+  `List`, as a JSON array of `{"pattern":{...},"data":...}`: the entries
+  that the npm package's `toJSON` gives. `encoding/json` writes `<`,
+  `>` and `&` in a string as escapes, so the bytes can differ from the
+  npm package's, and mean the same. Give `json.Marshal` the pointer: a
+  `Router[T]` value that is not addressable is still written as `{}`.
+  It gave `{}` for the pointer too.
+- **`Entry` has JSON tags**, so `json.Marshal` of one entry writes
+  `"pattern"` and `"data"`, where `ListEntry` wrote `"Pattern"` and
+  `"Data"`.
+- **A key or a value that is not valid UTF-8 does not survive JSON.**
+  `Add` takes it, and `json.Marshal` of the router writes U+FFFD in place
+  of each bad byte, as `encoding/json` writes any string, so the pattern
+  read back is not the pattern that was added.
+- **The errors.** Each is wrapped with the name of the method, in the
+  form `patrun: Add: the pattern must be a map, not nil`, and
+  `errors.Is` tells it: `ErrNilPattern`, `ErrEmptyKey`, `ErrNilRouter`,
+  `ErrEmptyOptionKey`, `ErrRepeatedOptionKey` and `ErrNoData`. On an
+  error nothing changes.
+- **A glob too large for the regexp package to compile** is an exact
+  value, as one that is not valid UTF-8 is. Adding it panicked.
+- `go.mod` no longer marks the gex requirement `// indirect`.
+
+### Added
+
+- **The zero value of a `Router` is an empty router**, ready to use. A
+  nil `*Router` reads as an empty one, and its `Add` returns
+  `ErrNilRouter`. Reading a zero router writes nothing to it.
+- **`go vet` reports a `Router` that is copied**, as it reports a
+  `sync.Mutex` that is copied: passed by value, assigned, or given to
+  `json.Marshal` or `fmt.Println` as a value and not a pointer.
+- **`NewWith`** checks `Order`, `GexKeys` and `IntervalKeys`: each must
+  name no key twice and not the empty string. It copies them.
+- **`Options.GexKeys` and `Options.IntervalKeys`** turn globs or
+  intervals on at the keys they name alone. At any other key a value such
+  as `x*` or `[1,2]` is an exact value. `*` still means any value at
+  every key.
+- **`Matches(query)`** gives an entry for every pattern that matches the
+  query: the patterns whose data `Collect` gives, most specific first,
+  so the data of the first is what `Find` gives.
+- **`ListExact(part)`** lists the patterns that have exactly the keys of
+  the part. With an empty or nil part it lists the empty pattern, if it
+  holds data.
+- **`UnmarshalJSON`** reads the entries that `MarshalJSON` writes into a
+  router, in place of its patterns, and keeps its options. A value of a
+  pattern must be a string: a `null` is refused, as a number is, and is
+  not read as the empty string.
+- The tests of the shared rows in `test/data/` run the operations
+  `matches`, `listexact` and `string`, the result of a `remove`, and the
+  names of keys as the `gex` and `interval` options. They fail on an
+  operation they do not know, and on an `add` row with no data or
+  `null`.
 
 ### Changed: how the order of the matches is stated
 

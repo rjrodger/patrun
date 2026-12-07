@@ -93,9 +93,8 @@ make test-site
 
 | Term | Means | Never swapped with |
 |------|-------|--------------------|
-| router | what `patrun()` and `patrun.New()` make | matcher, on a published page |
+| router | what `patrun()`, and in Go `patrun.New` and `patrun.NewWith`, make | matcher, on a published page |
 | pattern | a map of keys to values that holds data | rule, in reference |
 | query | what `find` is asked about | subject, except in the deprecated type name |
 | matcher | the glob or interval support a router is given | router |
 | port | the npm package or the Go module | build |
-| customiser | the function given to `patrun` in place of options | plugin |

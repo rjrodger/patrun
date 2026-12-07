@@ -2,6 +2,9 @@
 # These target uncovered code paths for star path traversal
 # The star path here is the skip path of the tree, which holds the patterns
 # without a key. It is not the pattern value *, whose rows are in star.tsv.
+# Columns, separated by tabs: the operation; the pattern, query or part
+# (JSON); for add and refuse the data, and for every other operation the
+# answer expected; and on a clear row only, the options (JSON).
 
 # Star backtrack: when a key doesn't match, follow star path
 add	{"a":"1","c":"1"}	AC11

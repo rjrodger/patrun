@@ -34,17 +34,35 @@ pm.get({ a: 1 }) // → ['x', 'y']
 
 ## In Go
 
-`Get` gives the data and whether the pattern holds any:
+`Get` gives the data, whether the pattern holds any, and an error for a pattern that `Add` would refuse:
 
 ```go
-pm := patrun.New(patrun.Options{Gex: true})
-pm.Add(map[string]string{"cmd": "l*"}, s("L-GLOB"))
+pm, err := patrun.NewWith[string](patrun.Options{Gex: true})
+if err != nil {
+	panic(err)
+}
+err = pm.Add(map[string]string{"cmd": "l*"}, "L-GLOB")
+if err != nil {
+	panic(err)
+}
 
 pm.Find(map[string]string{"cmd": "load"}) // → "L-GLOB"
 pm.Get(map[string]string{"cmd": "load"})  // → not found
 pm.Get(map[string]string{"cmd": "l*"})    // → "L-GLOB"
+
+_, _, err = pm.Get(map[string]string{"": "l*"})
+errors.Is(err, patrun.ErrEmptyKey) // → true
 ```
 
 ## What to watch for
 
-`get` never settles for a pattern with fewer properties, as `find` does, nor gives one with more, as `list` does. A glob and the star are asked for as themselves, and an interval by any of its spellings. It gives the data as it was added: a customiser's function is not called. A pattern that `add` would refuse holds nothing, so `get` answers `null` for it, and Go's `Get` does not panic.
+`get` never settles for a pattern with fewer properties, as `find` does, nor gives one with more, as `list` does. A glob and the star are asked for as themselves, and an interval by any of its spellings.
+
+`get` takes a pattern, not a query, so it refuses what `add` refuses. A key whose value is `null` or `undefined`, for example, makes `get` throw:
+
+<!-- test: after -->
+```js
+pm.get({ a: null }) // throws TypeError
+```
+
+What a pattern may hold, and what each port refuses, is in [What patterns and queries hold](/reference/values.html). To handle a refusal in a program, see [Handle a pattern that is refused](/how-to/handle-refused-patterns.html).

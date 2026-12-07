@@ -1,7 +1,9 @@
-# find with both exact and collect: the data of every pattern that matches
-# the query and has every key of it, in the order of find
-# Columns: operation	pattern (JSON)	data	expected	options (JSON, optional)
-# For collectexact operations, expected is a JSON array
+# collectExact: the data of every pattern that matches the query and has
+# every key of it, in the order of find
+# Columns, separated by tabs: the operation; the pattern, query or part
+# (JSON); for add and refuse the data, and for every other operation the
+# answer expected; and on a clear row only, the options (JSON).
+# For collectexact, the answer is a JSON array of data.
 
 # Only the patterns with every key of the query
 add	{}	ROOT

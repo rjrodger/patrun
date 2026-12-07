@@ -25,16 +25,21 @@ pm.collect({ a: 1, b: 1 }) // → ['ROOT', 'A', 'AB', 'SB']
 pm.collectExact({ a: 1, b: 1 }) // → ['AB', 'SB']
 ```
 
-`find(query, false, true)` and `find(query, true, true)` do the same as the two.
+To get the entry of each pattern that matched, most specific first, follow [See which patterns matched](/how-to/see-what-matched.html).
 
 ## In Go
 
 ```go
-pm := patrun.New()
-pm.Add(map[string]string{}, s("ROOT"))
-pm.Add(map[string]string{"a": "1"}, s("A"))
-pm.Add(map[string]string{"a": "1", "b": "1"}, s("AB"))
-pm.Add(map[string]string{"a": "*", "b": "1"}, s("SB"))
+pm := patrun.New[string]()
+err := errors.Join(
+	pm.Add(map[string]string{}, "ROOT"),
+	pm.Add(map[string]string{"a": "1"}, "A"),
+	pm.Add(map[string]string{"a": "1", "b": "1"}, "AB"),
+	pm.Add(map[string]string{"a": "*", "b": "1"}, "SB"),
+)
+if err != nil {
+	panic(err)
+}
 
 pm.Collect(map[string]string{"a": "1", "b": "1"})      // → ["ROOT", "A", "AB", "SB"]
 pm.CollectExact(map[string]string{"a": "1", "b": "1"}) // → ["AB", "SB"]
@@ -42,7 +47,7 @@ pm.CollectExact(map[string]string{"a": "1", "b": "1"}) // → ["AB", "SB"]
 
 ## What to watch for
 
-No match gives an empty list, never `null`. The order is that of the router's keys, not of adding, and it is not from the fewest properties to the most. A pattern comes before one that has all its properties and more only when the other begins with its properties. Here the pattern for Cork in Ireland comes before the one for Ireland, because `city` comes before `country`:
+No match gives an empty list, never `null`, and in Go a nil slice. The order is that of the router's keys, not of adding, and it is not from the fewest properties to the most. A pattern comes before one that has all its properties and more only when the other begins with its properties. Here the pattern for Cork in Ireland comes before the one for Ireland, because `city` comes before `country`:
 
 ```js
 const patrun = require('patrun')

@@ -55,7 +55,7 @@ describe('order', function () {
     first.add({ cmd: 'list' }, 'CMD').add({ srv: 'user' }, 'SRV')
     assert.equal(first.find({ cmd: 'list', srv: 'user' }), 'SRV')
     assert.deepStrictEqual(
-      first.find({ cmd: 'list', srv: 'user' }, false, true),
+      first.collect({ cmd: 'list', srv: 'user' }),
       ['SRV', 'CMD'],
     )
 
@@ -86,7 +86,7 @@ describe('order', function () {
       var pm = Patrun(custom)
       pm.add({ cmd: 'list' }, 'CMD').add({ srv: 'user' }, 'SRV')
       assert.equal(pm.find({ cmd: 'list', srv: 'user' }), 'CMD')
-      assert.equal(pm.top().k, 'cmd')
+      assert.equal(pm.toTree().split('\n')[1], 'cmd:')
     })
   })
 
@@ -174,7 +174,7 @@ describe('order', function () {
     pm.add({ srv: 'user' }, 'SRV').add({ a: 1 }, 'A')
     assert.equal(pm.find({ a: 1, cmd: 'list', srv: 'user' }), 'SRV')
     assert.deepStrictEqual(
-      pm.find({ a: 1, cmd: 'list', srv: 'user' }, false, true),
+      pm.collect({ a: 1, cmd: 'list', srv: 'user' }),
       ['SRV', 'A', 'CMD'],
     )
 
@@ -221,7 +221,7 @@ describe('order', function () {
       .add({ role: 'r' }, 'ROLE')
       .add({ srv: 'user' }, 'SRV')
     assert.deepStrictEqual(
-      pm.find({ cmd: 'list', role: 'r', srv: 'user' }, false, true),
+      pm.collect({ cmd: 'list', role: 'r', srv: 'user' }),
       ['SRV', 'ROLE', 'CMD'],
     )
 
@@ -242,9 +242,23 @@ describe('order', function () {
       .add({ cmd: 'x', srv: 'user', role: 'r' }, 'ALL')
       .add({ a: 1, role: 'r' }, 'AR')
 
-    assert.equal(pm.top().k, 'srv')
-    assert.equal(pm.top().s.k, 'role')
-    assert.equal(pm.top().s.s.k, 'cmd')
+    assert.deepStrictEqual(pm.toTree().split('\n'), [
+      '',
+      'srv:',
+      ' user -> <SRV>',
+      '  role:',
+      '   r ->',
+      '    cmd:',
+      '     x -> <ALL>',
+      ' |',
+      '  role:',
+      '   r ->',
+      '    a:',
+      '     1 -> <AR>',
+      '   |',
+      '    cmd:',
+      '     list -> <CMD>',
+    ])
 
     assert.equal(
       pm.toString(),
@@ -255,22 +269,6 @@ describe('order', function () {
         'cmd=list -> <CMD>',
       ].join('\n'),
     )
-
-    assert.deepStrictEqual(JSON.parse(pm.toJSON()), {
-      k: 'srv',
-      v: {
-        user: {
-          d: 'SRV',
-          k: 'role',
-          v: { r: { k: 'cmd', v: { x: { d: 'ALL' } } } },
-        },
-      },
-      s: {
-        k: 'role',
-        v: { r: { k: 'a', v: { 1: { d: 'AR' } } } },
-        s: { k: 'cmd', v: { list: { d: 'CMD' } } },
-      },
-    })
 
     // list gives the patterns in that order, each with its keys in it.
     assert.deepStrictEqual(
@@ -348,7 +346,7 @@ describe('order', function () {
           })
           pm.add(pat, entry[1])
         })
-        trees.push([pm.toJSON(), pm.toString(), pm.toString(true), pm.list()])
+        trees.push([pm.toJSON(), pm.toString(), pm.toTree(), pm.list()])
       }
       trees.forEach(function (tree) {
         assert.deepStrictEqual(tree, trees[0])
@@ -368,7 +366,7 @@ describe('order', function () {
       .add({ srv: '*' }, 'SRV-STAR')
 
     assert.deepStrictEqual(
-      pm.find({ cmd: 'list', n: 11, srv: 'user' }, false, true),
+      pm.collect({ cmd: 'list', n: 11, srv: 'user' }),
       ['SRV', 'SRV-GLOB', 'SRV-STAR', 'N-OVER', 'CMD-GLOB'],
     )
     assert.equal(pm.find({ cmd: 'list', n: 11, srv: 'user' }), 'SRV')
@@ -386,7 +384,7 @@ describe('order', function () {
       .add({ srv: 'user' }, 'SRV')
       .add({ srv: '*' }, 'SRV-STAR')
     assert.deepStrictEqual(
-      plain.find({ cmd: 'list', n: 11, srv: 'user' }, false, true),
+      plain.collect({ cmd: 'list', n: 11, srv: 'user' }),
       ['CMD-GLOB', 'N-OVER', 'SRV', 'SRV-GLOB', 'SRV-STAR'],
     )
 
@@ -397,8 +395,9 @@ describe('order', function () {
     assert.equal(pm.find({ cmd: 'list', srv: 'user' }), 'SRV')
   })
 
-  it('order-with-customizer', async () => {
-    // A customizer that is a function can have the options as members.
+  it('order-with-customizer-is-refused', async () => {
+    // A customizer that was a function could have the options as members.
+    // The customizer was removed, so such a function is refused.
     function custom(pat, data) {
       return function (query, found) {
         return '<' + found + '>'
@@ -406,45 +405,29 @@ describe('order', function () {
     }
     custom.order = ['srv']
 
-    var pm = Patrun(custom)
-    pm.add({ cmd: 'list' }, 'CMD').add({ srv: 'user' }, 'SRV')
-    assert.equal(pm.find({ cmd: 'list', srv: 'user' }), '<SRV>')
+    assert.throws(() => Patrun(custom), {
+      name: 'TypeError',
+      message:
+        'patrun: the customiser was removed in version 10, so the options' +
+        ' must be a map of gex, interval and order, not a function',
+    })
+  })
 
-    // A customizer may change the pattern it is given. The keys it adds
-    // take their places in the router's order.
-    function tagging(pat) {
-      pat.srv = 'user'
-    }
-    tagging.order = ['srv']
+  it('order-and-removal', async () => {
+    // A pattern taken out leaves the tree as the order lays out the
+    // patterns that are left, as if it had never been added.
+    var pm = Patrun({ order: ['srv'] })
+    pm.add({ cmd: 'list', srv: 'user' }, 'BOTH')
+      .add({ cmd: 'list' }, 'CMD')
+      .add({ a: 1 }, 'A')
+    assert.equal(pm.remove({ srv: 'user', cmd: 'list' }), true)
+    assert.equal(pm.remove({ srv: 'user', cmd: 'list' }), false)
+    assert.equal(pm.find({ cmd: 'list', srv: 'user' }), 'CMD')
 
-    var pm1 = Patrun(tagging)
-    pm1.add({ cmd: 'list' }, 'CMD').add({ a: 1 }, 'A')
-    assert.equal(pm1.top().k, 'srv')
-    assert.deepStrictEqual(
-      pm1.list().map(function (found) {
-        return Object.keys(found.pattern)
-      }),
-      [
-        ['srv', 'a'],
-        ['srv', 'cmd'],
-      ],
-    )
-    assert.equal(pm1.find({ a: 1, cmd: 'list', srv: 'user' }), 'A')
-    assert.equal(pm1.find({ a: 1, cmd: 'list' }), null)
-
-    // A customizer can refuse to remove a pattern, whatever the order.
-    function keeping() {
-      return {
-        remove: function () {
-          return false
-        },
-      }
-    }
-    keeping.order = ['srv']
-    var pm2 = Patrun(keeping)
-    pm2.add({ cmd: 'list', srv: 'user' }, 'KEPT')
-    pm2.remove({ srv: 'user', cmd: 'list' })
-    assert.equal(pm2.find({ cmd: 'list', srv: 'user' }), 'KEPT')
+    var never = Patrun({ order: ['srv'] })
+    never.add({ cmd: 'list' }, 'CMD').add({ a: 1 }, 'A')
+    assert.equal(pm.toTree(), never.toTree())
+    assert.equal(pm.toTree().split('\n')[1], 'a:')
   })
 
   it('order-and-object-prototype', async () => {
@@ -460,7 +443,8 @@ describe('order', function () {
           .add({ __proto__: null, ['__proto__']: 'p' }, 'P')
         var query = { cmd: 'list', srv: 'user', constructor: 'c', toString: 't' }
         Object.defineProperty(query, '__proto__', { value: 'p', enumerable: true })
-        return [pm.top().k, pm.find(query), pm.find(query, false, true)]
+        return [pm.toTree().split('\\n')[1].slice(0, -1), pm.find(query),
+          pm.collect(query)]
       }
       var customs = [
         void 0, {}, { gex: true },
@@ -665,7 +649,7 @@ describe('order', function () {
         var want = rule.find(entries, query)
         assert.equal(pm.find(query), want)
         assert.deepStrictEqual(
-          pm.find(query, false, true),
+          pm.collect(query),
           rule.collect(entries, query).map(function (entry) {
             return entry[1]
           }),

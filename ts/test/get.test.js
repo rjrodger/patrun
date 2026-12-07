@@ -31,10 +31,11 @@ describe('get', function () {
     assert.equal(pm.get({ c: 'true', d: '1.5' }), 'CD')
     assert.equal(pm.get({ c: true, d: 1.5 }), 'CD')
 
-    // A key with no value is left out, as add leaves it out.
-    assert.equal(pm.get({ a: 1, b: null }), 'A')
-    assert.equal(pm.get({ a: 1, b: void 0 }), 'A')
-    assert.equal(pm.get({ a: null }), 'ROOT')
+    // A key with no value is refused, as add refuses it. It was left out
+    // before.
+    assert.throws(() => pm.get({ a: 1, b: null }), TypeError)
+    assert.throws(() => pm.get({ a: 1, b: void 0 }), TypeError)
+    assert.throws(() => pm.get({ a: null }), /the key "a" .* not null/)
 
     // Not a pattern with fewer pairs, more pairs, or another value, which
     // find would settle for.
@@ -99,18 +100,6 @@ describe('get', function () {
   })
 
   it('the-data-as-it-was-added', async () => {
-    // A customizer's find function answers for a query. get gives the
-    // data itself.
-    var pm = Patrun(function (pat, data) {
-      return function (query, found) {
-        return 'FOUND:' + found
-      }
-    })
-    pm.add({ a: 1 }, 'A')
-
-    assert.equal(pm.find({ a: 1 }), 'FOUND:A')
-    assert.equal(pm.get({ a: 1 }), 'A')
-
     // Every value but null and undefined is data.
     var data = Patrun()
     var obj = { x: 1 }
@@ -125,29 +114,22 @@ describe('get', function () {
     assert.strictEqual(data.get({ a: 2 }), '')
     assert.strictEqual(data.get({ a: 3 }), obj)
 
-    // A pattern that was removed, or added again with no data, holds
-    // nothing. The patterns that add pairs to it still do.
+    // A pattern that was removed holds nothing. The patterns that add
+    // pairs to it still do. An add with no data is refused, and changes
+    // nothing.
     var gone = Patrun()
       .add({ a: 1 }, 'A')
       .add({ a: 1, b: 2 }, 'AB')
       .add({ c: 1 }, 'C')
     gone.remove({ a: 1 })
-    gone.add({ c: 1 }, null)
+    assert.throws(() => gone.add({ c: 1 }, null), /use remove/)
 
     assert.strictEqual(gone.get({ a: 1 }), null)
-    assert.strictEqual(gone.get({ c: 1 }), null)
+    assert.strictEqual(gone.get({ c: 1 }), 'C')
     assert.equal(gone.get({ a: 1, b: 2 }), 'AB')
-
-    // A customizer's remove function may keep the data.
-    var kept = Patrun(function () {
-      return { remove: () => false }
-    })
-    kept.add({ a: 1 }, 'A')
-    kept.remove({ a: 1 })
-    assert.equal(kept.get({ a: 1 }), 'A')
   })
 
-  it('what-is-no-pattern-holds-nothing', async () => {
+  it('what-is-no-pattern-is-refused', async () => {
     var pm = Patrun({ gex: true }).add({}, 'ROOT').add({ a: 1 }, 'A')
 
     function Made() {
@@ -170,13 +152,21 @@ describe('get', function () {
       { a: 1, b: function () {} },
       { a: Symbol('a') },
       { a: 1n },
+      { a: null },
+      { a: 1, b: void 0 },
+      { [Symbol('s')]: 1 },
     ].forEach(function (not) {
-      assert.strictEqual(pm.get(not), null)
+      // get refuses what add and remove refuse, with an error that names
+      // it. It gave null before.
+      assert.throws(() => pm.get(not), /^TypeError: patrun: get: /)
+      assert.throws(() => pm.remove(not), /^TypeError: patrun: remove: /)
+      assert.throws(() => pm.add(not, 'X'), /^TypeError: patrun: add: /)
     })
 
-    // remove and add refuse the same things with an error.
-    assert.throws(() => pm.remove({ a: ['1'] }), TypeError)
-    assert.throws(() => pm.add({ '': 1 }, 'X'), TypeError)
+    assert.deepStrictEqual(
+      pm.list().map((entry) => entry.data),
+      ['ROOT', 'A'],
+    )
   })
 
   it('names-that-objects-inherit', async () => {
@@ -235,7 +225,7 @@ describe('get', function () {
       .forEach(function (pat) {
         var stars = Object.keys(pat).filter((key) => '*' === pat[key])
         var listed = pm
-          .list(pat, true)
+          .listExact(pat)
           .filter((entry) => stars.every((key) => '*' === entry.pattern[key]))
 
         assert.ok(listed.length <= 1)
@@ -309,11 +299,11 @@ describe('list-cost', function () {
       0,
     )
     assert.deepStrictEqual(listed, [
-      { pattern: { kind: 'k0', topic: 't250' }, data: 'T250', find: void 0 },
+      { pattern: { kind: 'k0', topic: 't250' }, data: 'T250' },
     ])
 
     assert.equal(
-      sorted(() => (listed = pm.list({ topic: 't*', kind: 'k1' }, true))),
+      sorted(() => (listed = pm.listExact({ topic: 't*', kind: 'k1' }))),
       0,
     )
     assert.deepStrictEqual(
@@ -377,13 +367,13 @@ describe('list-cost', function () {
     }
 
     assert.deepStrictEqual(pm.list({ [name(count - 1)]: 1 }), [
-      { pattern: { [name(count - 1)]: '1' }, data: count - 1, find: void 0 },
+      { pattern: { [name(count - 1)]: '1' }, data: count - 1 },
     ])
-    assert.equal(pm.list({ [name(count - 1)]: 1 }, true).length, 1)
+    assert.equal(pm.listExact({ [name(count - 1)]: 1 }).length, 1)
     assert.equal(pm.list({ [name(7)]: '*' }).length, 1)
     assert.equal(pm.list({ nokey: 1 }).length, 0)
     assert.equal(pm.list().length, count)
-    assert.equal(pm.list({}, true).length, 0)
+    assert.equal(pm.listExact({}).length, 0)
 
     assert.equal(pm.get({ [name(count - 1)]: 1 }), count - 1)
     assert.equal(pm.find({ [name(count - 1)]: 1 }), count - 1)
@@ -417,9 +407,9 @@ describe('list-cost', function () {
 
     assert.deepStrictEqual(data(pm.list()), ['ONE', 'SHORTER', 'LONG', 'GLOB'])
     assert.deepStrictEqual(data(pm.list(long)), ['LONG'])
-    assert.deepStrictEqual(data(pm.list(long, true)), ['LONG'])
+    assert.deepStrictEqual(data(pm.listExact(long)), ['LONG'])
     assert.deepStrictEqual(data(pm.list(shorter)), ['SHORTER', 'LONG'])
-    assert.deepStrictEqual(data(pm.list(shorter, true)), ['SHORTER'])
+    assert.deepStrictEqual(data(pm.listExact(shorter)), ['SHORTER'])
     assert.deepStrictEqual(data(pm.list({ [name(count - 1)]: 'v' })), ['LONG'])
     assert.deepStrictEqual(data(pm.list({ [name(count - 1)]: '*' })), [
       'LONG',
@@ -429,8 +419,8 @@ describe('list-cost', function () {
       'SHORTER',
       'LONG',
     ])
-    assert.deepStrictEqual(data(pm.list({ [name(0)]: 'v' }, true)), ['ONE'])
-    assert.deepStrictEqual(data(pm.list({ [name(1)]: 'v' }, true)), [])
+    assert.deepStrictEqual(data(pm.listExact({ [name(0)]: 'v' })), ['ONE'])
+    assert.deepStrictEqual(data(pm.listExact({ [name(1)]: 'v' })), [])
 
     // Each pattern is listed with every pair it has, in key order.
     var listed = pm.list(long)[0].pattern
@@ -457,10 +447,9 @@ describe('list-cost', function () {
     assert.throws(() => Patrun({ gex: true }).add({ a: long }, 'LONG'))
 
     assert.deepStrictEqual(pm.list({ a: long }), [])
-    assert.deepStrictEqual(pm.list({ a: long }, true), [])
+    assert.deepStrictEqual(pm.listExact({ a: long }), [])
     assert.strictEqual(pm.get({ a: long }), null)
-    assert.doesNotThrow(() => pm.remove({ a: long }))
-    assert.doesNotThrow(() => pm.add({ a: long }, null))
+    assert.strictEqual(pm.remove({ a: long }), false)
 
     // A query's value is text to the globs that are held.
     assert.equal(pm.find({ a: long }), 'GLOB')
@@ -483,7 +472,7 @@ describe('list-cost', function () {
     var data = (list) => list.map((entry) => entry.data)
 
     assert.deepStrictEqual(data(pm.list({ b: 'b1', c: 'c1' })), ['ABC', 'BC'])
-    assert.deepStrictEqual(data(pm.list({ b: 'b1', c: 'c1' }, true)), ['BC'])
+    assert.deepStrictEqual(data(pm.listExact({ b: 'b1', c: 'c1' })), ['BC'])
     assert.deepStrictEqual(data(pm.list({ c: 'c1' })), ['ABC', 'BC', 'CD'])
     assert.deepStrictEqual(data(pm.list({ c: 'c1', d: '*' })), ['CD'])
     assert.deepStrictEqual(data(pm.list({ a: 'a7', b: '*', c: '*' })), ['ABC'])
@@ -513,7 +502,7 @@ describe('list-cost', function () {
 
     // With exact, a key that is not asked for is passed over.
     assert.equal(
-      keyed(() => pm.list({ b: 'b1', c: 'c1' }, true)),
+      keyed(() => pm.listExact({ b: 'b1', c: 'c1' })),
       1,
     )
 
@@ -521,6 +510,6 @@ describe('list-cost', function () {
     // add pairs to it are still listed.
     pm.remove({ b: 'b1', c: 'c1' })
     assert.deepStrictEqual(data(pm.list({ b: 'b1', c: 'c1' })), ['ABC'])
-    assert.deepStrictEqual(data(pm.list({ b: 'b1', c: 'c1' }, true)), [])
+    assert.deepStrictEqual(data(pm.listExact({ b: 'b1', c: 'c1' })), [])
   })
 })

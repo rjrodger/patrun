@@ -27,7 +27,7 @@ describe('star', function () {
 
       ;['x', '', '*', '0', 0, 1.5, -1, NaN, true, false].forEach(function (v) {
         assert.equal(pm.find({ a: v }), 'A', what + ' ' + String(v))
-        assert.equal(pm.findexact({ a: v }), 'A', what + ' ' + String(v))
+        assert.equal(pm.findExact({ a: v }), 'A', what + ' ' + String(v))
         assert.equal(pm.find({ a: v, b: 2 }), 'A', what + ' ' + String(v))
       })
       ;[
@@ -47,7 +47,7 @@ describe('star', function () {
         assert.equal(pm.find({ a: v }), null, what + ' value ' + i)
         assert.equal(pm.find({ a: v, b: 1 }), 'B', what + ' value ' + i)
         assert.deepStrictEqual(
-          pm.find({ a: v }, false, true),
+          pm.collect({ a: v }),
           [],
           what + ' value ' + i,
         )
@@ -118,7 +118,7 @@ describe('star', function () {
     pg.add({ a: '*' }, 'STAR')
     assert.equal(pg.find({ a: '*' }), 'LITERAL')
     assert.equal(pg.find({ a: 'x' }), 'STAR')
-    assert.deepStrictEqual(pg.find({ a: '*' }, false, true), [
+    assert.deepStrictEqual(pg.collect({ a: '*' }), [
       'LITERAL',
       'STAR',
     ])
@@ -132,11 +132,8 @@ describe('star', function () {
       pm.add({ a: '*' }, 'A')
       pm.add({ a: 1, b: '*' }, 'AB')
 
-      assert.equal(
-        pm.toJSON(),
-        '{"k":"a","v":{"1":{"k":"b","v":{"*":{"d":"AB"}}},"*":{"d":"A"}}}',
-      )
-      assert.equal(pm.top().g, void 0)
+      // The tree shows a value with ->, and a matcher's with ~>.
+      assert.equal(pm.toTree(), '\na:\n 1 ->\n  b:\n   * -> <AB>\n * -> <A>')
       assert.equal('' + pm, 'a=1, b=* -> <AB>\na=* -> <A>')
     })
 
@@ -144,9 +141,8 @@ describe('star', function () {
     var pg = Patrun({ gex: true })
     pg.add({ a: '*' }, 'A')
     pg.add({ a: 'x*' }, 'AX')
-    assert.equal(pg.top().g.a.length, 1)
-    assert.equal(pg.top().g.a[0].fix, 'x*')
-    assert.deepStrictEqual(Object.keys(pg.top().v), ['*'])
+    assert.equal(pg.toTree(), '\na:\n x* ~> <AX>\n * -> <A>')
+    assert.equal('' + pg, 'a~x* -> <AX>\na=* -> <A>')
   })
 
   it('keys-added-in-any-order', async () => {
@@ -182,12 +178,12 @@ describe('star', function () {
         assert.equal(pm.find({ a: 2, b: 2, c: 2 }), 'A*C*', what)
         assert.equal(pm.find({ d: 2 }), null, what)
         assert.deepStrictEqual(
-          pm.find({ a: 2, b: 2, c: 2 }, false, true),
+          pm.collect({ a: 2, b: 2, c: 2 }),
           ['A*', 'A*C*', 'B*', 'C*'],
           what,
         )
         assert.equal(
-          pm.toJSON(),
+          pm.toTree(),
           Patrun(opts)
             .add({ a: 1 }, 'A1')
             .add({ a: '*' }, 'A*')
@@ -196,7 +192,23 @@ describe('star', function () {
             .add({ b: '*' }, 'B*')
             .add({ c: 1 }, 'C1')
             .add({ c: '*' }, 'C*')
-            .toJSON(),
+            .toTree(),
+          what,
+        )
+
+        // Taking the stars out leaves the tree as if they had never been
+        // added: the note of each star goes with it.
+        ;['a', 'b', 'c'].forEach((k) => pm.remove({ [k]: '*' }))
+        pm.remove({ a: '*', c: '*' })
+        assert.equal(pm.find({ a: 2 }), null, what)
+        assert.equal(pm.find({ a: 2, c: 2 }), null, what)
+        assert.equal(
+          pm.toTree(),
+          Patrun(opts)
+            .add({ a: 1 }, 'A1')
+            .add({ b: 1 }, 'B1')
+            .add({ c: 1 }, 'C1')
+            .toTree(),
           what,
         )
       })
@@ -227,17 +239,19 @@ describe('star', function () {
     assert.deepStrictEqual(pm.list({ a: '*' })[2].pattern, { a: '*' })
   })
 
-  it('custom', async () => {
-    // A customizer's find function is that of the pattern found.
-    var pm = Patrun(function (pat, data) {
-      return function (args, found) {
-        return found + '/' + data
-      }
-    })
+  it('matches', async () => {
+    // An exact value comes before the star, as find chooses.
+    var pm = Patrun()
     pm.add({ a: 1 }, 'A1')
     pm.add({ a: '*' }, 'AS')
 
-    assert.equal(pm.find({ a: 1 }), 'A1/A1')
-    assert.equal(pm.find({ a: 2 }), 'AS/AS')
+    assert.deepStrictEqual(pm.matches({ a: 1 }), [
+      { pattern: { a: '1' }, data: 'A1' },
+      { pattern: { a: '*' }, data: 'AS' },
+    ])
+    assert.deepStrictEqual(pm.matches({ a: 2 }), [
+      { pattern: { a: '*' }, data: 'AS' },
+    ])
+    assert.deepStrictEqual(pm.matches({ b: 2 }), [])
   })
 })

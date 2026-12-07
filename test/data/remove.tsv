@@ -1,18 +1,23 @@
 # Remove tests
-# Columns: operation	pattern (JSON)	data	expected
-# An add with the data null leaves a pattern holding nothing, as remove does
+# Columns, separated by tabs: the operation; the pattern, query or part
+# (JSON); for add and refuse the data, and for every other operation the
+# answer expected; and on a clear row only, the options (JSON).
+# For remove, the answer is true if the pattern held data, which is now
+# cleared, and false if it held none. With no answer, it is not checked.
+# An add with no data, or with null, is refused, so remove is the one way
+# to clear a pattern.
 
 # Basic remove
 add	{"a":"1"}	A1
 find	{"a":"1"}	A1
-remove	{"a":"1"}
+remove	{"a":"1"}	true
 find	{"a":"1"}	null
 clear
 
 # Remove one of many
 add	{"a":"1"}	A1
 add	{"a":"2"}	A2
-remove	{"a":"1"}
+remove	{"a":"1"}	true
 find	{"a":"1"}	null
 find	{"a":"2"}	A2
 clear
@@ -21,7 +26,7 @@ clear
 add	{"a":"1","b":"1"}	AB11
 add	{"a":"1","b":"2"}	AB12
 find	{"a":"1","b":"1"}	AB11
-remove	{"a":"1","b":"1"}
+remove	{"a":"1","b":"1"}	true
 find	{"a":"1","b":"1"}	null
 find	{"a":"1","b":"2"}	AB12
 clear
@@ -29,21 +34,21 @@ clear
 # Remove does not affect wider matches
 add	{"a":"1"}	A1
 add	{"a":"1","b":"1"}	AB11
-remove	{"a":"1","b":"1"}
+remove	{"a":"1","b":"1"}	true
 find	{"a":"1","b":"1"}	A1
 find	{"a":"1"}	A1
 clear
 
 # Remove non-existent pattern (no-op)
 add	{"a":"1"}	A1
-remove	{"a":"2"}
+remove	{"a":"2"}	false
 find	{"a":"1"}	A1
 clear
 
 # Remove intermediate pattern preserves narrower
 add	{"a":"1"}	A1
 add	{"a":"1","b":"1"}	AB11
-remove	{"a":"1"}
+remove	{"a":"1"}	true
 find	{"a":"1"}	null
 find	{"a":"1","b":"1"}	AB11
 clear
@@ -53,7 +58,7 @@ add	{}	ROOT
 add	{"a":"1"}	A1
 find	{}	ROOT
 find	{"b":"9"}	ROOT
-remove	{}
+remove	{}	true
 find	{}	null
 find	{"b":"9"}	null
 find	{"a":"1"}	A1
@@ -64,11 +69,11 @@ clear
 # pairs with patterns that were
 add	{"a":"1"}	A
 add	{"a":"1","b":"2"}	AB
-remove	{"a":"1","c":"3"}
-remove	{"a":"1","b":"2","c":"3"}
-remove	{"b":"2"}
-remove	{"a":"2"}
-remove	{"a":"1","b":"3"}
+remove	{"a":"1","c":"3"}	false
+remove	{"a":"1","b":"2","c":"3"}	false
+remove	{"b":"2"}	false
+remove	{"a":"2"}	false
+remove	{"a":"1","b":"3"}	false
 find	{"a":"1"}	A
 find	{"a":"1","b":"2"}	AB
 list	{}	[{"pattern":{"a":"1"},"data":"A"},{"pattern":{"a":"1","b":"2"},"data":"AB"}]
@@ -77,25 +82,26 @@ clear
 # A key that the pattern lacks is not a key with the empty value
 add	{"a":"","b":"1"}	A-EMPTY-B1
 add	{"b":"1"}	B1
-remove	{"b":"1"}
+remove	{"b":"1"}	true
 find	{"a":"","b":"1"}	A-EMPTY-B1
 find	{"b":"1"}	null
-remove	{"a":"","b":"1"}
+remove	{"a":"","b":"1"}	true
 find	{"a":"","b":"1"}	null
 clear
 
-# An add with no data leaves the pattern holding nothing, as remove does
+# remove leaves the pattern holding nothing, and what adds pairs to it
+# stays
 add	{}	ROOT
 add	{"a":"1"}	A
 add	{"a":"1","b":"2"}	AB
-add	{"a":"1"}	null
+remove	{"a":"1"}	true
 find	{"a":"1"}	ROOT
 find	{"a":"1","b":"2"}	AB
 collect	{"a":"1","b":"2"}	["ROOT","AB"]
-add	{}	null
+remove	{}	true
 find	{"a":"1"}	null
-add	{"c":"3"}	null
-add	{"a":"1","c":"3"}	null
+remove	{"c":"3"}	false
+remove	{"a":"1","c":"3"}	false
 find	{"a":"1","b":"2"}	AB
 list	{}	[{"pattern":{"a":"1","b":"2"},"data":"AB"}]
 clear
@@ -103,10 +109,10 @@ clear
 # The star is removed as the value it is, and no other pattern with it
 add	{"a":"*"}	AS
 add	{"a":"1"}	A1
-remove	{"a":"*"}
+remove	{"a":"*"}	true
 find	{"a":"1"}	A1
 find	{"a":"2"}	null
-remove	{"a":"1"}
+remove	{"a":"1"}	true
 add	{"a":"*"}	AS2
 find	{"a":"1"}	AS2
 clear

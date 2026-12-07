@@ -1,0 +1,121 @@
+# matches: every pattern that matches the query, with its data, the most
+# specific first. That is the order by which find chooses: more pairs
+# first, and of patterns with as many pairs, the order of collect and list.
+# So the data are those of collect, and the first entry is what find gives.
+# Columns, separated by tabs: the operation; the pattern, query or part
+# (JSON); for add and refuse the data, and for every other operation the
+# answer expected; and on a clear row only, the options (JSON).
+# For matches, the answer is a JSON array of {"pattern":{...},"data":"..."},
+# each pattern with its values as they were added, in the router's key
+# order.
+
+# More pairs first, wherever their keys come
+add	{}	ROOT
+add	{"a":"1"}	A
+add	{"b":"2","c":"3"}	BC
+add	{"a":"1","b":"2"}	AB
+matches	{"a":"1","b":"2","c":"3"}	[{"pattern":{"a":"1","b":"2"},"data":"AB"},{"pattern":{"b":"2","c":"3"},"data":"BC"},{"pattern":{"a":"1"},"data":"A"},{"pattern":{},"data":"ROOT"}]
+collect	{"a":"1","b":"2","c":"3"}	["ROOT","A","AB","BC"]
+find	{"a":"1","b":"2","c":"3"}	AB
+matches	{"a":"1","b":"2"}	[{"pattern":{"a":"1","b":"2"},"data":"AB"},{"pattern":{"a":"1"},"data":"A"},{"pattern":{},"data":"ROOT"}]
+matches	{"a":"1"}	[{"pattern":{"a":"1"},"data":"A"},{"pattern":{},"data":"ROOT"}]
+matches	{"z":"1"}	[{"pattern":{},"data":"ROOT"}]
+matches	{}	[{"pattern":{},"data":"ROOT"}]
+clear
+
+# Nothing matches
+add	{"a":"1"}	A
+matches	{"a":"2"}	[]
+matches	{}	[]
+matches	{"b":"1"}	[]
+clear
+
+# Nothing matches in an empty router
+matches	{}	[]
+matches	{"a":"1"}	[]
+clear
+
+# With as many pairs, the order of collect: by the first key at which two
+# differ, and at that key an exact value before the star
+add	{"a":"*"}	AS
+add	{"a":"1"}	A1
+add	{"b":"1"}	B1
+add	{"a":"*","b":"*"}	ASBS
+add	{"a":"1","b":"*"}	A1BS
+add	{"a":"*","b":"1"}	ASB1
+matches	{"a":"1","b":"1"}	[{"pattern":{"a":"1","b":"*"},"data":"A1BS"},{"pattern":{"a":"*","b":"1"},"data":"ASB1"},{"pattern":{"a":"*","b":"*"},"data":"ASBS"},{"pattern":{"a":"1"},"data":"A1"},{"pattern":{"a":"*"},"data":"AS"},{"pattern":{"b":"1"},"data":"B1"}]
+collect	{"a":"1","b":"1"}	["A1","A1BS","AS","ASB1","ASBS","B1"]
+find	{"a":"1","b":"1"}	A1BS
+matches	{"a":"2","b":"1"}	[{"pattern":{"a":"*","b":"1"},"data":"ASB1"},{"pattern":{"a":"*","b":"*"},"data":"ASBS"},{"pattern":{"a":"*"},"data":"AS"},{"pattern":{"b":"1"},"data":"B1"}]
+matches	{"a":"2","b":"2"}	[{"pattern":{"a":"*","b":"*"},"data":"ASBS"},{"pattern":{"a":"*"},"data":"AS"}]
+matches	{"b":"1"}	[{"pattern":{"b":"1"},"data":"B1"}]
+clear
+
+# A key of the query that no pattern has changes nothing
+add	{"a":"1"}	A
+add	{"a":"1","c":"3"}	AC
+matches	{"a":"1","b":"2","c":"3"}	[{"pattern":{"a":"1","c":"3"},"data":"AC"},{"pattern":{"a":"1"},"data":"A"}]
+matches	{"a":"1","b":"2"}	[{"pattern":{"a":"1"},"data":"A"}]
+clear	{}		{"order":["srv"]}
+
+# With a key order, the key it names first decides between patterns with
+# as many pairs
+add	{"cmd":"list"}	CMD
+add	{"srv":"user"}	SRV
+add	{"cmd":"list","srv":"user"}	BOTH
+add	{}	ROOT
+matches	{"cmd":"list","srv":"user"}	[{"pattern":{"srv":"user","cmd":"list"},"data":"BOTH"},{"pattern":{"srv":"user"},"data":"SRV"},{"pattern":{"cmd":"list"},"data":"CMD"},{"pattern":{},"data":"ROOT"}]
+matches	{"cmd":"list","srv":"admin"}	[{"pattern":{"cmd":"list"},"data":"CMD"},{"pattern":{},"data":"ROOT"}]
+matches	{"cmd":"list"}	[{"pattern":{"cmd":"list"},"data":"CMD"},{"pattern":{},"data":"ROOT"}]
+clear
+
+# The same patterns with no order: the order of strings decides
+add	{"cmd":"list"}	CMD
+add	{"srv":"user"}	SRV
+add	{"cmd":"list","srv":"user"}	BOTH
+add	{}	ROOT
+matches	{"cmd":"list","srv":"user"}	[{"pattern":{"cmd":"list","srv":"user"},"data":"BOTH"},{"pattern":{"cmd":"list"},"data":"CMD"},{"pattern":{"srv":"user"},"data":"SRV"},{"pattern":{},"data":"ROOT"}]
+matches	{"cmd":"list","srv":"admin"}	[{"pattern":{"cmd":"list"},"data":"CMD"},{"pattern":{},"data":"ROOT"}]
+clear	{}		{"gex":true}
+
+# gex: at one key, the exact value, then the globs, the narrower first,
+# then the star. A glob is given as it was added.
+add	{"a":"abc"}	EXACT
+add	{"a":"a*"}	A-GLOB
+add	{"a":"ab*"}	AB-GLOB
+add	{"a":"*"}	STAR
+add	{"a":"abc","b":"1"}	LONGER
+matches	{"a":"abc","b":"1"}	[{"pattern":{"a":"abc","b":"1"},"data":"LONGER"},{"pattern":{"a":"abc"},"data":"EXACT"},{"pattern":{"a":"ab*"},"data":"AB-GLOB"},{"pattern":{"a":"a*"},"data":"A-GLOB"},{"pattern":{"a":"*"},"data":"STAR"}]
+matches	{"a":"abc"}	[{"pattern":{"a":"abc"},"data":"EXACT"},{"pattern":{"a":"ab*"},"data":"AB-GLOB"},{"pattern":{"a":"a*"},"data":"A-GLOB"},{"pattern":{"a":"*"},"data":"STAR"}]
+matches	{"a":"abx"}	[{"pattern":{"a":"ab*"},"data":"AB-GLOB"},{"pattern":{"a":"a*"},"data":"A-GLOB"},{"pattern":{"a":"*"},"data":"STAR"}]
+matches	{"a":"x"}	[{"pattern":{"a":"*"},"data":"STAR"}]
+clear	{}		{"interval":true}
+
+# interval: the narrower interval first, then the star
+add	{"n":">10"}	OVER-10
+add	{"n":"[10,20]"}	RANGE
+add	{"n":"*"}	ANY
+add	{"m":"1","n":"[10,20]"}	M-RANGE
+matches	{"n":"15"}	[{"pattern":{"n":"[10,20]"},"data":"RANGE"},{"pattern":{"n":">10"},"data":"OVER-10"},{"pattern":{"n":"*"},"data":"ANY"}]
+matches	{"m":"1","n":"15"}	[{"pattern":{"m":"1","n":"[10,20]"},"data":"M-RANGE"},{"pattern":{"n":"[10,20]"},"data":"RANGE"},{"pattern":{"n":">10"},"data":"OVER-10"},{"pattern":{"n":"*"},"data":"ANY"}]
+matches	{"n":"25"}	[{"pattern":{"n":">10"},"data":"OVER-10"},{"pattern":{"n":"*"},"data":"ANY"}]
+matches	{"n":"x"}	[{"pattern":{"n":"*"},"data":"ANY"}]
+clear	{}		{"gex":true,"interval":true}
+
+# Both matchers: a glob before an interval at the same key
+add	{"a":"1*"}	GLOB
+add	{"a":">5"}	OVER
+add	{"a":"12"}	TWELVE
+add	{"b":"*"}	B
+matches	{"a":"12","b":"x"}	[{"pattern":{"a":"12"},"data":"TWELVE"},{"pattern":{"a":"1*"},"data":"GLOB"},{"pattern":{"a":">5"},"data":"OVER"},{"pattern":{"b":"*"},"data":"B"}]
+matches	{"a":"15"}	[{"pattern":{"a":"1*"},"data":"GLOB"},{"pattern":{"a":">5"},"data":"OVER"}]
+matches	{"a":"7"}	[{"pattern":{"a":">5"},"data":"OVER"}]
+clear
+
+# Keys and values that name members of Object.prototype
+add	{"constructor":"x"}	C
+add	{"__proto__":"y"}	P
+add	{"a":"toString"}	T
+matches	{"constructor":"x","__proto__":"y","a":"toString"}	[{"pattern":{"__proto__":"y"},"data":"P"},{"pattern":{"a":"toString"},"data":"T"},{"pattern":{"constructor":"x"},"data":"C"}]
+matches	{"a":"constructor"}	[]
+clear

@@ -3,7 +3,7 @@ title: How a match is chosen
 description: Which patterns match a query, the order that decides between them, the forms of globs and intervals, and the order of a list.
 order: 1
 ---
-These rules hold in both ports. Where a rule names a JavaScript function, the Go method of the same name, capitalised, follows it too.
+These rules hold in both ports. Where a rule names a JavaScript function, the Go method of the same name, capitalised, follows it too. What a pattern and a query may hold is in [What patterns and queries hold](/reference/values.html).
 
 ## What matches a query
 
@@ -15,14 +15,43 @@ A pattern's value for a key is one of:
 |---|---|
 | an exact value, such as `'list'` or `10` | is the same text |
 | `'*'`, the star | is any value, the empty string included |
-| a glob, such as `'l*'`, with `gex` on | the glob takes |
-| an interval, such as `'>10'`, with `interval` on | is a number in the interval |
+| a glob, such as `'l*'`, at a key where the glob matcher works | the glob takes |
+| an interval, such as `'>10'`, at a key where the interval matcher works | is a number in the interval |
 
 The empty pattern, `{}`, has no keys and matches every query that is a map.
 
+## Matchers and their keys
+
+A router has two matchers, each turned on by an option: the glob matcher by `gex`, and the interval matcher by `interval`. In Go the options are `Gex` and `GexKeys`, and `Interval` and `IntervalKeys`.
+
+A matcher works at every key, or at the keys the router names for it:
+
+| Option | The matcher works at |
+|---|---|
+| left out, `null`, `undefined`, or `false` | no key |
+| `true` | every key |
+| an array of keys, such as `['name']` | the keys the array names, and no other |
+| an empty array | no key |
+
+At a key where no matcher works, a value such as `'a*'` or `'[1,2]'` is an exact value. That holds in a pattern given to `add`, and in what `get`, `remove`, `list`, and `listExact` are asked for.
+
+```js
+const patrun = require('patrun')
+
+const pm = patrun({ gex: ['name'] })
+  .add({ name: 'a*' }, 'GLOB')
+  .add({ code: 'a*' }, 'EXACT')
+
+pm.find({ name: 'abc' }) // → 'GLOB'
+pm.find({ code: 'abc' }) // → null
+pm.find({ code: 'a*' }) // → 'EXACT'
+```
+
+The star, `'*'`, is no matcher's. It takes any value at every key, with matchers or without them.
+
 ## The order of the matches
 
-The patterns that match a query come in one order, and `find` gives the first. The order does not depend on the order of adding. Two tests decide it, in turn:
+The patterns that match a query come in one order, and `find` gives the first. `matches` gives them all in this order. The order does not depend on the order of adding. Two tests decide it, in turn:
 
 1. The pattern with more properties comes first.
 2. Of patterns with as many properties, the properties of each are compared one by one, with their keys in the router's key order. The first property at which the two differ decides. If the keys differ there, the pattern whose key comes first in the key order comes first. If the key is the same, the value decides: an exact value comes first, then a glob, then an interval, then the star.
@@ -49,7 +78,7 @@ One pattern is narrower than another when it has every property of the other, or
 
 ## Globs
 
-With `gex` on, a pattern value that has a `*` or a `?` in it is a glob, unless it is `*` alone. `*` takes any run of characters and `?` any one. `**` is a star itself and `*?` a question mark itself, each a fixed character.
+At a key where the glob matcher works, a pattern value that has a `*` or a `?` in it is a glob, unless it is `*` alone. `*` takes any run of characters and `?` any one. `**` is a star itself and `*?` a question mark itself, each a fixed character.
 
 The globs of a key come in this order:
 
@@ -60,7 +89,7 @@ The globs of a key come in this order:
 
 ## Intervals
 
-With `interval` on, a pattern value written with an operator or as a range is an interval:
+At a key where the interval matcher works, a pattern value written with an operator or as a range is an interval:
 
 | Form | Matches |
 |---|---|
@@ -73,7 +102,9 @@ With `interval` on, a pattern value written with an operator or as a range is an
 | `>=10&<20` | both tests |
 | `<10\|\|>20` | either test |
 
-A value is a number only when the whole of it is a decimal number: an optional sign, digits with an optional fraction, and an optional exponent, as in `15`, `-1.5`, or `2e3`. `Infinity`, `NaN`, hexadecimal, underscores, and a value with spaces or anything after the number are not numbers. The numbers in a pattern are read the same way, and a value with any other is an exact value. A number on its own, such as `10`, is an exact value.
+A value of a query is a number only when the whole of it is a decimal number: an optional sign, digits with an optional fraction, and an optional exponent, as in `15`, `-1.5`, or `2e3`. A point with digits on one side only is read too, as in `.5` and `5.`. `Infinity`, `NaN`, hexadecimal, underscores, and a value with spaces or anything after the number are not numbers.
+
+The numbers in a pattern are decimal numbers too, and a value with any other is an exact value. A pattern may have spaces around a number. Write a pattern's number with a digit on each side of its point, and with no sign in an exponent that follows a fraction. `>.5`, `>5.`, and `>1.5e-3` are exact values, where `>0.5`, `>5`, and `>15e-4` are intervals. A number on its own, such as `10`, is an exact value.
 
 The intervals of a key come in this order:
 
@@ -86,7 +117,7 @@ An interval is one pattern however it is written: `[10,20]`, `10..20`, and `>=10
 
 ## The order of a list
 
-`list` and `collect` give patterns in one order. Two patterns are compared property by property, as the second test of the order of the matches compares them: the first property at which they differ decides, by its key in the router's key order, or, at the same key, by its value. The number of properties does not decide. A pattern comes before every pattern that begins with its properties, so `{ a: 1 }` comes before `{ a: 1, b: 2 }`.
+`list`, `listExact`, `collect`, and `toString` give patterns in one order. Two patterns are compared property by property, as the second test of the order of the matches compares them: the first property at which they differ decides, by its key in the router's key order, or, at the same key, by its value. The number of properties does not decide. A pattern comes before every pattern that begins with its properties, so `{ a: 1 }` comes before `{ a: 1, b: 2 }`.
 
 The values of a key come in this order: the exact values, whole numbers first in numeric order and then the others as text; then the globs; then the intervals; then the star.
 
@@ -117,6 +148,27 @@ const pm = patrun()
 pm.list().map((entry) => entry.data) // → ['ROOT', 'A', 'AB', 'B', 'BC']
 pm.collect({ a: 1, b: 2, c: 3 }) // → ['ROOT', 'A', 'AB', 'B', 'BC']
 ```
+
+## The order of `matches`
+
+`matches` gives an entry for each pattern that `collect` gives, in the order of the matches. That is the patterns of `collect`, with more properties first, and those with as many properties in the order of a list. So the first entry of `matches` is the one `find` gives, and the order differs from that of `collect` wherever a pattern with fewer properties comes first in the list:
+
+```js
+const patrun = require('patrun')
+
+const pm = patrun()
+  .add({ b: 2 }, 'B')
+  .add({ a: 1, b: 2 }, 'AB')
+  .add({ a: 1 }, 'A')
+  .add({}, 'ROOT')
+  .add({ b: 2, c: 3 }, 'BC')
+
+pm.collect({ a: 1, b: 2, c: 3 }) // → ['ROOT', 'A', 'AB', 'B', 'BC']
+pm.matches({ a: 1, b: 2, c: 3 }).map((entry) => entry.data) // → ['AB', 'BC', 'A', 'B', 'ROOT']
+pm.find({ a: 1, b: 2, c: 3 }) // → 'AB'
+```
+
+`collectExact` gives its patterns in the order of the matches too.
 
 ## The definition
 

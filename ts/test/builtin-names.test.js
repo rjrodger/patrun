@@ -10,6 +10,7 @@ const assert = require('node:assert')
 const { spawnSync } = require('node:child_process')
 
 var Patrun = require('..')
+var { Gex } = require('gex')
 
 // Run code in a fresh process, so that if it changes Object.prototype, no
 // other test sees the change. The code returns a value as JSON.
@@ -164,11 +165,19 @@ describe('builtin-names', function () {
       ['PB'],
     )
 
-    // The tree's JSON shows every value.
-    var json = JSON.parse(pm.toJSON())
-    assert.deepStrictEqual(Object.keys(json.v), ['1'])
-    assert.deepStrictEqual(Object.keys(json.s.v), ['__proto__', 'constructor'])
-    assert.deepStrictEqual(json.s.v.constructor, { d: 'C' })
+    // The JSON of the router is its entries, and makes it again.
+    var json = JSON.parse(JSON.stringify(pm))
+    assert.deepStrictEqual(json, JSON.parse(JSON.stringify(list)))
+    assert.deepStrictEqual(Object.keys(json[0].pattern), ['__proto__', 'b'])
+    var copy = Patrun()
+    json.forEach((entry) => copy.add(entry.pattern, entry.data))
+    assert.deepStrictEqual(copy.list(), list)
+    assert.equal(copy.toTree(), pm.toTree())
+
+    // The tree's text shows every value.
+    var tree = pm.toTree()
+    assert.ok(tree.includes('__proto__ -> <P>'))
+    assert.ok(tree.includes('constructor -> <C>'))
     assert.ok(pm.toString().includes('a=__proto__ -> <P>'))
   })
 
@@ -184,9 +193,9 @@ describe('builtin-names', function () {
     assert.equal(pm.find({ x: '1' }), 'X')
     assert.equal(pm.find({ toString: 'y' }), 'T')
     assert.equal(pm.find({ constructor: 'y', x: '1' }), 'CX')
-    assert.equal(pm.findexact({ x: '1' }), 'X')
-    assert.deepStrictEqual(pm.find({ x: '1' }, false, true), ['X'])
-    assert.deepStrictEqual(pm.find({ x: '1' }, true, true), ['X'])
+    assert.equal(pm.findExact({ x: '1' }), 'X')
+    assert.deepStrictEqual(pm.collect({ x: '1' }), ['X'])
+    assert.deepStrictEqual(pm.collectExact({ x: '1' }), ['X'])
 
     // Nothing that an object inherits counts. An object that inherits
     // from anything but Object.prototype is not a map, and is no query.
@@ -214,8 +223,8 @@ describe('builtin-names', function () {
         pm.find({}),
         pm.find({ a: '1' }),
         pm.find({ a: '1', zz: '1' }),
-        pm.findexact({ a: '1' }),
-        pm.find({ a: '1' }, false, true),
+        pm.findExact({ a: '1' }),
+        pm.collect({ a: '1' }),
         pm.list({ zz: '1' }).map(function (x) { return x.data }),
       ]
     `)
@@ -247,15 +256,18 @@ describe('builtin-names', function () {
         var what = JSON.stringify(opts) + ' ' + String(typeof bad)
         assert.equal(pm.find({ a: bad }), null, what)
         assert.equal(pm.find({ a: bad, b: '2' }), 'B', what)
-        assert.equal(pm.findexact({ a: bad }), null, what)
-        assert.deepStrictEqual(pm.find({ a: bad }, false, true), [], what)
-        assert.deepStrictEqual(pm.find({ a: bad }, true, true), [], what)
+        assert.equal(pm.findExact({ a: bad }), null, what)
+        assert.deepStrictEqual(pm.collect({ a: bad }), [], what)
+        assert.deepStrictEqual(pm.collectExact({ a: bad }), [], what)
         // As a pattern's value it is refused, and as a partial pattern's
-        // it is a value that no pattern has.
+        // too.
         assert.throws(() => pm.remove({ a: bad }), TypeError, what)
         assert.throws(() => pm.add({ a: bad }, 'X'), TypeError, what)
-        assert.deepStrictEqual(pm.list({ a: bad }), [], what)
-        assert.deepStrictEqual(pm.list({ a: [bad] }), [], what)
+        assert.throws(() => pm.get({ a: bad }), TypeError, what)
+        assert.throws(() => pm.list({ a: bad }), TypeError, what)
+        assert.throws(() => pm.list({ a: [bad] }), TypeError, what)
+        assert.throws(() => pm.listExact({ a: bad }), TypeError, what)
+        assert.deepStrictEqual(pm.matches({ a: bad }), [], what)
       })
 
       assert.equal(pm.find({ a: '1' }), 'A')
@@ -315,9 +327,9 @@ describe('builtin-names', function () {
       var what = 'value ' + i
       assert.equal(pm.find({ role: 'file', path: v }), null, what)
       assert.equal(pm.find({ role: 'any', v }), null, what)
-      assert.equal(pm.findexact({ role: 'any', v }), null, what)
-      assert.deepStrictEqual(pm.find({ role: 'any', v }, false, true), [], what)
-      assert.deepStrictEqual(pm.find({ role: 'any', v }, true, true), [], what)
+      assert.equal(pm.findExact({ role: 'any', v }), null, what)
+      assert.deepStrictEqual(pm.collect({ role: 'any', v }), [], what)
+      assert.deepStrictEqual(pm.collectExact({ role: 'any', v }), [], what)
       assert.equal(pm.find({ cmd: v }), null, what)
       assert.equal(pi.find({ n: v }), null, what)
     })
@@ -372,7 +384,7 @@ describe('builtin-names', function () {
       var matches = (fix, val) =>
         void 0 !== val &&
         (2 === kind(fix) ||
-          (isglob(fix) ? null != Patrun.Gex(fix).on(val) : fix === val))
+          (isglob(fix) ? null != Gex(fix).on(val) : fix === val))
 
       var vals = ['1', '__proto__', 'constructor', 'toString', '*']
       if (gex) vals = vals.concat(['_*', 'c*', '?'])
@@ -440,13 +452,13 @@ describe('builtin-names', function () {
             (p) => p.keys.length === Object.keys(query).length,
           )
           assert.equal(
-            pm.findexact(query),
+            pm.findExact(query),
             exact ? exact.name : null,
             'findexact' + where,
           )
 
           assert.deepStrictEqual(
-            pm.find(query, false, true).sort(),
+            pm.collect(query).sort(),
             found.map((p) => p.name).sort(),
             'collect' + where,
           )

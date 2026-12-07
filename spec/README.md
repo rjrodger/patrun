@@ -18,8 +18,8 @@ seconds.
 
 | File | What it holds |
 | --- | --- |
-| `Patrun/Basic.lean` | The definition: patterns, key orders, queries, matching, the order of `find`, and what `find`, `findExact`, `collect`, `collectExact`, `list` and `get` answer |
-| `Patrun/Order.lean` | That a key order is a strict order of all keys, that the order of `find` is strict and total on the patterns that match a query, so `find` and `findExact` each have one answer, that it puts the narrower of two patterns first, and what a key order decides |
+| `Patrun/Basic.lean` | The definition: patterns, key orders, queries, matching, the order of `find`, and what `find`, `findExact`, `collect`, `collectExact`, `matches`, `list`, `listExact`, `get` and `remove` answer |
+| `Patrun/Order.lean` | That a key order is a strict order of all keys, that the order of `find` is strict and total on the patterns that match a query, so `find`, `findExact` and `matches` each have one answer, that it puts the narrower of two patterns first, what a key order decides, and that `matches` begins with what `find` answers and holds what `collect` answers |
 | `Patrun/Model.lean` | The model, a key order and a list of the patterns that hold data, with a proof for each operation |
 | `Oracle.lean` | `oracle check DIR` and `oracle rows` |
 
@@ -51,8 +51,10 @@ too, but a query with no value for the key does not match. It is
 always on: it is no matcher's, and means the same when gex is on.
 
 A router is a **table**: the data, if any, at each pattern. `add` sets a
-pattern's data. `add` with no data, and `remove`, leave the pattern with
-none. The order in which patterns were added makes no difference.
+pattern's data, and `remove` leaves the pattern with none. The
+definition's `Table.add` with no data is `remove`: neither port can add
+a pattern with no data. The order in which patterns were added makes no
+difference.
 
 **`find`** answers the data of the matching pattern that comes first in
 this order: more pairs first, where a pair with the star counts as a
@@ -78,10 +80,14 @@ every key of the query, in the same order. Those patterns have the same
 keys, so for them it is the order of `find`, and the first is what
 `findExact` answers.
 
-Both ports have these four by these names, which Go writes with a
-capital. In TypeScript the flags of `find` ask the same: `find(query,
-true)` is `findExact`, `find(query, false, true)` is `collect`, and
-`find(query, true, true)` is `collectExact`.
+**`matches`** answers every matching pattern with its data, each once,
+in the order of `find`: more pairs first, and between patterns with as
+many pairs, the order of `collect`. So its first pattern holds what
+`find` answers, and its data are what `collect` answers, in another
+order.
+
+Both ports have these five by these names, which Go writes with a
+capital.
 
 **`list(part)`** answers every pattern that holds data and has every
 pair of the partial pattern, with its data. A pair of the partial
@@ -93,12 +99,21 @@ come whole numbers first, in numeric order, then the other values as
 text, then the star. A whole number is written in digits with no leading
 zero.
 
+**`listExact(part)`** answers, of the patterns that `list(part)`
+answers, those that have no other keys than the partial pattern, in the
+same order. So each has exactly its keys, and its pairs, where a pair of
+the partial pattern with the star takes any value. For the partial
+pattern with no pairs, it is the empty pattern, if that holds data.
+
 **`get(pattern)`** answers the data that the pattern itself holds, or
 nothing. Only that very pattern counts: not one that matches its pairs,
 as `find` would match a query with them, nor one that has them among
 others, as `list` would give. So a star is asked for as the star: the
 answer is the data of the pattern that has it. Pairs that cannot make a
 pattern, as one has the empty string for its key, hold nothing.
+
+**`remove(pattern)`** answers whether the pattern held data, and leaves
+it holding none. Only that very pattern counts, as for `get`.
 
 So that where a pattern comes can be given as a list of strings, the
 definition gives each key a **label**: `0` and then as many `1`s as its
@@ -137,18 +152,31 @@ Each of these holds for every key order.
 - `Before.of_first_named`: of two patterns with as many pairs, one that
   has the key that the key order names first comes before one that
   lacks it.
-- `Find.unique`, `FindExact.unique`: each has one answer.
+- `Find.unique`, `FindExact.unique`, `Matching.unique`: each has one
+  answer.
+- `Matching.find`: the first pattern that `matches` answers holds what
+  `find` answers, and when `matches` answers none, `find` answers
+  nothing.
+- `Matching.perm_collect`: the data that `matches` answers are those
+  that `collect` answers, in another order.
 - `Find.congr`: the value a query has for the empty string makes no
   difference to `find`.
 - `FindExact.none_of_empty_key`: `findExact` finds nothing for a query
   that has a value for the empty string.
 - `Router.find_spec`, `findExact_spec`, `collect_spec`,
-  `collectExact_spec`, `list_spec`, `get_spec`: the model answers as
-  defined, for any valid router.
+  `collectExact_spec`, `matches_spec`, `list_spec`, `listExact_spec`,
+  `get_spec`, `held_spec`: the model answers as defined, for any valid
+  router. `held` is what the model's `remove` answers.
+- `Router.find_eq_matches_head`: the model's `find` answers the data of
+  the first entry of its `matches`, for any valid router.
+- `Router.matches_perm_collect`: the data of the model's `matches` are
+  those of its `collect`, in another order, for any router.
 - `Router.get_add_same`, `Router.get_remove_same`,
   `Router.get_add_other`: `get` gives what was last added at a pattern,
   nothing once it is removed, and an add at one pattern leaves what
   `get` gives for every other.
+- `Router.held_remove`: once a pattern is removed, `remove` answers
+  that it holds nothing.
 - `Router.get_mem_list`: a pattern that holds data is among those that
   `list` gives for it, with that data.
 - `Router.get_refused`: pairs with the empty string as a key hold
@@ -167,23 +195,27 @@ The proofs use only Lean's standard axioms.
 
 Both ports store a pattern's values as strings. TypeScript takes a
 string, a number or a boolean for a value, a number or boolean as the
-string it converts to, leaves out a key whose value is `null` or
-`undefined`, and refuses any other value. Go takes `map[string]string`.
-Data `null` or `undefined` in TypeScript, or `nil` in Go, is no data: an
-`add` with it leaves the pattern holding nothing, as `remove` does.
+string it converts to, and refuses any other value, `null` and
+`undefined` among them. Go takes `map[string]string`.
+
+Both ports' `add` needs data. TypeScript refuses `null` or `undefined`
+data with a `TypeError`, and Go's `Add` takes a value of the router's
+data type. `remove` leaves a pattern holding nothing, and answers
+whether it held data.
 
 A pattern or a query is a map. In Go that is a `map[string]string`.
 In TypeScript it is an object written as a literal, or one with no
-prototype, and a pattern's keys are those that `Object.keys` lists.
+prototype, and a pattern's keys are those that `Object.keys` lists. A
+pattern with a symbol for a key is refused.
 
 The key order is the `order` option in TypeScript and `Options.Order`
 in Go: a list of the keys that come first. Both ports refuse one that
 names a key twice, or names the empty string, when the router is made,
-with a `TypeError` in TypeScript and a panic in Go, and TypeScript
-refuses one that is not an array of strings. `KeyOrder.Valid` says which
-key orders a router can be made with. The definition gives every list
-of keys a meaning, the first place of a key counting, and nothing that
-is proved needs more.
+with a `TypeError` in TypeScript and an error from `NewWith` in Go, and
+TypeScript refuses one that is not an array of strings.
+`KeyOrder.Valid` says which key orders a router can be made with. The
+definition gives every list of keys a meaning, the first place of a key
+counting, and nothing that is proved needs more.
 
 For a query, Go's `map[string]string` is the definition's query. In
 TypeScript, a key has a value when it is the query's own, enumerable
@@ -193,13 +225,19 @@ is matched as the string it converts to. Any other value, such as
 inherits is one.
 
 The definition has only maps, so it does not say what a port does with
-anything else. Both ports treat it by what was asked. `add` and `remove`
-refuse a pattern that is no map, `null` or `nil` among them, with the
-error they give for the empty string as a key: a `TypeError` in
-TypeScript, a panic in Go. `find`, `findExact`, `collect` and
-`collectExact` match nothing for a query that is no map. `list` takes
-`null` or `nil` as no partial pattern, and lists nothing for any other
-value that is no map.
+anything else. Both ports treat it by what was asked. `add`, `remove`
+and `get` refuse a pattern that is no map, `null` or `nil` among them,
+with the error they give for the empty string as a key: a `TypeError`
+in TypeScript, an error in Go. `list` and `listExact` take `null` or
+`undefined` in TypeScript, or `nil` in Go, as the partial pattern with
+no pairs, and refuse any other value that is no map. `find`,
+`findExact`, `collect`, `collectExact` and `matches` match nothing for
+a query that is no map.
+
+Where the definition answers nothing for pairs that cannot make a
+pattern, as one has the empty string for its key, in `get`, `list` and
+`listExact`, both ports refuse them with that error, as `add` and
+`remove` do. A query may still have a value for the empty string.
 
 ## Running it
 
@@ -248,53 +286,74 @@ example : Matches [("a", "1"), ("b", "*")] (queryOf [("a", "1"), ("b", "2")]) :=
 
 `oracle check` reads the rows as the ports' runners do. It skips the
 sections that turn on intervals, and those that turn on gex and add a
-glob. A star alone is not a glob, so a section with gex on whose only
-special value is the star is checked. It checks each `find`,
-`findexact`, `collect`, `collectexact`, `list` and `get` row against
-the definition. A `refuse` row is an add that both ports must refuse: it
-checks that the definition cannot take that pattern either, and that it
-can take the pattern of every `add` and `remove` row. A section is
-checked for the key order that its options give, and a key order that
-no router can be made with is reported. All 518 of the hand-written
-rows it covers agree.
+glob, whether the matcher is on for every key or for the keys that the
+options name. A star alone is not a glob, so a section with gex on
+whose only special value is the star is checked. It checks each
+`find`, `findexact`, `collect`, `collectexact`, `matches`, `list`,
+`listexact` and `get` row against the definition, and each `remove`
+row that gives an answer, `true` or `false`, in its third column. A
+`refuse` row is an add that both ports must refuse: it checks that the
+definition cannot take that pattern either, and that it can take the
+pattern of every `add` and `remove` row. A section is checked for the
+key order that its options give, and a key order that no router can be
+made with is reported. A `string` row, the text of a router, is outside
+the definition, and is skipped. The check fails on an `add` row with no
+data or with `null`, which both ports refuse, on an operation that it
+does not know, and on a row other than `clear` that has a fourth
+column: the third column holds the data of an `add` or `refuse` and the
+answer of every other operation, and the fourth only a `clear` row's
+options. Every hand-written row that it covers agrees.
 
 `oracle rows` writes `test/data/spec.tsv`: 100 sections of patterns and
-queries, 5,705 rows to check, with the answers the definition gives. A
+queries, 7,306 rows to check, with the answers the definition gives. A
 pattern's value is the star one time in three, and keys and values such
-as `constructor` and `toString` are among the rest. Queries and partial
-patterns now and then have the empty string as a key, and some sections
-try to add a pattern that has it, which must be refused. The values 2
-and 10 are among the rest, which come in one order as numbers and in the
-other as text. Patterns are added in the order they are drawn, and are
-left holding nothing both by `remove` and by an `add` with no data, some
-of them patterns that were never added. Every other section runs with
-gex on, where the star must mean the same. The pairs of each query are
-also asked for as a pattern, with `get`, and so is every pattern that
-was added, once some of them have been left holding nothing.
+as `constructor` and `toString` are among the rest. Queries now and
+then have the empty string as a key, and some sections try to add a
+pattern that has it, which must be refused. No `get`, `list` or
+`listexact` row asks for such pairs, as both ports refuse them. The
+values 2 and 10 are among the rest, which come in one order as numbers
+and in the other as text. Patterns are added in the order they are
+drawn, and are left holding nothing by `remove`, some of them patterns
+that were never added, and each `remove` row gives its answer. Every
+other section runs with gex on, where the star must mean the same. Each
+query is asked of `find`, `collect` and `matches`, and each partial
+pattern of `list` and `listExact`. The pairs of each query are also
+asked for as a pattern, with `get`, and so is every pattern that was
+added, once some of them have been left holding nothing.
 
 The first 60 sections draw their patterns at random and have no key
 order. They seldom have two patterns with as many pairs that match one
 query, which is where the key order counts. So the other 40 take
 every pattern from the pairs of one query, which then matches them
-all: most of a section's patterns have as many pairs, and some have the
-same keys and differ in where they have the star. 26 of the 40 run with
-a key order of up to three keys, and 193 of their rows have another
-answer if the key order is left out.
+all, and `matches` is asked for that query too: most of a section's
+patterns have as many pairs, and some have the same keys and differ in
+where they have the star. 26 of the 40 run with a key order of up to
+three keys, and 281 of their rows have another answer if the key order
+is left out. Of the 1,240 `matches` rows, 567 give more than one
+pattern, 318 give two or more with as many pairs, and 376 give their
+data in another order than `collect` does.
 
 The rows are generated from a fixed seed, so every run writes the same
-rows. Both ports run them as they run every file in `test/data/`, and
-pass them.
+rows. Both ports run them as they run every file in `test/data/`.
 
 ## Where the ports stand
 
-Both ports now answer as the definition says for everything it covers,
-and the rows no longer keep clear of anything: they list with pairs
-beside the empty pattern, remove the empty pattern and patterns that
-were never added, and give values in every order.
+Both ports answer as the definition says for everything it covers, and
+the rows keep clear of nothing that the ports take: they list with
+pairs beside the empty pattern, remove the empty pattern and patterns
+that were never added, and give values in every order.
+
+The two ports have the same operations. Both have `matches`, and
+`listExact`, which is a method of its own, not an argument of `list`.
+In both, `add` needs data and `remove` clears a pattern, answering
+whether it held data: the definition's `add` with no data is the ports'
+`remove`. Neither has a customiser, `top`, or the tree as JSON.
 
 Outside the definition: the gex matcher (#35) and the interval matcher
-(#36), customizers, the second argument of TypeScript's `list`, and
-`toString`, `toJSON` and `top`.
+(#36), on every key or on the keys named, and a router's text and
+JSON. `toString` in TypeScript and `String` in Go give a line for each
+pattern, in the order of `list`, and TypeScript's `toTree` gives the
+tree. The JSON of a router is the entries that `list` gives.
 
 What the ports do with the two matchers no longer depends on the order
 of adding, which was what kept them out of a definition whose router is

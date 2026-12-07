@@ -601,6 +601,78 @@ theorem collectExact_spec {r : Router α} (hr : r.Valid) (pairs : List (Key × V
     · exact h
     · exact absurd h hk
 
+/-! ## matches -/
+
+/-- The order of find, as a comparison for sorting: more pairs first, and
+among patterns with as many pairs, the order of `rank`. -/
+def beforeLe (o : KeyOrder) (a b : Entry α) : Bool :=
+  decide (b.1.length < a.1.length ∨ (a.1.length = b.1.length ∧ a.1.rank o ≤ b.1.rank o))
+
+/-- matches: every pattern that holds data and matches the query, with
+its data, in the order of find. -/
+def «matches» (r : Router α) (q : Query) : List (Entry α) :=
+  (r.entries.filter (fun e => isMatch e.1 q)).mergeSort (beforeLe r.order)
+
+theorem matches_spec {r : Router α} (hr : r.Valid) (q : Query) :
+    Matching r.order r.table q (r.matches q) := by
+  have hperm := List.mergeSort_perm (r.entries.filter (fun e => isMatch e.1 q))
+    (beforeLe r.order)
+  refine ⟨?_, ?_⟩
+  · intro p d
+    unfold «matches»
+    rw [hperm.mem_iff, List.mem_filter]
+    constructor
+    · rintro ⟨hmem, hm⟩
+      exact ⟨hr.1 _ hmem, lookup_of_mem hr.2 hmem, isMatch_iff.mp hm⟩
+    · rintro ⟨_, hl, hm⟩
+      exact ⟨lookup_mem hl, isMatch_iff.mpr hm⟩
+  · have hsorted := List.pairwise_mergeSort (le := beforeLe r.order)
+      (fun a b c hab hbc => by
+        simp only [beforeLe, decide_eq_true_eq] at hab hbc ⊢
+        rcases hab with hab | ⟨hab, hab'⟩ <;> rcases hbc with hbc | ⟨hbc, hbc'⟩
+        · exact Or.inl (Nat.lt_trans hbc hab)
+        · exact Or.inl (by omega)
+        · exact Or.inl (by omega)
+        · exact Or.inr ⟨hab.trans hbc, List.le_trans hab' hbc'⟩)
+      (fun a b => by
+        simp only [beforeLe, Bool.or_eq_true, decide_eq_true_eq]
+        rcases Nat.lt_trichotomy a.1.length b.1.length with h | h | h
+        · exact Or.inr (Or.inl h)
+        · rcases List.le_total (a.1.rank r.order) (b.1.rank r.order) with h' | h'
+          · exact Or.inl (Or.inr ⟨h, h'⟩)
+          · exact Or.inr (Or.inr ⟨h.symm, h'⟩)
+        · exact Or.inl (Or.inl h))
+      (r.entries.filter (fun e => isMatch e.1 q))
+    have hnd : (((r.entries.filter (fun e => isMatch e.1 q)).mergeSort
+        (beforeLe r.order)).map (·.1)).Nodup :=
+      (hperm.map _).nodup_iff.mpr (hr.2.sublist (List.filter_sublist.map _))
+    rw [List.Nodup, List.pairwise_map] at hnd
+    unfold «matches»
+    refine (hsorted.and hnd).imp_of_mem ?_
+    intro a b ha hb ⟨hle, hne⟩
+    have ha' := isMatch_iff.mp (List.mem_filter.mp (hperm.mem_iff.mp ha)).2
+    have hb' := isMatch_iff.mp (List.mem_filter.mp (hperm.mem_iff.mp hb)).2
+    simp only [beforeLe, decide_eq_true_eq] at hle
+    rcases hle with h | ⟨h, h'⟩
+    · exact Or.inl h
+    · have hk : a.1.rank r.order ≠ b.1.rank r.order :=
+        fun hk => hne (eq_of_rank_eq ha' hb' hk)
+      rcases List.le_iff_lt_or_eq.mp h' with h' | h'
+      · exact Or.inr ⟨h, h'⟩
+      · exact absurd h' hk
+
+/-- find answers the data of the first entry that matches answers, or
+nothing when matches answers none. -/
+theorem find_eq_matches_head {r : Router α} (hr : r.Valid) (q : Query) :
+    r.find q = (r.matches q).head?.map (·.2) :=
+  Find.unique (find_spec hr q) (matches_spec hr q).find
+
+/-- The data that matches answers are those that collect answers, in
+another order. This holds for any router. -/
+theorem matches_perm_collect (r : Router α) (q : Query) :
+    ((r.matches q).map (·.2)).Perm (r.collect q) :=
+  ((List.mergeSort_perm _ _).map _).trans ((List.mergeSort_perm _ _).map _).symm
+
 /-! ## list -/
 
 /-- Whether a pattern contains a partial pattern, computed: it has every
@@ -700,6 +772,60 @@ theorem list_spec {r : Router α} (hr : r.Valid) (part : Pattern) :
     · exact h
     · exact absurd h hk
 
+/-- Whether a pattern has no other keys than a partial pattern,
+computed. -/
+def keysWithin (p part : Pattern) : Bool :=
+  p.keys.all (fun k => decide (k ∈ part.keys))
+
+theorem keysWithin_iff {p part : Pattern} :
+    keysWithin p part = true ↔ p.KeysWithin part := by
+  simp [keysWithin, Pattern.KeysWithin]
+
+/-- listExact: every pattern that holds data, contains the partial
+pattern and has no other keys than it, with its data, in the order of
+`listKey`. -/
+def listExact (r : Router α) (part : Pattern) : List (Entry α) :=
+  (r.entries.filter (fun e => containsAll e.1 part && keysWithin e.1 part)).mergeSort
+    (listLe r.order)
+
+theorem listExact_spec {r : Router α} (hr : r.Valid) (part : Pattern) :
+    ListingExact r.order r.table part (r.listExact part) := by
+  have hperm := List.mergeSort_perm
+    (r.entries.filter (fun e => containsAll e.1 part && keysWithin e.1 part))
+    (listLe r.order)
+  refine ⟨?_, ?_⟩
+  · intro p d
+    unfold listExact
+    rw [hperm.mem_iff, List.mem_filter, Bool.and_eq_true]
+    constructor
+    · rintro ⟨hmem, hc, hw⟩
+      exact ⟨hr.1 _ hmem, lookup_of_mem hr.2 hmem, containsAll_iff.mp hc,
+        keysWithin_iff.mp hw⟩
+    · rintro ⟨_, hl, hc, hw⟩
+      exact ⟨lookup_mem hl, containsAll_iff.mpr hc, keysWithin_iff.mpr hw⟩
+  · have hsorted := List.pairwise_mergeSort (le := listLe r.order)
+      (fun a b c hab hbc => by
+        simp only [listLe, decide_eq_true_eq] at hab hbc ⊢
+        exact List.le_trans hab hbc)
+      (fun a b => by
+        simp only [listLe, Bool.or_eq_true, decide_eq_true_eq]
+        exact List.le_total _ _)
+      (r.entries.filter (fun e => containsAll e.1 part && keysWithin e.1 part))
+    have hnd : (((r.entries.filter
+        (fun e => containsAll e.1 part && keysWithin e.1 part)).mergeSort
+        (listLe r.order)).map (·.1)).Nodup :=
+      (hperm.map _).nodup_iff.mpr (hr.2.sublist (List.filter_sublist.map _))
+    rw [List.Nodup, List.pairwise_map] at hnd
+    unfold listExact
+    refine (hsorted.and hnd).imp_of_mem ?_
+    intro a b _ _ ⟨hle, hne⟩
+    have hk : a.1.listKey r.order ≠ b.1.listKey r.order :=
+      fun hk => hne (listKey_inj hk)
+    simp only [listLe, decide_eq_true_eq] at hle
+    rcases List.le_iff_lt_or_eq.mp hle with h | h
+    · exact h
+    · exact absurd h hk
+
 /-! ## get -/
 
 /-- get: the data held at the canonical pattern of some pairs. Pairs that
@@ -758,6 +884,28 @@ theorem get_mem_list {r : Router α} (hr : r.Valid) {pairs : List (Key × Value)
     exact ((list_spec hr (canon r.order pairs)).1 _ _).mpr
       ⟨canon_canonical hk, h, contains_self _⟩
   · simp [get, hk] at h
+
+/-! ## remove -/
+
+/-- What remove answers for some pairs: whether their canonical pattern
+holds data, which `remove` then clears. Pairs that cannot make a pattern
+hold nothing; both ports refuse them with an error. -/
+def held (r : Router α) (pairs : List (Key × Value)) : Bool :=
+  (r.get pairs).isSome
+
+/-- remove answers as the definition says, for pairs that can make a
+pattern. -/
+theorem held_spec (r : Router α) {pairs : List (Key × Value)}
+    (hk : keyed pairs = true) :
+    Remove r.table (canon r.order pairs) (r.held pairs) := by
+  simp [Remove, held, get, hk]
+
+/-- Once a pattern is removed, removing it again answers that it held
+nothing. -/
+theorem held_remove (r : Router α) {pairs : List (Key × Value)}
+    (hk : keyed pairs = true) : (r.remove pairs).held pairs = false := by
+  simp [held, get_remove_same r hk]
+
 
 end Router
 

@@ -15,29 +15,33 @@ go get github.com/rjrodger/patrun/go
 
 ## Write the program
 
-A Go router matches maps of strings, and holds a `*string` as each pattern's data. Write this in `main.go`:
+A Go router matches maps of strings. `patrun.New[string]()` makes one that holds a string as each pattern's data. Write this in `main.go`:
 
 ```go
 package main
 
 import (
 	"fmt"
+	"log"
 
 	patrun "github.com/rjrodger/patrun/go"
 )
 
-func s(v string) *string { return &v }
-
 func main() {
-	tax := patrun.New()
-	tax.Add(map[string]string{"country": "IE"}, s("23%"))
-	tax.Add(map[string]string{"country": "IE", "type": "books"}, s("0%"))
+	tax := patrun.New[string]()
+
+	if err := tax.Add(map[string]string{"country": "IE"}, "23%"); err != nil {
+		log.Fatal(err)
+	}
+	if err := tax.Add(map[string]string{"country": "IE", "type": "books"}, "0%"); err != nil {
+		log.Fatal(err)
+	}
 
 	rate, ok := tax.Find(map[string]string{"country": "IE", "type": "books"})
-	fmt.Println(*rate, ok) // 0% true
+	fmt.Println(rate, ok) // 0% true
 
 	rate, ok = tax.Find(map[string]string{"country": "IE", "type": "food"})
-	fmt.Println(*rate, ok) // 23% true
+	fmt.Println(rate, ok) // 23% true
 
 	_, ok = tax.Find(map[string]string{"country": "FR"})
 	fmt.Println(ok) // false
@@ -53,7 +57,7 @@ go run .
 
 It prints `0% true`, then `23% true`, then `false`.
 
-`s` makes a pointer to a string, which `Add` takes as the data. `Find` gives the data and `true` when a pattern matches, and `nil` and `false` when none does.
+`Add` returns an error when it cannot take a pattern, as when a key is the empty string, and the program stops on one. `Find` gives the data and `true` when a pattern matches. When none does, it gives the zero value of the type of the data, the empty string here, and `false`.
 
 ## What the router did
 
@@ -63,4 +67,4 @@ The JavaScript router gives the same answers to the same patterns, and the [Go r
 
 ## Next
 
-The [how-to guides](/how-to/) show each task in Go after its JavaScript. To list what a router holds, see [List the patterns a router holds](/how-to/list-patterns.html).
+The [how-to guides](/how-to/) show each task in Go after its JavaScript. To list what a router holds, see [List the patterns a router holds](/how-to/list-patterns.html). To test the error that `Add` returns, see [Handle a pattern that is refused](/how-to/handle-refused-patterns.html).

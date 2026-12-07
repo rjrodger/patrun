@@ -1,6 +1,7 @@
 package patrun
 
 import (
+	"encoding/json"
 	"math"
 	"math/rand"
 	"sort"
@@ -74,7 +75,7 @@ func TestGlobCounts(t *testing.T) {
 	// star itself and *? a question mark itself, read from the left.
 	cases := []struct {
 		glob              string
-		fixed, ones, runs float64
+		fixed, ones, runs int
 	}{
 		{"abc", 3, 0, 0},
 		{"a*", 1, 0, 1},
@@ -111,7 +112,7 @@ func TestGlobCounts(t *testing.T) {
 		for _, val := range all {
 			if g.Match(val) {
 				rank := globRank(glob)
-				if float64(len(val)) != -rank[0]-rank[1] {
+				if len(val) != -rank[0]-rank[1] {
 					t.Errorf("%q: the shortest value it takes is %q, but it counts %v", glob, val, rank)
 				}
 				break
@@ -129,22 +130,21 @@ func TestNarrowerGlobFirst(t *testing.T) {
 
 	type item struct {
 		glob  string
-		mv    MatchValue
+		mv    matchValue
 		takes []bool
 	}
 	var globs []item
-	m := &GexMatcher{}
 	for _, glob := range words(alphabet, 4) {
 		if !strings.ContainsAny(glob, "*?") || glob == "*" {
 			continue
 		}
-		mv, ok := m.Make("k", glob)
+		mv, ok := makeGlob(glob)
 		if !ok {
 			t.Fatalf("%q is not a glob", glob)
 		}
 		takes := make([]bool, len(values))
 		for i, val := range values {
-			takes[i] = mv.Match(val)
+			takes[i] = mv.match(val)
 		}
 		globs = append(globs, item{glob, mv, takes})
 	}
@@ -203,19 +203,17 @@ func TestNarrowerIntervalFirst(t *testing.T) {
 		some  bool
 	}
 	var items []item
-	m := &IntervalMatcher{}
 	for _, text := range smallIntervals() {
-		made, ok := m.Make("k", text)
+		mv, ok := makeInterval(text)
 		if !ok {
 			continue
 		}
-		mv := made.(*intervalMatchValue)
 
 		takes := make([]bool, len(probes))
 		some := false
 		pieces := intervalPieces(mv.meta)
 		for i, probe := range probes {
-			takes[i] = mv.Match(probe)
+			takes[i] = mv.match(probe)
 			some = some || takes[i]
 
 			// The pieces say what the interval takes.
@@ -245,7 +243,7 @@ func TestNarrowerIntervalFirst(t *testing.T) {
 			// Any two come one way or the other, unless they are one
 			// pattern: the same tests on the same numbers, however written.
 			ab, ba := mvLess(a.mv, b.mv), mvLess(b.mv, a.mv)
-			same := a.mv.Same(b.mv)
+			same := a.mv.same(b.mv)
 			if (ab == ba) != same || (ab && ba) {
 				t.Fatalf("%s and %s: before %v, after %v, the same pattern %v", a.text, b.text, ab, ba, same)
 			}
@@ -291,30 +289,28 @@ func TestNarrowerIntervalFirst(t *testing.T) {
 }
 
 func TestMatcherKindsInOrder(t *testing.T) {
-	gm, im := &GexMatcher{}, &IntervalMatcher{}
-
 	// Every glob comes before every interval, whatever each takes. The
 	// intervals are listed in order: two ends, one way for ever, a gap,
 	// every number.
-	var globs, ivs []MatchValue
+	var globs, ivs []matchValue
 	for _, text := range []string{"a*", "?", "1*", "*.*", "??"} {
-		mv, _ := gm.Make("k", text)
+		mv, _ := makeGlob(text)
 		globs = append(globs, mv)
 	}
 	for _, text := range []string{"=1", "[0,1]", ">5", "<0||>9", "<5||>1"} {
-		mv, _ := im.Make("k", text)
+		mv, _ := makeInterval(text)
 		ivs = append(ivs, mv)
 	}
 	for _, glob := range globs {
 		for _, iv := range ivs {
 			if !mvLess(glob, iv) || mvLess(iv, glob) {
-				t.Errorf("the glob %s does not come before the interval %s", glob.Fix(), iv.Fix())
+				t.Errorf("the glob %s does not come before the interval %s", glob.fix(), iv.fix())
 			}
 		}
 	}
 	for i := 1; i < len(ivs); i++ {
 		if !mvLess(ivs[i-1], ivs[i]) {
-			t.Errorf("%s does not come before %s", ivs[i-1].Fix(), ivs[i].Fix())
+			t.Errorf("%s does not come before %s", ivs[i-1].fix(), ivs[i].fix())
 		}
 	}
 
@@ -339,11 +335,11 @@ func TestMatcherKindsInOrder(t *testing.T) {
 		{">20&<10", intervalPlace{kind: 0}},
 	}
 	for _, c := range places {
-		mv, ok := im.Make("k", c.text)
+		mv, ok := makeInterval(c.text)
 		if !ok {
 			t.Fatalf("%s is not an interval", c.text)
 		}
-		if got := placeOf(mv.(*intervalMatchValue).meta); got != c.want {
+		if got := placeOf(mv.meta); got != c.want {
 			t.Errorf("placeOf(%s): expected %+v, got %+v", c.text, c.want, got)
 		}
 	}
@@ -355,8 +351,6 @@ func TestMatcherKindsInOrder(t *testing.T) {
 // ends round to infinity. The narrower still comes first: such lengths are
 // compared exactly.
 func TestIntervalLengthsThatRoundTheSame(t *testing.T) {
-	sp := func(v string) *string { return &v }
-
 	cases := []struct {
 		broad, narrow, probe string
 	}{
@@ -372,9 +366,9 @@ func TestIntervalLengthsThatRoundTheSame(t *testing.T) {
 	}
 	for _, c := range cases {
 		for _, order := range [][2]string{{c.broad, c.narrow}, {c.narrow, c.broad}} {
-			pm := New(Options{Interval: true})
-			pm.Add(map[string]string{"x": order[0]}, sp(order[0]))
-			pm.Add(map[string]string{"x": order[1]}, sp(order[1]))
+			pm := newWith(t, Options{Interval: true})
+			mustAdd(t, pm, map[string]string{"x": order[0]}, order[0])
+			mustAdd(t, pm, map[string]string{"x": order[1]}, order[1])
 			got := strings.Join(pm.Collect(map[string]string{"x": c.probe}), " then ")
 			if got != c.narrow+" then "+c.broad {
 				t.Errorf("added %s and %s: expected %s then %s, got %s", order[0], order[1], c.narrow, c.broad, got)
@@ -423,13 +417,11 @@ func TestIntervalLengthsThatRoundTheSame(t *testing.T) {
 		pieces []piece
 	}
 	var items []item
-	m := &IntervalMatcher{}
 	for _, text := range texts {
-		made, ok := m.Make("k", text)
+		mv, ok := makeInterval(text)
 		if !ok {
 			t.Fatalf("%s is not an interval", text)
 		}
-		mv := made.(*intervalMatchValue)
 		items = append(items, item{text, mv, intervalPieces(mv.meta)})
 	}
 
@@ -459,8 +451,6 @@ func TestIntervalLengthsThatRoundTheSame(t *testing.T) {
 }
 
 func TestMatchersAnyOrderOfAdding(t *testing.T) {
-	sp := func(v string) *string { return &v }
-
 	// No two of these are one pattern. Two spellings of one interval would
 	// be, and then the later add holds the data.
 	values := []string{
@@ -470,16 +460,16 @@ func TestMatchersAnyOrderOfAdding(t *testing.T) {
 	}
 	queries := []string{"a", "ab", "abc", "ba", "b", "1", "1.5", "2", "0", "-1", "*", "?", "", "10", "2.5"}
 
-	answers := func(pm *Patrun) string {
+	answers := func(pm *Router[string]) string {
 		var b strings.Builder
-		b.WriteString(pm.String() + "\n" + pm.ToJSON() + "\n")
-		for _, e := range pm.List(nil) {
+		text, _ := json.Marshal(pm)
+		b.WriteString(pm.String() + "\n" + string(text) + "\n" + shape(pm.top) + "\n")
+		for _, e := range mustList(t, pm, nil) {
 			b.WriteString(e.Pattern["a"] + "," + e.Pattern["b"] + "=" + e.Data + ";")
 		}
 		for _, val := range queries {
-			if res, ok := pm.Find(map[string]string{"a": val}); ok {
-				b.WriteString(*res)
-			}
+			b.WriteString(found(pm, map[string]string{"a": val}))
+			b.WriteString("|" + datas(pm.Matches(map[string]string{"a": val, "b": "1"})))
 			b.WriteString("|" + strings.Join(pm.Collect(map[string]string{"a": val}), ",") +
 				"|" + strings.Join(pm.Collect(map[string]string{"a": val, "b": "1"}), ",") +
 				"|" + strings.Join(pm.CollectExact(map[string]string{"a": val, "b": "1"}), ",") + "\n")
@@ -493,16 +483,18 @@ func TestMatchersAnyOrderOfAdding(t *testing.T) {
 		var first string
 
 		for run := 0; run < 12; run++ {
-			pm := New(opts)
+			pm := newWith(t, opts)
 			for _, i := range rng.Perm(len(values)) {
-				pm.Add(map[string]string{"a": values[i]}, sp("A:"+values[i]))
-				pm.Add(map[string]string{"a": values[i], "b": "1"}, sp("AB:"+values[i]))
+				mustAdd(t, pm, map[string]string{"a": values[i]}, "A:"+values[i])
+				mustAdd(t, pm, map[string]string{"a": values[i], "b": "1"}, "AB:"+values[i])
 			}
 
 			// Removing and adding again changes nothing either.
 			for _, i := range rng.Perm(len(values))[:6] {
-				pm.Remove(map[string]string{"a": values[i]})
-				pm.Add(map[string]string{"a": values[i]}, sp("A:"+values[i]))
+				if !mustRemove(t, pm, map[string]string{"a": values[i]}) {
+					t.Errorf("Remove(a=%s) expected true", values[i])
+				}
+				mustAdd(t, pm, map[string]string{"a": values[i]}, "A:"+values[i])
 			}
 
 			got := answers(pm)
@@ -513,8 +505,8 @@ func TestMatchersAnyOrderOfAdding(t *testing.T) {
 			}
 
 			// The matchers' values of the key are in order.
-			ga := pm.top.g["a"]
-			if !sort.SliceIsSorted(ga, func(i, j int) bool { return mvLess(ga[i], ga[j]) }) {
+			ga := pm.top.g
+			if !sort.SliceIsSorted(ga, func(i, j int) bool { return mvLess(ga[i].mv, ga[j].mv) }) {
 				t.Errorf("%+v: the matchers' values are not in order", opts)
 			}
 		}
@@ -522,23 +514,21 @@ func TestMatchersAnyOrderOfAdding(t *testing.T) {
 }
 
 func TestListWithMatchers(t *testing.T) {
-	sp := func(v string) *string { return &v }
-
 	// List gives every pattern that holds data, those with a glob or an
 	// interval among them. Before, it left them out.
-	pm := New(Options{Gex: true, Interval: true})
-	pm.Add(map[string]string{"a": "*"}, sp("STAR"))
-	pm.Add(map[string]string{"a": ">5"}, sp("OVER"))
-	pm.Add(map[string]string{"a": "x*", "b": "1"}, sp("GLOB-B"))
-	pm.Add(map[string]string{"a": "x"}, sp("X"))
-	pm.Add(map[string]string{"a": "x*"}, sp("GLOB"))
-	pm.Add(map[string]string{"a": "[1,5]"}, sp("RANGE"))
-	pm.Add(map[string]string{"a": "10"}, sp("TEN"))
-	pm.Add(map[string]string{"b": "1"}, sp("B"))
+	pm := newWith(t, Options{Gex: true, Interval: true})
+	mustAdd(t, pm, map[string]string{"a": "*"}, "STAR")
+	mustAdd(t, pm, map[string]string{"a": ">5"}, "OVER")
+	mustAdd(t, pm, map[string]string{"a": "x*", "b": "1"}, "GLOB-B")
+	mustAdd(t, pm, map[string]string{"a": "x"}, "X")
+	mustAdd(t, pm, map[string]string{"a": "x*"}, "GLOB")
+	mustAdd(t, pm, map[string]string{"a": "[1,5]"}, "RANGE")
+	mustAdd(t, pm, map[string]string{"a": "10"}, "TEN")
+	mustAdd(t, pm, map[string]string{"b": "1"}, "B")
 
 	listed := func(part map[string]string) string {
 		var out []string
-		for _, e := range pm.List(part) {
+		for _, e := range mustList(t, pm, part) {
 			entry := e.Data + ":a=" + e.Pattern["a"]
 			if b, has := e.Pattern["b"]; has {
 				entry += ",b=" + b
@@ -583,61 +573,59 @@ func TestListWithMatchers(t *testing.T) {
 
 	// A pattern left holding nothing is not listed, and what it leads to
 	// still is.
-	pm.Remove(map[string]string{"a": "x*"})
+	mustRemove(t, pm, map[string]string{"a": "x*"})
 	if got := listed(map[string]string{"a": "x*"}); got != "GLOB-B:a=x*,b=1" {
 		t.Errorf("List after Remove expected the longer pattern alone, got %q", got)
 	}
 
 	// What List gives can be added to another router, which then lists
 	// the same.
-	other := New(Options{Gex: true, Interval: true})
-	for _, e := range pm.List(nil) {
-		other.Add(e.Pattern, sp(e.Data))
+	other := newWith(t, Options{Gex: true, Interval: true})
+	for _, e := range mustList(t, pm, nil) {
+		mustAdd(t, other, e.Pattern, e.Data)
 	}
 	if other.String() != pm.String() {
 		t.Errorf("a router made from List expected\n%s\ngot\n%s", pm.String(), other.String())
 	}
 
 	// With no matcher on, the same texts are exact values.
-	plain := New()
-	plain.Add(map[string]string{"a": "x*"}, sp("TEXT"))
-	plain.Add(map[string]string{"a": ">5"}, sp("MORE-TEXT"))
-	plain.Add(map[string]string{"a": "x"}, sp("X"))
-	var datas []string
-	for _, e := range plain.List(nil) {
-		datas = append(datas, e.Data)
-	}
-	if got := strings.Join(datas, ","); got != "MORE-TEXT,X,TEXT" {
+	plain := New[string]()
+	mustAdd(t, plain, map[string]string{"a": "x*"}, "TEXT")
+	mustAdd(t, plain, map[string]string{"a": ">5"}, "MORE-TEXT")
+	mustAdd(t, plain, map[string]string{"a": "x"}, "X")
+	if got := datas(mustList(t, plain, nil)); got != "MORE-TEXT,X,TEXT" {
 		t.Errorf("List with no matcher expected MORE-TEXT,X,TEXT, got %q", got)
 	}
 }
 
 func TestIntervalSpellings(t *testing.T) {
-	sp := func(v string) *string { return &v }
-
 	// One interval written in two ways is one pattern. It holds the data
 	// of the latest add, and is shown as it was last written.
-	pm := New(Options{Interval: true})
-	pm.Add(map[string]string{"n": "[0,1]"}, sp("FIRST"))
+	pm := newWith(t, Options{Interval: true})
+	mustAdd(t, pm, map[string]string{"n": "[0,1]"}, "FIRST")
 	if got := pm.String(); got != "n~[0,1] -> <FIRST>" {
 		t.Errorf("expected the interval as written, got %q", got)
 	}
 
-	pm.Add(map[string]string{"n": ">=0&<=1"}, sp("SECOND"))
+	mustAdd(t, pm, map[string]string{"n": ">=0&<=1"}, "SECOND")
 	if got := pm.String(); got != "n~>=0&<=1 -> <SECOND>" {
 		t.Errorf("expected the interval as last written, got %q", got)
 	}
-	if len(pm.top.g["n"]) != 1 {
-		t.Errorf("expected one interval, got %d", len(pm.top.g["n"]))
+	if len(pm.top.g) != 1 {
+		t.Errorf("expected one interval, got %d", len(pm.top.g))
 	}
 
-	// Leaving it with no data does not change how it is written.
-	pm.Add(map[string]string{"n": "0..1"}, nil)
-	if _, ok := pm.Find(map[string]string{"n": "0.5"}); ok {
-		t.Errorf("the interval still holds data after an add with none")
+	// Removing it by another spelling finds it, and with a longer pattern
+	// still there, the interval stays as it was written.
+	mustAdd(t, pm, map[string]string{"n": ">=0&<=1", "z": "1"}, "LONGER")
+	if !mustRemove(t, pm, map[string]string{"n": "0..1"}) {
+		t.Errorf("Remove by another spelling expected true")
 	}
-	if got := pm.top.g["n"][0].Fix(); got != ">=0&<=1" {
-		t.Errorf("an add with no data changed the spelling to %q", got)
+	if _, ok := pm.Find(map[string]string{"n": "0.5"}); ok {
+		t.Errorf("the interval still holds data after Remove")
+	}
+	if got := pm.top.g[0].mv.fix(); got != ">=0&<=1" {
+		t.Errorf("Remove changed the spelling to %q", got)
 	}
 
 	// Its place does not depend on how it is written. These have the same
@@ -651,9 +639,9 @@ func TestIntervalSpellings(t *testing.T) {
 		{"[ 0 , 1e1 ]", "[5.0,15.0]"},
 	} {
 		for _, order := range [][2]string{{pair[0], pair[1]}, {pair[1], pair[0]}} {
-			two := New(Options{Interval: true})
-			two.Add(map[string]string{"n": order[0]}, sp(order[0]))
-			two.Add(map[string]string{"n": order[1]}, sp(order[1]))
+			two := newWith(t, Options{Interval: true})
+			mustAdd(t, two, map[string]string{"n": order[0]}, order[0])
+			mustAdd(t, two, map[string]string{"n": order[1]}, order[1])
 			if got := strings.Join(two.Collect(map[string]string{"n": "7"}), " then "); got != pair[0]+" then "+pair[1] {
 				t.Errorf("expected %s then %s, got %s", pair[0], pair[1], got)
 			}

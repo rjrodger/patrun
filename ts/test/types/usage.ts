@@ -4,7 +4,7 @@
 // npm run test-types compiles it, and a line marked @ts-expect-error must
 // fail to compile.
 
-import make, { Patrun, Gex } from '../..'
+import make, { Patrun } from '../..'
 import type {
   PatrunRouter,
   PatrunMaker,
@@ -14,17 +14,19 @@ import type {
   PatrunQuery,
   PatrunSubject,
   PatrunValue,
-  PatrunCustomizer,
-  PatrunFind,
-  PatrunRemove,
 } from '../..'
+
+// The glob library is not given: it is used inside.
+// @ts-expect-error Gex is not exported
+import { Gex } from '../..'
+void Gex
 
 // With no options, called or made with new.
 const plain: PatrunRouter = make()
 const made: PatrunRouter = new Patrun()
 const called: PatrunRouter = Patrun({ gex: true })
-void made
-void called
+const ismade: boolean = made instanceof Patrun && called instanceof make
+void ismade
 
 // The options.
 const options: PatrunOptions = {
@@ -36,27 +38,55 @@ const ordered = make(options)
 const fixed = ['srv'] as const
 make({ order: fixed })
 make(null)
+make(undefined)
+
+// A matcher may be given the keys it works on.
+make({ gex: ['path'], interval: ['n', 'size'] })
+make({ gex: fixed })
+make({ gex: [] })
+
+// An option that is undefined or null is not given.
+make({ gex: undefined, interval: null, order: undefined })
+const order: string[] | undefined = undefined
+make({ gex: true, order })
 
 // @ts-expect-error the order is a list of keys
 make({ order: 'srv' })
 // @ts-expect-error a key is a string
 make({ order: [1] })
-// @ts-expect-error gex is on or off
+// @ts-expect-error gex is on or off, or a list of keys
 make({ gex: 'yes' })
+// @ts-expect-error a key that gex works on is a string
+make({ gex: [1] })
+// @ts-expect-error interval is on or off, or a list of keys
+make({ interval: 1 })
 // @ts-expect-error there is no such option
 make({ glob: true })
+// @ts-expect-error the customiser was removed: a function is no option
+make(function () {})
+// @ts-expect-error the options are a map
+make('gex')
 
 // Patterns have strings, numbers and booleans for values, and add can be
 // chained.
 const chained: PatrunRouter = plain
   .add({ a: 1 }, 'A')
   .add({ a: 'x', b: true }, 'AB')
-  .add({ a: 1, c: null, d: undefined }, 'AC')
   .add({}, 'ROOT')
-  .add({ a: 2 }, null)
-  .add({ a: 3 })
 void chained
 
+// @ts-expect-error the data must be given: remove clears a pattern
+plain.add({ a: 3 })
+// @ts-expect-error the data is not null
+plain.add({ a: 2 }, null)
+// @ts-expect-error the data is not undefined
+plain.add({ a: 2 }, undefined)
+// @ts-expect-error a key has a value: it is not null
+plain.add({ a: 1, c: null }, 'AC')
+// @ts-expect-error a key has a value: it is not undefined
+plain.add({ a: 1, d: undefined }, 'AD')
+// @ts-expect-error a key is not a symbol
+plain.add({ [Symbol('s')]: 1 }, 'S')
 // @ts-expect-error a value is not an array
 plain.add({ a: ['x'] }, 'A')
 // @ts-expect-error a value is not an object
@@ -93,7 +123,7 @@ plain.remove(route)
 plain.get(route)
 plain.get(record)
 plain.list(route)
-plain.list(alias, true)
+plain.listExact(alias)
 plain.find(route)
 
 // One whose members are not all values is not a pattern.
@@ -110,6 +140,8 @@ plain.remove(dated)
 plain.get(dated)
 // @ts-expect-error a value is not a Date
 plain.list(dated)
+// @ts-expect-error a value is not a Date
+plain.listExact(dated)
 
 class Doer {
   role = 'math'
@@ -122,28 +154,33 @@ plain.add(new Doer(), 'A')
 
 // A router of one kind of data.
 const numbers = make<number>()
-numbers.add({ a: 1 }, 1)
+numbers.add({ a: 1 }, 1).add({ a: 0 }, 0)
 // @ts-expect-error the data is a number
 numbers.add({ a: 2 }, 'two')
+// @ts-expect-error the data is not null
+numbers.add({ a: 2 }, null)
 
 const found: number | null = numbers.find({ a: 1 })
-const exact: number | null = numbers.find({ a: 1 }, true)
-const same: number | null = numbers.findexact({ a: 1 })
-const all: number[] = numbers.find({ a: 1 }, false, true)
-const allexact: number[] = numbers.find({ a: 1 }, true, true)
-const one: number | null = numbers.find({ a: 1 }, false, false)
-const collecting: boolean = 0 < all.length
-const either: number | null | number[] = numbers.find(
-  { a: 1 },
-  false,
-  collecting,
-)
-// @ts-expect-error with collect, find answers a list
-const notone: number | null = numbers.find({ a: 1 }, false, true)
-// @ts-expect-error with a collect that is not known, find may answer a list
-const notknown: number | null = numbers.find({ a: 1 }, false, collecting)
+// @ts-expect-error there may be none
+const sure: number = numbers.find({ a: 1 })
+void sure
 
-// The methods that name what the flags of find ask for.
+// The flags of find were removed: findExact, collect and collectExact
+// name what they asked for.
+// @ts-expect-error find takes no exact flag
+numbers.find({ a: 1 }, true)
+// @ts-expect-error find takes no collect flag
+numbers.find({ a: 1 }, false, true)
+// @ts-expect-error findexact was the earlier spelling of findExact
+numbers.findexact({ a: 1 })
+
+// find is given to map inside a function: map passes more than a query,
+// and find refuses a value where its flags were.
+const each: (number | null)[] = [{ a: 1 }, { a: 2 }].map((query) =>
+  numbers.find(query),
+)
+void each
+
 const exactly: number | null = numbers.findExact({ a: 1 })
 const collected: number[] = numbers.collect({ a: 1 })
 const collectedexact: number[] = numbers.collectExact({ a: 1 })
@@ -163,28 +200,36 @@ void exactly
 void collected
 void collectedexact
 void found
-void exact
-void same
-void all
-void allexact
-void one
-void either
-void notone
-void notknown
+
+// matches gives every pattern that matches, with its data, the most
+// specific first.
+const matched: PatrunEntry<number>[] = numbers.matches({ a: 1 })
+const first: number = matched[0].data
+const firstpattern: { [key: string]: string } = matched[0].pattern
+// @ts-expect-error matches gives entries, not data
+const matcheddata: number[] = numbers.matches({ a: 1 })
+// @ts-expect-error matches is asked about a query
+numbers.matches()
+void first
+void firstpattern
+void matcheddata
 
 // A query is any map.
 numbers.find({ a: 1, b: { c: [1, 2] }, d: null })
-numbers.findexact({ a: 1, b: { c: [1, 2] }, d: null })
+numbers.findExact({ a: 1, b: { c: [1, 2] }, d: null })
+numbers.matches({ a: 1, b: undefined })
 // @ts-expect-error a query is a map
 numbers.find('a:1')
-// @ts-expect-error a query is a map
-numbers.findexact(1)
 // @ts-expect-error find is asked about a query
 numbers.find()
 
-numbers.remove({ a: 1 })
+// remove answers whether the pattern held data.
+const removed: boolean = numbers.remove({ a: 1 })
+void removed
 // @ts-expect-error remove takes a pattern
 numbers.remove()
+// @ts-expect-error a key has a value
+numbers.remove({ a: null })
 
 // get gives the data held at exactly a pattern, or null.
 const held: number | null = numbers.get({ a: 1, b: '*' })
@@ -218,132 +263,90 @@ numbers.list(['a'])
 const entries: PatrunEntry<number>[] = numbers.list()
 const part: PatrunPattern = { a: 1, b: '*' }
 numbers.list(part)
-numbers.list(part, true)
 numbers.list(null)
+numbers.list(undefined)
 const key: string = entries[0].pattern.a
 const data: number = entries[0].data
 void key
 void data
 
+// listExact is what list with exact was.
+const exactentries: PatrunEntry<number>[] = numbers.listExact(part)
+numbers.listExact()
+numbers.listExact(null)
+void exactentries
+// @ts-expect-error list takes no exact flag: listExact is its name
+numbers.list(part, true)
+
 // @ts-expect-error an entry's pattern is its pattern: it was match
 entries[0].match
+// @ts-expect-error an entry has no find: the customiser was removed
+entries[0].find
 
-// What shows the tree.
+// What shows the patterns, and the tree.
 const text: string = numbers.toString()
 const formatted: string = numbers.toString((n: number) => 'n' + n)
-const tree: string = numbers.toString(true)
-const formattedtree: string = numbers.toString((n: number) => 'n' + n, true)
-const inspected: string = numbers.inspect()
-const json: string = numbers.toJSON()
-const indented: string = numbers.toJSON(2)
-const top: any = numbers.top()
+const tree: string = numbers.toTree()
+const formattedtree: string = numbers.toTree((n: number) => 'n' + n)
 void text
 void formatted
 void tree
 void formattedtree
-void inspected
-void json
-void indented
-void top
+// @ts-expect-error the tree is toTree
+numbers.toString(true)
+// @ts-expect-error the tree is toTree
+numbers.toString((n: number) => 'n' + n, true)
+// @ts-expect-error a formatter is given the data
+numbers.toString((n: string) => n)
+// @ts-expect-error inspect was removed: console.log shows the router
+numbers.inspect()
+// @ts-expect-error top was removed: the tree is not handed out
+numbers.top()
 
-// A customizer may change the pattern, and may give a function whose
-// result find answers.
-const tagging = make<string>(function (pattern, data) {
-  pattern.tag = 'x'
-  // add may be given no data, and the customizer is called all the same.
-  const length: number = null == data ? 0 : data.length
-  void length
-})
-tagging.add({ a: 1 }, 'A')
-
-make<string>(function (pattern, data) {
-  void pattern
-  // @ts-expect-error the data may be null or undefined
-  const length: number = data.length
-  void length
-})
-
-const shouting = make<string, { shout: string }>(function (pattern, data) {
-  void pattern
-  void data
-  return function (query, held) {
-    const self: PatrunRouter<string, { shout: string }> = this
-    void self
-    void query
-    return { shout: held.toUpperCase() }
-  }
-})
-shouting.add({ a: 1 }, 'a')
-const shout: { shout: string } | null = shouting.find({ a: 1 })
-const quiet: string[] = shouting.find({ a: 1 }, false, true)
-// findExact answers as find does, and a collect gives the data as it was
-// added.
-const shoutexact: { shout: string } | null = shouting.findExact({ a: 1 })
-const quietall: string[] = shouting.collect({ a: 1 })
-const quietexact: string[] = shouting.collectExact({ a: 1 })
-// @ts-expect-error a collect gives the data, not what the function answers
-const loud: { shout: string }[] = shouting.collect({ a: 1 })
-void shoutexact
-void quietall
-void quietexact
-void shout
-void quiet
-
-// get gives the data as it was added, and not what a customizer's find
-// function would answer.
-const added: string | null = shouting.get({ a: 1 })
-void added
-// @ts-expect-error the data is a string
-const shouted: { shout: string } | null = shouting.get({ a: 1 })
-void shouted
-
-const keeping = make<string[]>(function () {
-  return {
-    find: (query, held) => held,
-    remove: (pattern, held) => 0 === held.length,
-  }
-})
-keeping.add({ a: 1 }, ['x'])
-
-// A customizer may have the options as its own members.
-const custom: PatrunCustomizer<string> = Object.assign(function () {}, {
-  gex: true,
-  order: ['srv'],
-})
-make(custom)
+// toJSON gives the entries, as list does.
+const json: PatrunEntry<number>[] = numbers.toJSON()
+const again = make<number>()
+for (const entry of json) again.add(entry.pattern, entry.data)
+// @ts-expect-error toJSON gives the entries, not text
+const jsontext: string = numbers.toJSON()
+void jsontext
 
 // The types by name.
 const maker: PatrunMaker = Patrun
+const sameMaker: PatrunMaker = make
 const value: PatrunValue = 1
+// @ts-expect-error a value is not null
+const novalue: PatrunValue = null
+void novalue
 const query: PatrunQuery = { a: [1] }
 // The earlier name of PatrunQuery is the same type.
 const earlier: PatrunSubject = query
 const later: PatrunQuery = earlier
 void later
-const finder: PatrunFind<string, number> = function (asked, held) {
-  void asked
-  return held.length
-}
-const remover: PatrunRemove<string> = (removed, held) => '' === held
-const counting = maker<string, number>(() => ({
-  find: finder,
-  remove: remover,
-}))
-const count: number | null = counting.add({ a: value }, 'x').find(query)
+void sameMaker
+const count: number | null = maker<number>().add({ a: value }, 1).find(query)
 void count
 
-// A router of no stated kind of data holds anything.
+// A router of no stated kind of data holds anything, and what it gives
+// is unknown until it is looked at.
 const anything = make()
 anything.add({ a: 1 }, 1).add({ a: 2 }, 'two').add({ a: 3 }, { three: 3 })
-const whatever: { three: number } = anything.find({ a: 3 })
+const whatever: unknown = anything.find({ a: 3 })
+// @ts-expect-error the data is unknown, not any
+const three: { three: number } = anything.find({ a: 3 })
+// @ts-expect-error the data is never null, even when unknown
+anything.add({ a: 4 }, null)
 void whatever
+void three
 
-// The tree is there to be read.
-const root = numbers.top()
-const firstkey: string = root.k
-void firstkey
+// The types that were removed.
+// @ts-expect-error the customiser was removed
+import type { PatrunCustomizer } from '../..'
+// @ts-expect-error the customiser's find was removed
+import type { PatrunFind } from '../..'
+// @ts-expect-error the customiser's remove was removed
+import type { PatrunRemove } from '../..'
+// @ts-expect-error a router has one type parameter: there is no Found
+type Two = PatrunRouter<string, number>
 
-// Gex is the glob library, as before.
-const glob: boolean = null != Gex('a*').on('ab')
-void glob
 void ordered

@@ -229,6 +229,37 @@ def Listing (o : KeyOrder) (t : Table α) (part : Pattern) (es : List (Entry α)
   (∀ p d, (p, d) ∈ es ↔ p.Canonical o ∧ t p = some d ∧ p.Contains part) ∧
   es.Pairwise (fun a b => a.1.listKey o < b.1.listKey o)
 
+/-- What matches answers for a query: every candidate, with its data,
+each once, the most specific first. That is the order of find: more
+pairs first, and among patterns with as many pairs, the order of
+`rank`, which is the order of collect. So its first entry holds what
+find answers (`Matching.find`), and its data are what collect answers,
+in another order (`Matching.perm_collect`). -/
+def Matching (o : KeyOrder) (t : Table α) (q : Query) (es : List (Entry α)) : Prop :=
+  (∀ p d, (p, d) ∈ es ↔ Candidate o t q p d) ∧
+  es.Pairwise (fun a b => Before o a.1 b.1)
+
+/-- A pattern has no other keys than a partial pattern when each of its
+keys is a key of the partial pattern. -/
+def Pattern.KeysWithin (p part : Pattern) : Prop :=
+  ∀ k ∈ p.keys, k ∈ part.keys
+
+/-- What listExact answers for a partial pattern: every canonical
+pattern that holds data, contains it, and has no other keys than it,
+with its data, in the order of `listKey`. So a pattern listed has
+exactly the keys of the partial pattern, and the pairs of the partial
+pattern, where a pair with the star takes any value. For the partial
+pattern with no pairs, it is the empty pattern, if that holds data. -/
+def ListingExact (o : KeyOrder) (t : Table α) (part : Pattern) (es : List (Entry α)) : Prop :=
+  (∀ p d, (p, d) ∈ es ↔
+    p.Canonical o ∧ t p = some d ∧ p.Contains part ∧ p.KeysWithin part) ∧
+  es.Pairwise (fun a b => a.1.listKey o < b.1.listKey o)
+
+/-- What remove answers for a pattern: whether the pattern held data.
+Either way it holds none after, as `Table.add` with no data says. -/
+def Remove (t : Table α) (p : Pattern) (b : Bool) : Prop :=
+  b = (t p).isSome
+
 /-- What get answers for a pattern: the data that the pattern itself
 holds, and nothing when it holds none. Only that very pattern counts. A
 pattern that matches its pairs, as find would match a query with them,

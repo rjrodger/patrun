@@ -19,14 +19,17 @@ pm.findExact({ a: 0, z: 9 }) // → null  no pattern has both a and z
 pm.find({ a: 0, z: 9 }) // → 'A'  find ignores z
 ```
 
-`find(query, true)` does the same. `findexact`, all in lower case, is an earlier spelling of `findExact` and still works.
-
 ## In Go
 
 ```go
-pm := patrun.New()
-pm.Add(map[string]string{"a": "1"}, s("A"))
-pm.Add(map[string]string{"a": "1", "b": "1"}, s("AB"))
+pm := patrun.New[string]()
+err := errors.Join(
+	pm.Add(map[string]string{"a": "1"}, "A"),
+	pm.Add(map[string]string{"a": "1", "b": "1"}, "AB"),
+)
+if err != nil {
+	panic(err)
+}
 
 pm.FindExact(map[string]string{"a": "1"})           // → "A"
 pm.FindExact(map[string]string{"a": "1", "b": "1"}) // → "AB"

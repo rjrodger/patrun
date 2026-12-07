@@ -1,7 +1,9 @@
 # Keys and values that name members of Object.prototype, such as __proto__,
 # constructor and toString, are strings like any other. A query has such a
 # key only if it sets it.
-# Columns: operation	pattern (JSON)	data	expected	options (JSON, optional)
+# Columns, separated by tabs: the operation; the pattern, query or part
+# (JSON); for add and refuse the data, and for every other operation the
+# answer expected; and on a clear row only, the options (JSON).
 
 # The first pattern on a key, with the value __proto__
 add	{"a":"__proto__"}	P

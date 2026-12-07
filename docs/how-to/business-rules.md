@@ -33,6 +33,30 @@ salestax.find({ country: 'FR' })(99) // → 0
 
 The last rule shows why the data is a function: a rate in New York that depends on the size of the sale is code, and it can fall back on the state's own rule.
 
+## In Go
+
+A Go router holds data of any one type, functions among them:
+
+```go
+rate := func(r float64) func(float64) float64 {
+	return func(float64) float64 { return r }
+}
+
+salestax := patrun.New[func(float64) float64]()
+err := errors.Join(
+	salestax.Add(map[string]string{}, rate(0)),
+	salestax.Add(map[string]string{"country": "IE"}, rate(0.25)),
+	salestax.Add(map[string]string{"country": "IE", "type": "food"}, rate(0.048)),
+)
+if err != nil {
+	panic(err)
+}
+
+tax, ok := salestax.Find(map[string]string{"country": "IE", "type": "food"})
+ok      // → true
+tax(99) // → 0.048
+```
+
 ## What to watch for
 
-Each rule is added and removed on its own, so a new case is a new line, not a change to a branch of an `if` ladder. When two rules match a sale with as many properties, the first property where they differ decides between them, with keys in the key order: name the key that matters most with the `order` option, as [Choose which keys come first](/how-to/choose-key-order.html) shows. In Go, where a pattern's data is a string, store a key into your own table of functions.
+Each rule is added and removed on its own, so a new case is a new line, not a change to a branch of an `if` ladder. When two rules match a sale with as many properties, the first property where they differ decides between them, with keys in the key order: name the key that matters most with the `order` option, as [Choose which keys come first](/how-to/choose-key-order.html) shows.

@@ -17,15 +17,17 @@ describe('module', function () {
     assert.equal(typeof patrun, 'function')
     assert.equal(patrun().add({ a: 1 }, 'A').find({ a: 1 }), 'A')
 
-    // Patrun makes one too, called or with new.
-    const { Patrun, Gex } = patrun
+    // Patrun is the same function, and makes one called or with new.
+    const { Patrun } = patrun
+    assert.equal(Patrun, patrun)
     assert.equal(Patrun().add({ a: 1 }, 'A').find({ a: 1 }), 'A')
     assert.equal(new Patrun().add({ a: 1 }, 'A').find({ a: 1 }), 'A')
     assert.equal(new patrun().add({ a: 1 }, 'A').find({ a: 1 }), 'A')
 
-    // The glob library that the gex option uses.
-    assert.equal(Gex('a*').on('ab'), 'ab')
-    assert.equal(Gex('a*').on('ba'), null)
+    // The glob library that the gex option uses is not given: it is used
+    // inside.
+    assert.equal(patrun.Gex, void 0)
+    assert.equal(Object.keys(patrun).sort().join(), 'Patrun,default')
   })
 
   it('default', function () {
@@ -42,7 +44,8 @@ describe('module', function () {
 
     assert.equal(ns.default, patrun)
     assert.equal(ns.Patrun, patrun.Patrun)
-    assert.equal(ns.Gex, patrun.Gex)
+    assert.equal(ns.Patrun, patrun)
+    assert.equal(ns.Gex, void 0)
     assert.equal(ns.default().add({ a: 1 }, 'A').find({ a: 1 }), 'A')
   })
 })

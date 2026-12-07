@@ -635,4 +635,78 @@ theorem mem_keys_iff_of_covers {p : Pattern} {q : Query}
 
 end
 
+/-! ## matches
+
+The entries that matches answers come in the order of find, which is
+strict and total on the candidates for one query. So matches has one
+answer, its first entry is what find answers, and its data are what
+collect answers, in another order. -/
+
+section
+
+variable {α : Type}
+
+/-- Two lists that hold the same items, each in an order that is
+asymmetric, are the same list. -/
+theorem eq_of_perm_of_pairwise {β : Type} {R : β → β → Prop}
+    (hR : ∀ {a b}, R a b → ¬ R b a) :
+    ∀ {l l' : List β}, l.Perm l' → l.Pairwise R → l'.Pairwise R → l = l'
+  | [], _, hp, _, _ => hp.nil_eq
+  | _ :: _, [], hp, _, _ => absurd hp.length_eq (by simp)
+  | a :: l, b :: l', hp, h, h' => by
+    by_cases hab : a = b
+    · subst hab
+      rw [eq_of_perm_of_pairwise hR ((List.perm_cons a).mp hp) h.of_cons h'.of_cons]
+    · have ha : a ∈ l' := by
+        have := hp.mem_iff.mp (List.mem_cons_self)
+        simp only [List.mem_cons] at this
+        exact this.resolve_left hab
+      have hb : b ∈ l := by
+        have := hp.mem_iff.mpr (List.mem_cons_self)
+        simp only [List.mem_cons] at this
+        exact this.resolve_left (Ne.symm hab)
+      exact absurd ((List.pairwise_cons.mp h).1 b hb) (hR ((List.pairwise_cons.mp h').1 a ha))
+
+/-- The patterns of the entries that matches answers are distinct. -/
+theorem Matching.nodup {o : KeyOrder} {t : Table α} {q : Query} {es : List (Entry α)}
+    (h : Matching o t q es) : es.Nodup :=
+  h.2.imp fun {a b} hb (heq : a = b) => Before.irrefl o a.1 (heq ▸ hb)
+
+/-- matches has one answer. -/
+theorem Matching.unique {o : KeyOrder} {t : Table α} {q : Query} {es es' : List (Entry α)}
+    (h : Matching o t q es) (h' : Matching o t q es') : es = es' := by
+  have hp : es.Perm es' := (List.perm_ext_iff_of_nodup h.nodup h'.nodup).mpr
+    fun e => (h.1 e.1 e.2).trans (h'.1 e.1 e.2).symm
+  exact eq_of_perm_of_pairwise (fun hb => Before.asymm hb) hp h.2 h'.2
+
+/-- The first entry that matches answers holds what find answers, and
+when matches answers nothing, so does find. -/
+theorem Matching.find {o : KeyOrder} {t : Table α} {q : Query} {es : List (Entry α)}
+    (h : Matching o t q es) : Find o t q (es.head?.map (·.2)) := by
+  cases es with
+  | nil => exact fun p' e hc => by simpa using (h.1 p' e).mpr hc
+  | cons a rest =>
+    obtain ⟨p, d⟩ := a
+    refine ⟨p, (h.1 p d).mp List.mem_cons_self, fun p' e hc hne => ?_⟩
+    have hmem := (h.1 p' e).mpr hc
+    simp only [List.mem_cons, Prod.mk.injEq] at hmem
+    rcases hmem with ⟨heq, _⟩ | hmem
+    · exact absurd heq hne
+    · exact (List.pairwise_cons.mp h.2).1 (p', e) hmem
+
+/-- The data that matches answers are what collect answers, in another
+order. -/
+theorem Matching.perm_collect {o : KeyOrder} {t : Table α} {q : Query}
+    {es : List (Entry α)} {ds : List α}
+    (h : Matching o t q es) (hc : Collect o t q ds) : (es.map (·.2)).Perm ds := by
+  obtain ⟨ps, hps, hmem, hord⟩ := hc
+  have hnd : ps.Nodup :=
+    hord.imp fun {a b} hlt (heq : a = b) => List.lt_irrefl (a.1.rank o) (heq ▸ hlt)
+  have hp : es.Perm ps := (List.perm_ext_iff_of_nodup h.nodup hnd).mpr
+    fun e => (h.1 e.1 e.2).trans (hmem e.1 e.2).symm
+  rw [← hps]
+  exact hp.map _
+
+end
+
 end Patrun

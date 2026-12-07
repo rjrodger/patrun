@@ -1,8 +1,9 @@
 # Basic find tests: add patterns then find
-# Columns: operation	pattern (JSON)	data	expected	options (JSON, optional)
-# Operations: add, find, findexact, remove, clear
-# For find/findexact: expected is the return value (null means null)
-# "clear" resets the patrun instance
+# Columns, separated by tabs: the operation; the pattern, query or part
+# (JSON); for add and refuse the data, and for every other operation the
+# answer expected; and on a clear row only, the options (JSON).
+# For find and findexact, the answer is the data, or null for none.
+# "clear" starts a new router.
 
 # Simple single-key patterns
 add	{"a":"1"}	A1
@@ -96,9 +97,9 @@ find	{"a":"1","b":"3"}	null
 find	{"a":"3","b":"1"}	null
 clear
 
-# Root catch-all when matched pattern stores null data (targets lines 194-195)
+# The empty pattern catches all when the pattern that matched is removed
 add	{}	ROOT
-add	{"a":"1"}	null
+remove	{"a":"1"}
 find	{"a":"1"}	ROOT
 find	{"a":"2"}	ROOT
 clear

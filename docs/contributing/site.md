@@ -60,19 +60,35 @@ checkout:
 
 - `EXPR // → VALUE` asserts that `EXPR` gives `VALUE`, and `// → VALUE`
   on a line of its own asserts it of the statement before it. Text after two
-  spaces is a note for the reader.
-- `// throws TypeError` asserts that the statement throws that error,
-  and in Go, `// panics` that it panics.
+  spaces is a note for the reader, unless the spaces are inside a quoted
+  string, where they are part of the value.
+- `// throws TypeError` asserts that the statement throws that error.
+  Nothing in the Go module panics, so a Go fence that says `// throws`
+  or `// panics` fails the test.
 - `<!-- test: after -->` before a fence runs it on from the fence
   before, so a tutorial's steps build on each other.
 - `<!-- test: skip REASON -->` before a fence leaves it out of the run, with a
   reason. Any other fence fails the test.
 
 A JavaScript fence runs with `require('patrun')` giving the package
-built in `ts/dist/`, so run `make build-ts` first. A Go fragment runs as
-the body of a function with `s`, the helper that makes a `*string`, in
-scope. `Find`, `FindExact`, and `Get` show as the quoted data or as
-`not found`, and `Collect` and `CollectExact` as a list of quoted
-strings. A Go fence that is a whole program runs on its own, and each
+built in `ts/dist/`, so run `make build-ts` first.
+
+A Go fragment runs as the body of a function. It has `patrun` in scope,
+and the standard packages `encoding/json`, `errors`, `fmt`, `os`,
+`sort`, `strconv`, `strings`, and `sync`. A statement that is one call of a router's method
+shows by what the method gives:
+
+| Method | Shows as |
+|---|---|
+| `Find`, `FindExact` | the data, or `not found` |
+| `Get` | the data, `not found`, or `error:` and the error's text |
+| `Collect`, `CollectExact` | a list of the data, as `["A", "B"]` |
+| `Matches`, `List`, `ListExact` | the JSON of the entries, or `error:` and the error's text |
+| `Remove` | `true` or `false`, or `error:` and the error's text |
+
+Data that is a string shows in quotes. Any other expression shows as
+`fmt.Sprint` gives it, so an error that is `nil` shows as `<nil>`.
+
+A Go fence that is a whole program runs on its own, and each
 `fmt.Println` line's comment is what it prints. Every Go fence is held
 to `gofmt`'s layout.

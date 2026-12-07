@@ -1,7 +1,6 @@
 package patrun
 
 import (
-	"encoding/json"
 	"math"
 	"math/big"
 	"regexp"
@@ -113,15 +112,13 @@ func opName(os string) string {
 	return "err"
 }
 
-// IntervalMatcher handles numeric interval/range patterns.
-type IntervalMatcher struct{}
-
+// intervalMatchValue is an interval: the numbers that a query's value may
+// be, as a pattern's value such as >10, [1,5] or <0||>9 writes them.
 type intervalMatchValue struct {
-	fix    string
-	check  func(float64) bool
-	meta   intervalMeta
-	place  intervalPlace
-	keymap *keymap
+	text  string
+	check func(float64) bool
+	meta  intervalMeta
+	place intervalPlace
 }
 
 type intervalMeta struct {
@@ -130,26 +127,8 @@ type intervalMeta struct {
 	n0, n1 float64
 }
 
-// MarshalJSON writes an interval's tests and numbers as the TypeScript
-// port's toJSON does. JSON has no infinity and no NaN, so a number that is
-// one of them is written as null.
-func (m intervalMeta) MarshalJSON() ([]byte, error) {
-	number := func(n float64) any {
-		if math.IsNaN(n) || math.IsInf(n, 0) {
-			return nil
-		}
-		return n
-	}
-	return json.Marshal(struct {
-		Jo string `json:"jo"`
-		O0 string `json:"o0"`
-		N0 any    `json:"n0"`
-		O1 string `json:"o1"`
-		N1 any    `json:"n1"`
-	}{m.jo, m.o0, number(m.n0), m.o1, number(m.n1)})
-}
-
-func (m *IntervalMatcher) Make(key, fix string) (MatchValue, bool) {
+// makeInterval returns the interval that a value is, if it is one.
+func makeInterval(fix string) (*intervalMatchValue, bool) {
 	if !strings.ContainsAny(fix, "=<>.[()\\]") {
 		return nil, false
 	}
@@ -284,16 +263,16 @@ func (m *IntervalMatcher) Make(key, fix string) (MatchValue, bool) {
 	// numbers: [10,20] and <10||>20 have the same numbers.
 	meta := intervalMeta{jo: jo, o0: o0, o1: o1, n0: n0, n1: n1}
 	return &intervalMatchValue{
-		fix:   fix,
+		text:  fix,
 		check: check,
 		meta:  meta,
 		place: placeOf(meta),
 	}, true
 }
 
-// Match reports whether a query's value is a number that the interval
+// match reports whether a query's value is a number that the interval
 // takes. It is a number only if the whole of it is one.
-func (v *intervalMatchValue) Match(val string) bool {
+func (v *intervalMatchValue) match(val string) bool {
 	n, ok := decimal(val)
 	if !ok {
 		return false
@@ -301,10 +280,9 @@ func (v *intervalMatchValue) Match(val string) bool {
 	return v.check(n)
 }
 
-func (v *intervalMatchValue) Same(other MatchValue) bool {
-	if other == nil {
-		return false
-	}
+// same reports whether two intervals are one: the same tests of the same
+// numbers, however each is written.
+func (v *intervalMatchValue) same(other matchValue) bool {
 	o, ok := other.(*intervalMatchValue)
 	if !ok {
 		return false
@@ -325,10 +303,7 @@ func sameNumber(a, b float64) bool {
 	return a == b || (math.IsNaN(a) && math.IsNaN(b))
 }
 
-func (v *intervalMatchValue) Kind() string         { return "interval" }
-func (v *intervalMatchValue) Fix() string          { return v.fix }
-func (v *intervalMatchValue) Keymap() *keymap      { return v.keymap }
-func (v *intervalMatchValue) SetKeymap(km *keymap) { v.keymap = km }
+func (v *intervalMatchValue) fix() string { return v.text }
 
 // The numbers that an interval takes, as pieces in ascending order that
 // neither overlap nor touch: the two ends of each, and for each end whether

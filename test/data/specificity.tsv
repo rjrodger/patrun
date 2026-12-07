@@ -2,7 +2,9 @@
 # wins, wherever its keys come in the alphabet. Of patterns with equally
 # many pairs, the first pair where two differ decides: by its key, in
 # alphabetical order, or at the same key an exact value before the star.
-# Columns: operation	pattern (JSON)	data	expected	options (JSON, optional)
+# Columns, separated by tabs: the operation; the pattern, query or part
+# (JSON); for add and refuse the data, and for every other operation the
+# answer expected; and on a clear row only, the options (JSON).
 
 # A longer pattern beats a shorter pattern on an earlier key
 add	{"a":"1"}	A

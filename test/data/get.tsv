@@ -1,5 +1,8 @@
 # Get tests
-# Columns: operation	pattern (JSON)	data	expected
+# Columns, separated by tabs: the operation; the pattern, query or part
+# (JSON); for add and refuse the data, and for every other operation the
+# answer expected; and on a clear row only, the options (JSON).
+# For get, the answer is the data or null.
 # get gives the data held at exactly a pattern, or null. Only that very
 # pattern counts: not one that find would settle for, nor one that list
 # would give for it.
@@ -59,7 +62,7 @@ add	{"a":"1"}	A1
 add	{"a":"1","b":"2"}	A1B2
 add	{"c":"3"}	C3
 remove	{"a":"1"}
-add	{"c":"3"}	null
+remove	{"c":"3"}
 get	{"a":"1"}	null
 get	{"c":"3"}	null
 get	{"a":"1","b":"2"}	A1B2
@@ -105,12 +108,11 @@ get	{"toString":"x"}	null
 get	{}	null
 clear
 
-# The empty string is a value, and is not a key
+# The empty string is a value. It is not a key, and get refuses a pattern
+# with it as a key, as add does: the port's own tests ask that
 add	{"a":""}	EMPTY
 get	{"a":""}	EMPTY
 get	{"a":"x"}	null
-get	{"":"x"}	null
-get	{"a":"","":"x"}	null
 clear	{}		{"order":["srv"]}
 
 # With a key order, the pairs come in any order
