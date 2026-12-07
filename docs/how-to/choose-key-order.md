@@ -71,7 +71,7 @@ pm.Find(map[string]string{"cmd": "list", "srv": "user"}) // → "SRV"
 
 ## What to watch for
 
-A router keeps the order it was made with. The order names each key once, and no key is the empty string. For any other order, `patrun` throws a `TypeError`, and Go's `NewWith` returns an error and no router:
+A router keeps the order it was made with. The order names each key once, and no key is the empty string. For any other order, `patrun` throws a `TypeError`. Go's `NewWith` returns no router and an error, which `errors.Is` tells as `ErrRepeatedOptionKey` or `ErrEmptyOptionKey`:
 
 ```js
 const patrun = require('patrun')
@@ -81,9 +81,9 @@ patrun({ order: ['srv', 'srv'] }) // throws TypeError
 
 ```go
 _, err := patrun.NewWith[string](patrun.Options{Order: []string{"srv", "srv"}})
-err != nil // → true
+errors.Is(err, patrun.ErrRepeatedOptionKey) // → true
 ```
 
 The order may name keys that no pattern has, which changes nothing.
 
-The same order decides how `collect`, `list`, and `toString` give patterns. The [JavaScript reference](/reference/javascript.html) and the [Go reference](/reference/go.html) state the option in full.
+The same order decides how `collect`, `list`, and `toString` give patterns. The [JavaScript reference](/reference/javascript.html#patrunoptions) and the [Go reference](/reference/go.html#options) state the option in full.

@@ -51,7 +51,7 @@ pm.Get(map[string]string{"cmd": "load"})  // → not found
 pm.Get(map[string]string{"cmd": "l*"})    // → "L-GLOB"
 
 _, _, err = pm.Get(map[string]string{"": "l*"})
-err != nil // → true
+errors.Is(err, patrun.ErrEmptyKey) // → true
 ```
 
 ## What to watch for

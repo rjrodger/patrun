@@ -15,7 +15,20 @@ pm.toString() // → 'a=1 -> <A>\na=1, b=1 -> <AB>'
 pm.toString((data) => data.toLowerCase()) // → 'a=1 -> a\na=1, b=1 -> ab'
 ```
 
-A function given to `toString` formats the data. The lines come in the order that `list` gives the patterns, so a number comes in the order of its value, not of its text:
+A function given to `toString` formats the data. A pair is written `key=value`, or `key~value` where a glob or an interval reads the value, and the star is `key=*`:
+
+```js
+const patrun = require('patrun')
+
+const pm = patrun({ gex: true })
+  .add({ cmd: 'list' }, 'LIST')
+  .add({ cmd: 'l*' }, 'L-GLOB')
+  .add({ cmd: '*' }, 'ANY')
+
+pm.toString() // → 'cmd=list -> <LIST>\ncmd~l* -> <L-GLOB>\ncmd=* -> <ANY>'
+```
+
+The lines come in the order that `list` gives the patterns, so a number comes in the order of its value, not of its text:
 
 ```js
 const patrun = require('patrun')
@@ -47,7 +60,7 @@ const pm = patrun().add({ a: 1 }, 'A').add({ a: 1, b: 1 }, 'AB')
 pm.toTree() // → '\na:\n 1 -> <A>\n  b:\n   1 -> <AB>'
 ```
 
-How a router uses the tree is in [How the tree finds a match](/explanation/the-tree.html).
+The [JavaScript reference](/reference/javascript.html#totreeformatter) states the text of `toTree`. How a router uses the tree is in [How the tree finds a match](/explanation/the-tree.html).
 
 ## In Go
 
@@ -67,10 +80,26 @@ pm.String() == "a=1 -> <A>\na=1, b=1 -> <AB>" // → true
 fmt.Sprint(pm) == pm.String()                 // → true
 ```
 
+`String` writes data of any type as `fmt.Sprint` writes it, inside `<` and `>`. The empty pattern's line starts with a space, since it has no pairs:
+
+<!-- test: after -->
+```go
+counts := patrun.New[int]()
+err = errors.Join(
+	counts.Add(map[string]string{}, 0),
+	counts.Add(map[string]string{"a": "1"}, 7),
+)
+if err != nil {
+	panic(err)
+}
+
+counts.String() == " -> <0>\na=1 -> <7>" // → true
+```
+
 The Go module has no `toTree`, and gives no text of the tree.
 
 ## What to watch for
 
-The text depends only on the patterns and their data, not on the order of adding, so two routers that hold the same are the same text. An interval written in more than one way shows as it was last written.
+The text depends only on the patterns and their data, not on the order of adding, so two routers that hold the same are the same text. An interval written in more than one way, such as `[10,20]` and `10..20`, is one pattern, and shows as it was last written.
 
 The text is for reading, not for loading back. To save what a router holds and build it again, see [Save a router and load it again](/how-to/save-and-load.html).

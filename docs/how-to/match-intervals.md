@@ -99,7 +99,12 @@ pm.Find(map[string]string{"amount": "150"}) // → "LARGE"
 pm.Find(map[string]string{"code": "1"})     // → not found
 ```
 
-`NewWith` returns an error if `IntervalKeys` names a key twice or names the empty string.
+`IntervalKeys`, if not empty, keeps intervals to its keys whatever `Interval` is. `NewWith` returns an error if `IntervalKeys` names a key twice or names the empty string:
+
+```go
+_, err := patrun.NewWith[string](patrun.Options{IntervalKeys: []string{""}})
+errors.Is(err, patrun.ErrEmptyOptionKey) // → true
+```
 
 ## What to watch for
 
@@ -107,4 +112,4 @@ A number on its own, such as `10`, is an exact value, matched as text: write `=1
 
 An exact value beats an interval, and an interval beats the star. `interval` can be on together with `gex`, and then every glob beats every interval: `15` matches both `1*` and `[10,20]`, and the glob wins.
 
-`[10,20]`, `10..20`, and `>=10&<=20` are one pattern at a key where intervals apply. Adding it again in any of its spellings replaces its data, and `remove`, `get`, and `list` find it by any of them. At a key not in the list, each spelling is an exact value of its own.
+`[10,20]`, `10..20`, and `>=10&<=20` are one pattern at a key where intervals apply. Adding it again in any of its spellings replaces its data, and `remove`, `get`, and `list` find it by any of them. At a key not in the list, each spelling is an exact value of its own. What a list of keys changes is in [Matchers and their keys](/reference/matching.html#matchers-and-their-keys).

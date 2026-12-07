@@ -48,11 +48,24 @@ Go's `Add` has no form without data, so `Remove` is the one way to clear a patte
 
 ## What to watch for
 
-Removing a pattern that was never added changes nothing, and answers `false`. Patterns that share keys with the one removed are not affected. After `remove`, the router is as if the pattern had never been added:
+Removing a pattern that was never added changes nothing, and answers `false`. Patterns that share keys with the one removed are not affected. After `remove`, the router is as if the pattern had never been added. Its tree loses every node that holds no data and leads to none:
 
 <!-- test: after -->
 ```js
 pm.toTree() === patrun().add({ a: 1 }, 'A').toTree() // → true
+```
+
+The one exception is an interval written in more than one way. If another pattern still uses the interval, it keeps the spelling it was last added with, even when the pattern removed gave that spelling:
+
+```js
+const patrun = require('patrun')
+
+const pm = patrun({ interval: true })
+  .add({ x: '[1,5]' }, 'A')
+  .add({ x: '1..5', y: 1 }, 'B')
+
+pm.remove({ x: '1..5', y: 1 }) // → true
+pm.toString() // → 'x~1..5 -> <A>'
 ```
 
 A pattern that `add` would refuse makes `remove` throw a `TypeError` in JavaScript, and return an error in Go. For how to handle that, see [Handle a pattern that is refused](/how-to/handle-refused-patterns.html).

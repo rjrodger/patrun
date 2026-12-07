@@ -100,10 +100,15 @@ pm.Find(map[string]string{"cmd": "load"})  // → "L-CMD"
 pm.Find(map[string]string{"note": "load"}) // → not found
 ```
 
-`NewWith` returns an error if `GexKeys` names a key twice or names the empty string.
+`GexKeys`, if not empty, keeps globs to its keys whatever `Gex` is. `NewWith` returns an error if `GexKeys` names a key twice or names the empty string:
 
-In Go, a glob must be valid UTF-8 to be compiled. A value with `*` or `?` that is not valid UTF-8 is an exact value.
+```go
+_, err := patrun.NewWith[string](patrun.Options{GexKeys: []string{"cmd", "cmd"}})
+errors.Is(err, patrun.ErrRepeatedOptionKey) // → true
+```
+
+In Go, a glob must be valid UTF-8 to be compiled. A value with `*` or `?` that is not valid UTF-8, or that is too large to compile, is an exact value.
 
 ## What to watch for
 
-An exact value beats a glob, and a glob beats the star. To write a literal `*` or `?` in a glob, double it: `**` is a star itself and `*?` a question mark itself. The order of two globs is in [How a match is chosen](/reference/matching.html#globs). With a list of keys, the same holds for `get`, `remove`, and `list`: at a key not in the list, `l*` is asked for as an exact value. The globs are those of the [gex](https://github.com/rjrodger/gex) library.
+An exact value beats a glob, and a glob beats the star. To write a literal `*` or `?` in a glob, double it: `**` is a star itself and `*?` a question mark itself. The order of two globs is in [How a match is chosen](/reference/matching.html#globs), and what a list of keys changes is in [Matchers and their keys](/reference/matching.html#matchers-and-their-keys). With a list of keys, the same holds for `get`, `remove`, and `list`: at a key not in the list, `l*` is asked for as an exact value. The globs are those of the [gex](https://github.com/rjrodger/gex) library.
