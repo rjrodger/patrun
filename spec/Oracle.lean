@@ -356,8 +356,10 @@ are strings like any other. The keys sort as they are listed. The values
 have two whole numbers that come in one order as numbers and in the other
 as text, 2 and 10. A pattern's value is the star one time in three. A
 query's is now and then the star's own text, which is a value like any
-other there. A query, and a partial pattern, may have the empty string
-as a key, which no pattern has. -/
+other there. A query may have the empty string as a key, which no
+pattern has. A partial pattern may be drawn with it too, but both ports
+refuse to list for one, so no row is written for it: the draw is kept,
+so that the rows after it are drawn as they were. -/
 def keys : List Key := ["a", "b", "c", "constructor", "d"]
 def subKeys : List Key := keys ++ ["z", ""]
 /-- The keys that a section's key order may name: those of the patterns,
@@ -512,10 +514,13 @@ def genSection (id : Nat) (order : KeyOrder) (compete : Bool) : Gen (List String
       row "collectexact" (canon q) (collectJson (r.collectExact q)),
       -- The patterns that collect gives, with their data, most specific
       -- first.
-      row "matches" (canon q) (listJson (r.matches (queryOf q))),
-      -- The same pairs as a pattern: get asks for that pattern itself,
-      -- and a star among them for the pattern that has the star.
-      row "get" (canon q) (showData (r.get q))]
+      row "matches" (canon q) (listJson (r.matches (queryOf q)))]
+    -- The same pairs as a pattern: get asks for that pattern itself, and
+    -- a star among them for the pattern that has the star. Pairs with the
+    -- empty string as a key hold nothing, but both ports refuse to be
+    -- asked for them, so no row asks.
+    if keyed q then
+      out := out ++ [row "get" (canon q) (showData (r.get q))]
   -- Where several patterns have the same keys, findExact must choose
   -- among them for the base's pairs at those keys.
   -- The base matches every pattern of its section, and matches gives
@@ -533,8 +538,11 @@ def genSection (id : Nat) (order : KeyOrder) (compete : Bool) : Gen (List String
       | _ => do
         let p ← pick pats
         pure (p.take (← below (p.length + 1)))
-    out := out ++ [row "list" (canon part) (listJson (r.list part)),
-      row "listexact" (canon part) (listJson (r.listExact part))]
+    -- A partial pattern with the empty string as a key lists nothing,
+    -- but both ports refuse it, so no row asks for one.
+    if keyed part then
+      out := out ++ [row "list" (canon part) (listJson (r.list part)),
+        row "listexact" (canon part) (listJson (r.listExact part))]
   -- Patterns are left holding nothing by remove, which answers whether
   -- the pattern held data. One time in three the pattern is drawn afresh,
   -- so that it may never have been added, and then nothing changes and
