@@ -541,13 +541,22 @@ function make(options) {
                 ' pattern), not ' +
                 kind(data, 'an object'));
         }
+        // The matcher's value of each pair that has one, made before the tree
+        // is changed, so that an add that fails leaves the router as it was.
+        var mvs = null;
+        if (0 < matchers.length) {
+            mvs = [];
+            for (var mi = 0; mi < keys.length; mi++) {
+                mvs.push(matchvalue(keys[mi], fixes[mi]));
+            }
+        }
         var keymap = top;
         // Partial matches return next wider match - see partial-match test.
         // Traverse the key path (keys are ordered), insert preserves order.
         for (var i = 0; i < keys.length; i++) {
             var key = keys[i];
             var fix = fixes[i];
-            let mv = matchvalue(key, fix);
+            let mv = mvs ? mvs[i] : void 0;
             // This pattern has this many pairs still to match from here. Each
             // node on its way notes that the branch the pattern takes reaches
             // at least as many: find uses a node's reach to leave branches that

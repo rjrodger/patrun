@@ -200,7 +200,7 @@ pm.toString(true) // throws TypeError
 
 ## `.toTree(formatter?)`
 
-Gives the router's tree as text, for a person to read. It shows each key of the tree with its values below it, indented: the exact values, then the globs and intervals, then the star. It shows the data at the node where a pattern's keys run out, and the skip paths, which pass over a key. The layout of the text is not part of the API. `formatter` is as for `toString`.
+Gives the router's tree as text, for a person to read. It shows each key of the tree with its values below it, indented: the exact values, then the globs and intervals, then the star. It shows the data at the node where a pattern's keys run out, and the skip paths, which pass over a key. The layout of the text is not part of the API. `formatter` is as for `toString`. The text has a level for each pair of a pattern, so for a pattern of many thousands of pairs it is very large, and `toTree` can throw a `RangeError`. `toString` and `list` have no such limit.
 
 How the tree is built is in [How the tree finds a match](/explanation/the-tree.html).
 

@@ -808,6 +808,17 @@ function make(options?: any) {
       )
     }
 
+    // The matcher's value of each pair that has one, made before the tree
+    // is changed, so that an add that fails leaves the router as it was.
+    var mvs: (MatchValue | undefined)[] | null = null
+
+    if (0 < matchers.length) {
+      mvs = []
+      for (var mi = 0; mi < keys.length; mi++) {
+        mvs.push(matchvalue(keys[mi], fixes[mi]))
+      }
+    }
+
     var keymap: any = top
 
     // Partial matches return next wider match - see partial-match test.
@@ -816,7 +827,7 @@ function make(options?: any) {
       var key = keys[i]
       var fix = fixes[i]
 
-      let mv = matchvalue(key, fix)
+      let mv = mvs ? mvs[i] : void 0
 
       // This pattern has this many pairs still to match from here. Each
       // node on its way notes that the branch the pattern takes reaches
