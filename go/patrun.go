@@ -1429,10 +1429,11 @@ func (r *Router[T]) MarshalJSON() ([]byte, error) {
 // JSON array, as MarshalJSON writes them, added in order. The router keeps
 // its options. The JSON null changes nothing.
 //
-// It returns an error if the text is not such an array, if an entry's
-// pattern is null or missing or has the empty string as a key (ErrNilPattern
-// and ErrEmptyKey), if an entry has no data member (ErrNoData), or if the
-// router is nil (ErrNilRouter). The router is then left as it was.
+// It returns an error if the text is not such an array, if a value of a
+// pattern is not a string, if an entry's pattern is null or missing or has
+// the empty string as a key (ErrNilPattern and ErrEmptyKey), if an entry
+// has no data member (ErrNoData), or if the router is nil (ErrNilRouter).
+// The router is then left as it was.
 func (r *Router[T]) UnmarshalJSON(data []byte) error {
 	if r == nil {
 		return fmt.Errorf("patrun: UnmarshalJSON: %w", ErrNilRouter)
@@ -1449,10 +1450,31 @@ func (r *Router[T]) UnmarshalJSON(data []byte) error {
 	next := &Router[T]{gex: r.gex, interval: r.interval, place: r.place}
 
 	for i, entry := range raw {
-		var pattern map[string]string
+		// The values are read through pointers, which tell a null from a
+		// string: encoding/json reads a null into a string as the empty
+		// string, with no error, and the empty string is a value that a
+		// pattern can have.
+		var read map[string]*string
 		if text, has := entry["pattern"]; has {
-			if err := json.Unmarshal(text, &pattern); err != nil {
+			if err := json.Unmarshal(text, &read); err != nil {
 				return fmt.Errorf("patrun: UnmarshalJSON: entry %d: %w", i, err)
+			}
+		}
+		var pattern map[string]string
+		if read != nil {
+			pattern = make(map[string]string, len(read))
+			null, hasNull := "", false
+			for key, val := range read {
+				if val != nil {
+					pattern[key] = *val
+				} else if !hasNull || key < null {
+					// The first such key in the order of their text, so
+					// that the error is the same each time.
+					null, hasNull = key, true
+				}
+			}
+			if hasNull {
+				return fmt.Errorf("patrun: UnmarshalJSON: entry %d: the value of the key %q must be a string, not null", i, null)
 			}
 		}
 		if err := checkPattern(fmt.Sprintf("UnmarshalJSON: entry %d", i), pattern); err != nil {

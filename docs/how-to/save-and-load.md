@@ -85,6 +85,7 @@ loaded.Find(map[string]string{"a": "1", "b": "xyz"})       // → "AX"
 - The JSON `null` changes nothing.
 - An entry whose pattern is missing or `null` is refused with `ErrNilPattern`, and a key that is the empty string with `ErrEmptyKey`.
 - An entry with no `data` member is refused with `ErrNoData`. The data `null` is read as the zero value of `T`.
+- A value of a pattern must be a string. A number, a boolean, or `null` is refused. Both ports write every value as a string.
 - Text that is not an array of entries is refused with the error of `encoding/json`, wrapped with the name of the method.
 
 ## What to watch for

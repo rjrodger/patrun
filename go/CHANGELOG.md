@@ -125,7 +125,9 @@ and its zero value is ready to use. The answers of `Find`, `FindExact`,
   the part. With an empty or nil part it lists the empty pattern, if it
   holds data.
 - **`UnmarshalJSON`** reads the entries that `MarshalJSON` writes into a
-  router, in place of its patterns, and keeps its options.
+  router, in place of its patterns, and keeps its options. A value of a
+  pattern must be a string: a `null` is refused, as a number is, and is
+  not read as the empty string.
 - The tests of the shared rows in `test/data/` run the operations
   `matches`, `listexact` and `string`, the result of a `remove`, and the
   names of keys as the `gex` and `interval` options. They fail on an

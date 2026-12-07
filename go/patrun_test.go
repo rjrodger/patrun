@@ -1356,6 +1356,10 @@ func TestUnmarshalJSON(t *testing.T) {
 		{`{}`, nil},
 		{`[{"pattern":{"a":"1"},"data":"A"}`, nil},
 		{`[{"pattern":{"a":1},"data":"A"}]`, nil},
+		{`[{"pattern":{"a":true},"data":"A"}]`, nil},
+		{`[{"pattern":{"a":null},"data":"A"}]`, nil},
+		{`[{"pattern":{"a":"1","b":null},"data":"A"}]`, nil},
+		{`[{"pattern":{"a":"1"},"data":"A"},{"pattern":{"c":null,"b":null},"data":"B"}]`, nil},
 		{`[{"pattern":{"a":"1"},"data":1}]`, nil},
 		{`["x"]`, nil},
 		{`[{"pattern":{"a":"1"},"data":"A"},{"pattern":null,"data":"B"}]`, ErrNilPattern},
@@ -1380,6 +1384,24 @@ func TestUnmarshalJSON(t *testing.T) {
 
 	if err := r.UnmarshalJSON([]byte(" null ")); err != nil || shape(r.top) != before {
 		t.Errorf("UnmarshalJSON(null) expected no change, got %v", err)
+	}
+
+	// A null is not the empty string, which a pattern can have as a value.
+	// The error names the key, and of two the first in the order of their
+	// text, whichever the map gives first.
+	for i := 0; i < 20; i++ {
+		err := r.UnmarshalJSON([]byte(`[{"pattern":{"a":"1"},"data":"A"},{"pattern":{"c":null,"b":null},"data":"B"}]`))
+		want := `patrun: UnmarshalJSON: entry 1: the value of the key "b" must be a string, not null`
+		if err == nil || err.Error() != want {
+			t.Fatalf("UnmarshalJSON with null values expected %q, got %v", want, err)
+		}
+	}
+	empty := New[string]()
+	if err := empty.UnmarshalJSON([]byte(`[{"pattern":{"a":""},"data":"E"}]`)); err != nil {
+		t.Fatalf("UnmarshalJSON with the empty string as a value: %v", err)
+	}
+	if got := found(empty, map[string]string{"a": ""}); got != "E" {
+		t.Errorf("Find(a=) expected E, got %s", got)
 	}
 
 	// The options stay: x* is a glob, and b comes first.

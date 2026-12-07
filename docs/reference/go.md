@@ -196,7 +196,7 @@ byPointer, _ := json.Marshal(&held)
 string(byPointer) // → []
 ```
 
-`json.Unmarshal` into a router replaces its patterns with the entries it reads, added in order, and keeps the router's options. The JSON `null` changes nothing. An entry whose `data` is `null` holds the zero `T`. `UnmarshalJSON` returns an error for text that is not such an array, for an entry with no `data` member, for an entry whose pattern is `null`, missing, or has the empty string as a key, and for a `nil` router. If it returns an error, the router is unchanged.
+`json.Unmarshal` into a router replaces its patterns with the entries it reads, added in order, and keeps the router's options. The JSON `null` changes nothing. An entry whose `data` is `null` holds the zero `T`. `UnmarshalJSON` returns an error for text that is not such an array, for an entry with no `data` member, for an entry whose pattern is `null`, missing, or has the empty string as a key, for a value of a pattern that is not a string, and for a `nil` router. A `null` is such a value, as a number is: it is not read as the empty string, which a pattern can have as a value. If it returns an error, the router is unchanged.
 
 ```go
 pm := patrun.New[string]()
