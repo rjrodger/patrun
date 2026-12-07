@@ -1,74 +1,100 @@
-// Package patrun provides a fast pattern matcher on map[string]string properties.
+// Package patrun is a pattern router on map[string]string properties.
 //
-// Patterns are sets of key-value pairs. A pattern matches a query if all
-// keys in the pattern are present in the query with the same values.
+// A pattern is a set of key-value pairs that holds data. A pattern matches
+// a query if every key of the pattern is in the query with the same value.
 // A pattern value of "*" takes any value: the query need only have the key.
-// When multiple patterns match, the most specific (most keys matched) wins.
-// Of patterns that match equally many keys, the first pair at which two
-// differ decides: by its key in alphabetical order, or, at the same key, an
-// exact value before "*". Options.Order names keys that come before the
-// others in that key order.
+// When several patterns match, the most specific, the one with the most
+// pairs, wins. Of patterns with equally many pairs, the first pair at which
+// two differ decides: by its key in the key order, or, at the same key, an
+// exact value before a glob, a glob before an interval, and those before
+// "*". Options.Order names keys that come before the others in the key
+// order.
 //
 // A pattern is a map that is not nil, and none of its keys is the empty
-// string. Add and Remove panic if given anything else. A query may be any
-// map: nothing matches a nil query, and a key that is the empty string is
-// one that no pattern has.
+// string. Add, Get, Remove, List and ListExact return an error, which
+// errors.Is tells as ErrNilPattern or ErrEmptyKey, for anything else, and
+// then change nothing. A query may be any map: nothing matches a nil query,
+// and a key that is the empty string is one that no pattern has. No
+// function or method of the package panics.
 //
-// A Patrun has no lock. Find, FindExact, Collect, CollectExact, Get, List,
-// String and ToJSON only read it, so any number of goroutines may call
-// them at once. Add and Remove change it, and must not run at the same
-// time as any other call: add the patterns first and then share the
-// router, or guard it with a sync.RWMutex.
+// The zero value of a Router is an empty router with no options, ready to
+// use. A Router has no lock. Find, FindExact, Collect, CollectExact,
+// Matches, Get, List, ListExact, String and MarshalJSON only read it, on a
+// zero value too, so any number of goroutines may call them at once. Add,
+// Remove and UnmarshalJSON change it, and must not run at the same time as
+// any other call: add the patterns first and then share the router, or
+// guard it with a sync.RWMutex.
 package patrun
 
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"sort"
-	"strconv"
 	"strings"
 	"unicode/utf8"
 
 	gex "github.com/rjrodger/gex/go"
 )
 
+// Version is the version of the module.
 const Version = "0.4.0"
+
+// The errors that the methods return, each wrapped with the name of the
+// method. Test for them with errors.Is.
+var (
+	// ErrNilPattern is returned for a pattern that is nil.
+	ErrNilPattern = errors.New("the pattern must be a map, not nil")
+
+	// ErrEmptyKey is returned for a pattern, or a part of one, with the
+	// empty string as a key.
+	ErrEmptyKey = errors.New("the pattern must not have the empty string as a key")
+
+	// ErrNilRouter is returned by a method that changes a router when it is
+	// called on a nil *Router.
+	ErrNilRouter = errors.New("the router must not be nil")
+
+	// ErrEmptyOptionKey is returned by NewWith when Order, GexKeys or
+	// IntervalKeys names the empty string.
+	ErrEmptyOptionKey = errors.New("an option must not name the empty string, which is not a key")
+
+	// ErrRepeatedOptionKey is returned by NewWith when Order, GexKeys or
+	// IntervalKeys names a key twice.
+	ErrRepeatedOptionKey = errors.New("an option must not name a key twice")
+
+	// ErrNoData is returned by UnmarshalJSON for an entry that has no data
+	// member.
+	ErrNoData = errors.New("an entry must have data")
+)
 
 // star is the pattern value that takes any value: a query matches it if it
 // has the key, whatever the value, and does not if it lacks the key. It is
 // stored in the tree as a value like any other, and is never a matcher's,
-// so it means the same with or without the gex matcher.
+// so it means the same with or without matchers.
 const star = "*"
 
-// Matcher produces MatchValues for pattern values that it recognises.
-type Matcher interface {
-	Make(key, fix string) (MatchValue, bool)
-}
-
-// asker is a Matcher that can give the value that Make would give for a
-// pattern's value that is only asked for, by Remove, Get and List. Such a
-// value is told from the values that the matcher has made by their Same,
-// and nothing is matched with it, so a matcher whose values are the same
-// when their text is can give it without the work of making one that can
-// match.
-type asker interface {
-	ask(key, fix string) (MatchValue, bool)
-}
-
-// MatchValue represents a non-literal match (gex glob, interval, etc.).
-type MatchValue interface {
-	Match(val string) bool
-	Same(other MatchValue) bool
-	Kind() string
-	Fix() string
-	Keymap() *keymap
-	SetKeymap(km *keymap)
-}
-
-// Options configures a Patrun instance.
+// Options configures a router made by NewWith.
 type Options struct {
-	Gex      bool
+	// Gex turns on globs at every key, unless GexKeys names keys. A value
+	// with a * or a ? in it, other than "*" alone, is then a glob: * takes
+	// any run of characters and ? any one, and ** and *? are a * and a ?
+	// themselves.
+	Gex bool
+
+	// GexKeys, if not empty, turns on globs at these keys only, whatever
+	// Gex is. At any other key a value such as x* is an exact value.
+	GexKeys []string
+
+	// Interval turns on intervals at every key, unless IntervalKeys names
+	// keys. A value such as >10, [1,5] or <0||>9 is then an interval, which
+	// takes a query's value that is a decimal number inside it.
 	Interval bool
+
+	// IntervalKeys, if not empty, turns on intervals at these keys only,
+	// whatever Interval is. At any other key a value such as [1,2] is an
+	// exact value.
+	IntervalKeys []string
 
 	// Order names the keys that come first in the router's key order, in
 	// the order given. Every other key comes after them, in the order of
@@ -76,98 +102,142 @@ type Options struct {
 	//
 	// This is the order in which a pattern's keys are laid out in the tree,
 	// so it is the order in which the pairs of two patterns are compared:
-	// for Find, for Collect and for List. Each key is named once, and none
-	// is the empty string, or New panics.
+	// for Find, for Collect and for List.
 	Order []string
 }
 
-// ListEntry is one result from List: a pattern with the data it holds.
-type ListEntry struct {
-	Pattern map[string]string
-	Data    string
+// Entry is a pattern with the data it holds, as List and Matches give it,
+// and as a router is written to JSON. Its pattern is a fresh map, which the
+// router does not hold.
+type Entry[T any] struct {
+	Pattern map[string]string `json:"pattern"`
+	Data    T                 `json:"data"`
 }
 
-// Entry is ListEntry, by the name that the TypeScript port and the
-// definition in spec/ give it: PatrunEntry and Entry.
-type Entry = ListEntry
+// Router is a pattern router: the patterns, and the data of type T that
+// each holds. The zero value is an empty router with no options.
+//
+// Data is held by value: what a method returns is a copy, and changing it
+// changes nothing in the router, unless T is a type that shares what it
+// refers to, such as a pointer, a slice or a map.
+type Router[T any] struct {
+	top *keymap[T]
 
-// keymap is the internal tree node.
-type keymap struct {
-	k string                  // current key name
-	v map[string]*keymap      // value -> sub-tree (exact matches)
-	s *keymap                 // skip path (patterns without this key)
-	g map[string][]MatchValue // gex/interval matchers per key
-	d *string                 // data stored here (nil = no data)
-
-	// The star's node, v["*"], if this key has it. find looks for it at
-	// every key it matches.
-	a *keymap
-
-	// The most pairs that any pattern can still match from this point of
-	// the tree on. find uses this to leave branches that cannot do better
-	// than the match it has.
-	m int
-}
-
-// Patrun is the router: the patterns, and the data that each holds.
-type Patrun struct {
-	top      *keymap
-	matchers []Matcher
+	gex      keysOn
+	interval keysOn
 
 	// The place of each key that Options.Order names, or nil with none.
 	place map[string]int
 }
 
-// Router is Patrun, by the name that the TypeScript port and the
-// definition in spec/ give it: PatrunRouter and Router.
-type Router = Patrun
+// keysOn says at which keys a matcher works: every key, or those named.
+type keysOn struct {
+	all  bool
+	keys map[string]int
+}
 
-// New creates a new Patrun instance with the given options.
+func (o keysOn) at(key string) bool {
+	_, named := o.keys[key]
+	return o.all || named
+}
+
+// keymap is a node of the tree.
+type keymap[T any] struct {
+	k   string                // the key of the values below, "" if none
+	v   map[string]*keymap[T] // value -> sub-tree (exact values and the star)
+	s   *keymap[T]            // skip path (patterns without this key)
+	g   []mvNode[T]           // matchers' values for the key, in ranking order
+	d   T                     // the data of the pattern that ends here
+	has bool                  // whether d is data
+
+	// The star's node, v["*"], if this key has it. find looks for it at
+	// every key it matches.
+	a *keymap[T]
+
+	// The most pairs that any pattern can still match from this point of
+	// the tree on, along the skip path too. find uses this to leave
+	// branches that cannot do better than the match it has.
+	m int
+}
+
+// mvNode is a matcher's value of a key and the node it leads to.
+type mvNode[T any] struct {
+	mv   matchValue
+	node *keymap[T]
+}
+
+// matchValue is a glob or an interval in a pattern.
+type matchValue interface {
+	// match reports whether a query's value is taken.
+	match(val string) bool
+
+	// same reports whether two values are one pattern value.
+	same(other matchValue) bool
+
+	// fix is the value as it is written in the pattern.
+	fix() string
+}
+
+// New returns an empty router with no options. It is the same as new(Router[T]).
+func New[T any]() *Router[T] {
+	return &Router[T]{}
+}
+
+// NewWith returns an empty router with the given options. The slices of
+// the options are copied: a change to them afterwards changes nothing.
 //
-// It panics if Options.Order names the empty string, which is not a key, or
-// names a key twice. A key order is written in the program, so one that
-// cannot be meant is a mistake in it, as a pattern that Add cannot take is.
-// The order is copied: a change to the slice afterwards changes nothing.
-func New(opts ...Options) *Patrun {
-	var o Options
-	if len(opts) > 0 {
-		o = opts[0]
+// It returns an error, which errors.Is tells as ErrEmptyOptionKey or
+// ErrRepeatedOptionKey, if Order, GexKeys or IntervalKeys names the empty
+// string, which is not a key, or names a key twice.
+func NewWith[T any](opts Options) (*Router[T], error) {
+	r := &Router[T]{}
+
+	gexKeys, err := keySet("GexKeys", opts.GexKeys)
+	if err != nil {
+		return nil, err
+	}
+	intervalKeys, err := keySet("IntervalKeys", opts.IntervalKeys)
+	if err != nil {
+		return nil, err
+	}
+	order, err := keySet("Order", opts.Order)
+	if err != nil {
+		return nil, err
 	}
 
-	p := &Patrun{
-		top: &keymap{},
-	}
+	r.gex = keysOn{all: opts.Gex && gexKeys == nil, keys: gexKeys}
+	r.interval = keysOn{all: opts.Interval && intervalKeys == nil, keys: intervalKeys}
+	r.place = order
 
-	if o.Gex {
-		p.matchers = append(p.matchers, &GexMatcher{})
-	}
-	if o.Interval {
-		p.matchers = append(p.matchers, &IntervalMatcher{})
-	}
+	return r, nil
+}
 
-	if len(o.Order) > 0 {
-		p.place = make(map[string]int, len(o.Order))
-		for i, key := range o.Order {
-			if key == "" {
-				panic("patrun: New: Order must not name the empty string, which is not a key")
-			}
-			if _, named := p.place[key]; named {
-				panic("patrun: New: Order names the key " + strconv.Quote(key) + " twice")
-			}
-			p.place[key] = i
+// keySet gives the place of each key that an option names, or nil if it
+// names none.
+func keySet(option string, keys []string) (map[string]int, error) {
+	if len(keys) == 0 {
+		return nil, nil
+	}
+	set := make(map[string]int, len(keys))
+	for i, key := range keys {
+		if key == "" {
+			return nil, fmt.Errorf("patrun: NewWith: %s names the empty string: %w", option, ErrEmptyOptionKey)
 		}
+		if _, named := set[key]; named {
+			return nil, fmt.Errorf("patrun: NewWith: %s names %q twice: %w", option, key, ErrRepeatedOptionKey)
+		}
+		set[key] = i
 	}
-
-	return p
+	return set, nil
 }
 
 // keyLess reports whether key a comes before key b in the router's key
 // order: the keys that Options.Order names first, in its order, and then
 // every other key in the order of strings.
-func (p *Patrun) keyLess(a, b string) bool {
-	if p.place != nil {
-		pa, namedA := p.place[a]
-		pb, namedB := p.place[b]
+func (r *Router[T]) keyLess(a, b string) bool {
+	if r.place != nil {
+		pa, namedA := r.place[a]
+		pb, namedB := r.place[b]
 		if namedA || namedB {
 			return namedA && (!namedB || pa < pb)
 		}
@@ -175,77 +245,105 @@ func (p *Patrun) keyLess(a, b string) bool {
 	return a < b
 }
 
-// Top returns the internal top-level keymap (for inspection).
-func (p *Patrun) Top() *keymap {
-	return p.top
+// checkPattern returns an error unless pattern can be one: a map that is
+// not nil, with no key that is the empty string.
+func checkPattern(method string, pattern map[string]string) error {
+	if pattern == nil {
+		return fmt.Errorf("patrun: %s: %w", method, ErrNilPattern)
+	}
+	return checkKeys(method, pattern)
 }
 
-// mustPattern panics unless pattern can be one: a map that is not nil,
-// with no key that is the empty string.
-func mustPattern(op string, pattern map[string]string) {
-	if pattern == nil {
-		panic("patrun: " + op + ": the pattern must be a map, not nil")
-	}
+// checkKeys returns an error if a pattern, or a part of one, has the empty
+// string as a key.
+func checkKeys(method string, pattern map[string]string) error {
 	if _, has := pattern[""]; has {
-		panic("patrun: " + op + ": the pattern must not have the empty string as a key")
+		return fmt.Errorf("patrun: %s: %w", method, ErrEmptyKey)
 	}
+	return nil
 }
 
 // sortedKeys returns the keys of a pattern in the router's key order.
-func (p *Patrun) sortedKeys(pattern map[string]string) []string {
+func (r *Router[T]) sortedKeys(pattern map[string]string) []string {
 	keys := make([]string, 0, len(pattern))
 	for k := range pattern {
 		keys = append(keys, k)
 	}
-	if p.place == nil {
+	if r.place == nil {
 		sort.Strings(keys)
 	} else {
-		sort.Slice(keys, func(i, j int) bool { return p.keyLess(keys[i], keys[j]) })
+		sort.Slice(keys, func(i, j int) bool { return r.keyLess(keys[i], keys[j]) })
 	}
 	return keys
 }
 
 // matchValue returns the matcher's value for a pattern's value, if a
-// matcher takes it: a glob with Gex on, or an interval. The star is not a
-// matcher's value.
-func (p *Patrun) matchValue(key, fix string) MatchValue {
-	if fix != star {
-		for _, m := range p.matchers {
-			if v, ok := m.Make(key, fix); ok {
-				return v
-			}
+// matcher works at the key and takes the value: a glob, then an interval.
+// The star is not a matcher's value.
+func (r *Router[T]) matchValue(key, fix string) matchValue {
+	if fix == star {
+		return nil
+	}
+	if r.gex.at(key) {
+		if v, ok := makeGlob(fix); ok {
+			return v
+		}
+	}
+	if r.interval.at(key) {
+		if v, ok := makeInterval(fix); ok {
+			return v
 		}
 	}
 	return nil
 }
 
 // askValue returns the matcher's value for a pattern's value that is only
-// asked for. It is told from the values that the tree holds by their Same,
-// and nothing is matched with it.
-func (p *Patrun) askValue(key, fix string) MatchValue {
-	if fix != star {
-		for _, m := range p.matchers {
-			if a, ok := m.(asker); ok {
-				if v, ok := a.ask(key, fix); ok {
-					return v
-				}
-			} else if v, ok := m.Make(key, fix); ok {
-				return v
-			}
+// asked for, by Get, Remove and List. It is told from the values that the
+// tree holds by their same, and nothing is matched with it, so a glob is
+// not compiled.
+func (r *Router[T]) askValue(key, fix string) matchValue {
+	if fix == star {
+		return nil
+	}
+	if r.gex.at(key) && isGlob(fix) {
+		return &gexMatchValue{text: fix}
+	}
+	if r.interval.at(key) {
+		if v, ok := makeInterval(fix); ok {
+			return v
 		}
 	}
 	return nil
 }
 
+// step is one step down the tree to a pattern's node: along the skip path,
+// or to the node of a value of a key, exact or a matcher's.
+type step[T any] struct {
+	from *keymap[T]
+	skip bool
+	val  string // the exact value, when mv is -1
+	mv   int    // the index of the matcher's value in from.g, or -1
+}
+
 // locate returns the node of a pattern, if the tree has one: where Add puts
 // its data. It makes nothing. At each of the pattern's keys, the keys of
 // the tree that come before it, which the pattern lacks, are passed over
-// along the skip path.
-func (p *Patrun) locate(pattern map[string]string) *keymap {
-	km := p.top
+// along the skip path. With steps, it notes the way down.
+func (r *Router[T]) locate(pattern map[string]string, steps *[]step[T]) *keymap[T] {
+	km := r.top
+	if km == nil {
+		return nil
+	}
 
-	for _, key := range p.sortedKeys(pattern) {
-		for km != nil && km.v != nil && p.keyLess(km.k, key) {
+	note := func(s step[T]) {
+		if steps != nil {
+			*steps = append(*steps, s)
+		}
+	}
+
+	for _, key := range r.sortedKeys(pattern) {
+		for km != nil && km.v != nil && r.keyLess(km.k, key) {
+			note(step[T]{from: km, skip: true, mv: -1})
 			km = km.s
 		}
 
@@ -254,18 +352,25 @@ func (p *Patrun) locate(pattern map[string]string) *keymap {
 		}
 
 		fix := pattern[key]
+		from := km
+		km = nil
 
-		if mv := p.askValue(key, fix); mv != nil {
-			var node *keymap
-			for _, existing := range km.g[key] {
-				if existing.Same(mv) {
-					node = existing.Keymap()
+		// A glob too large to compile is held as an exact value, so a
+		// value that is asked for as a glob may be either.
+		if mv := r.askValue(key, fix); mv != nil {
+			for i, held := range from.g {
+				if held.mv.same(mv) {
+					note(step[T]{from: from, mv: i})
+					km = held.node
 					break
 				}
 			}
-			km = node
-		} else {
-			km = km.v[fix]
+		}
+		if km == nil {
+			if node := from.v[fix]; node != nil {
+				note(step[T]{from: from, val: fix, mv: -1})
+				km = node
+			}
 		}
 
 		if km == nil {
@@ -276,32 +381,32 @@ func (p *Patrun) locate(pattern map[string]string) *keymap {
 	return km
 }
 
-// Add inserts a pattern with associated data. With nil data it leaves the
-// pattern holding nothing, as Remove does, and makes nothing in the tree
-// for it.
+// Add puts data at a pattern, in place of any it held.
 //
-// It panics if the pattern is nil or has the empty string as a key, as
-// http.ServeMux.Handle does for a pattern that it cannot take. The router
-// is then left as it was.
-func (p *Patrun) Add(pattern map[string]string, data *string) *Patrun {
-	mustPattern("Add", pattern)
-
-	if data == nil {
-		if km := p.locate(pattern); km != nil {
-			km.d = nil
-		}
-		return p
+// It returns an error, which errors.Is tells as ErrNilPattern or
+// ErrEmptyKey, if the pattern is nil or has the empty string as a key, and
+// one that it tells as ErrNilRouter if the router is nil. The router is
+// then left as it was.
+func (r *Router[T]) Add(pattern map[string]string, data T) error {
+	if err := checkPattern("Add", pattern); err != nil {
+		return err
+	}
+	if r == nil {
+		return fmt.Errorf("patrun: Add: %w", ErrNilRouter)
+	}
+	if r.top == nil {
+		r.top = &keymap[T]{}
 	}
 
-	keys := p.sortedKeys(pattern)
+	keys := r.sortedKeys(pattern)
 
-	km := p.top
+	km := r.top
 
 	for i := 0; i < len(keys); {
 		key := keys[i]
 		fix := pattern[key]
 
-		mv := p.matchValue(key, fix)
+		mv := r.matchValue(key, fix)
 
 		// This pattern has this many pairs still to match from here.
 		reached := km.m
@@ -312,79 +417,67 @@ func (p *Patrun) Add(pattern map[string]string, data *string) *Patrun {
 		if km.v != nil && key == km.k {
 			// Existing key matches
 			if mv != nil {
-				km = p.addMV(km, key, mv)
+				km = km.addMV(mv)
 			} else {
 				km = km.value(fix)
 			}
 			i++
-		} else if km.k == "" {
-			// End of key path, new key. A node with no key yet has an empty
-			// name for one: no key is the empty string.
+		} else if km.v == nil {
+			// End of key path, new key.
 			km.k = key
-			km.v = make(map[string]*keymap)
+			km.v = make(map[string]*keymap[T])
 
 			if mv != nil {
-				km = p.addMV(km, key, mv)
+				km = km.addMV(mv)
 			} else {
 				km = km.value(fix)
 			}
 			i++
-		} else if p.keyLess(key, km.k) {
-			// Insert before existing key
-			oldS := km.s
-			oldG := km.g
-
-			// The keys moved along the skip path keep their own reach, and
-			// their star.
-			km.s = &keymap{
+		} else if r.keyLess(key, km.k) {
+			// Insert before the existing key. The keys moved along the skip
+			// path keep their own reach, their matchers' values and their
+			// star.
+			km.s = &keymap[T]{
 				k: km.k,
 				v: km.v,
+				g: km.g,
 				a: km.a,
+				s: km.s,
 				m: reached,
 			}
 			km.a = nil
-
-			if oldS != nil {
-				km.s.s = oldS
-			}
-			if oldG != nil {
-				km.s.g = oldG
-			}
-
-			if km.g != nil {
-				km.g = nil
-			}
+			km.g = nil
 
 			km.k = key
-			km.v = make(map[string]*keymap)
+			km.v = make(map[string]*keymap[T])
 
 			if mv != nil {
-				km = p.addMV(km, key, mv)
+				km = km.addMV(mv)
 			} else {
 				km = km.value(fix)
 			}
 			i++
 		} else {
-			// Follow skip path
+			// Follow skip path. The key is not yet placed.
 			if km.s == nil {
-				km.s = &keymap{}
+				km.s = &keymap[T]{}
 			}
 			km = km.s
-			// Don't increment i - key not yet inserted
 		}
 	}
 
 	km.d = data
+	km.has = true
 
-	return p
+	return nil
 }
 
 // value returns the node for a value of this node's key, made if need be,
 // and notes the star's.
-func (km *keymap) value(fix string) *keymap {
+func (km *keymap[T]) value(fix string) *keymap[T] {
 	node := km.v[fix]
 	if node == nil {
-		node = &keymap{}
+		node = &keymap[T]{}
 		km.v[fix] = node
 	}
 	if fix == star {
@@ -401,40 +494,32 @@ func (km *keymap) value(fix string) *keymap {
 //
 // An interval can be written in more than one way, and is the same pattern
 // however it is written. It is kept as it was last written.
-func (p *Patrun) addMV(km *keymap, key string, mv MatchValue) *keymap {
-	if km.g == nil {
-		km.g = make(map[string][]MatchValue)
-	}
-	ga := km.g[key]
-
-	for _, existing := range ga {
-		if existing.Same(mv) {
-			if iv, ok := existing.(*intervalMatchValue); ok {
-				iv.fix = mv.Fix()
+func (km *keymap[T]) addMV(mv matchValue) *keymap[T] {
+	for _, held := range km.g {
+		if held.mv.same(mv) {
+			if iv, ok := held.mv.(*intervalMatchValue); ok {
+				iv.text = mv.fix()
 			}
-			return existing.Keymap()
+			return held.node
 		}
 	}
 
 	at := 0
-	for at < len(ga) && mvLess(ga[at], mv) {
+	for at < len(km.g) && mvLess(km.g[at].mv, mv) {
 		at++
 	}
-	ga = append(ga, nil)
-	copy(ga[at+1:], ga[at:])
-	ga[at] = mv
-	km.g[key] = ga
-
-	newKM := &keymap{}
-	mv.SetKeymap(newKM)
-	return newKM
+	node := &keymap[T]{}
+	km.g = append(km.g, mvNode[T]{})
+	copy(km.g[at+1:], km.g[at:])
+	km.g[at] = mvNode[T]{mv: mv, node: node}
+	return node
 }
 
 // mvLess reports whether one matcher's value comes before another for the
 // same key. Of two that match a query's value the one that comes first
 // wins, and the order is fixed by the values alone, so no answer depends on
 // the order of adding. Every glob comes before every interval.
-func mvLess(a, b MatchValue) bool {
+func mvLess(a, b matchValue) bool {
 	ia, aiv := a.(*intervalMatchValue)
 	ib, biv := b.(*intervalMatchValue)
 
@@ -455,15 +540,16 @@ func mvLess(a, b MatchValue) bool {
 	ga, aok := a.(*gexMatchValue)
 	gb, bok := b.(*gexMatchValue)
 	if aok && bok {
-		for i := range ga.rank {
-			if ga.rank[i] != gb.rank[i] {
-				return ga.rank[i] < gb.rank[i]
+		ra, rb := globRank(ga.text), globRank(gb.text)
+		for i := range ra {
+			if ra[i] != rb[i] {
+				return ra[i] < rb[i]
 			}
 		}
 	}
 
 	// Two globs alike in every count come in the order of their text.
-	return a.Fix() < b.Fix()
+	return a.fix() < b.fix()
 }
 
 // globRank gives what places a glob: how many of its characters are fixed,
@@ -475,8 +561,8 @@ func mvLess(a, b MatchValue) bool {
 // The glob with more fixed characters comes first, then the one with more
 // ?s, then the one with fewer *s. So ab* comes before a*, a? before a*, and
 // a* before *a*.
-func globRank(fix string) []float64 {
-	fixed, ones, runs := 0.0, 0.0, 0.0
+func globRank(fix string) [3]int {
+	fixed, ones, runs := 0, 0, 0
 
 	// A character that is neither a star nor a question mark stands for each
 	// star or question mark that is written to be itself.
@@ -493,92 +579,142 @@ func globRank(fix string) []float64 {
 		}
 	}
 
-	return []float64{-fixed, -ones, runs}
+	return [3]int{-fixed, -ones, runs}
 }
 
-// Find looks up a pattern. Returns the data string and whether it was found.
+// Find returns the data of the most specific pattern that matches the
+// query, and true, or the zero value of T and false if none matches.
 // Nothing matches a nil query, not even the empty pattern.
-func (p *Patrun) Find(query map[string]string) (*string, bool) {
-	result, _ := p.find(query, false, false)
-	if result == nil {
-		return nil, false
+func (r *Router[T]) Find(query map[string]string) (T, bool) {
+	if best := r.search(query, false, nil, nil); best != nil {
+		return best.d, true
 	}
-	return result, true
+	var zero T
+	return zero, false
 }
 
-// FindExact looks up a pattern with exact matching (all keys must match).
-func (p *Patrun) FindExact(query map[string]string) (*string, bool) {
-	result, _ := p.find(query, true, false)
-	if result == nil {
-		return nil, false
+// FindExact is Find of the patterns that have every key of the query.
+func (r *Router[T]) FindExact(query map[string]string) (T, bool) {
+	if best := r.search(query, true, nil, nil); best != nil {
+		return best.d, true
 	}
-	return result, true
+	var zero T
+	return zero, false
 }
 
-// Collect returns the data of every pattern that matches the query, in the
-// order of List, whatever their number of pairs.
-func (p *Patrun) Collect(query map[string]string) []string {
-	_, collection := p.find(query, false, true)
-	return collection
+// Collect returns the data of every pattern that matches the query, or nil
+// if none does. The patterns come in the order of List, whatever their
+// number of pairs.
+func (r *Router[T]) Collect(query map[string]string) []T {
+	var all []T
+	r.search(query, false, func(km *keymap[T], _ []pair) {
+		all = append(all, km.d)
+	}, nil)
+	return all
 }
 
 // CollectExact returns the data of every pattern that matches the query and
-// has every key of it, in the order of Find. Such patterns have the same
-// keys, and differ in where they have a matcher's value or the star.
-func (p *Patrun) CollectExact(query map[string]string) []string {
-	_, collection := p.find(query, true, true)
-	return collection
+// has every key of it, in the order of Find, or nil if there is none. Such
+// patterns have the same keys, and differ in where they have a matcher's
+// value or the star.
+func (r *Router[T]) CollectExact(query map[string]string) []T {
+	var all []T
+	r.search(query, true, func(km *keymap[T], _ []pair) {
+		all = append(all, km.d)
+	}, nil)
+	return all
+}
+
+// Matches returns an entry for every pattern that matches the query, or nil
+// if none does: the patterns whose data Collect gives, most specific first,
+// so that the data of the first is what Find gives. Patterns with more
+// pairs come first, and of those with as many pairs, the one that Collect
+// gives first.
+func (r *Router[T]) Matches(query map[string]string) []Entry[T] {
+	var all []Entry[T]
+	var path []pair
+	r.search(query, false, func(km *keymap[T], pairs []pair) {
+		all = append(all, Entry[T]{Pattern: patternOf(pairs), Data: km.d})
+	}, &path)
+	sort.SliceStable(all, func(i, j int) bool {
+		return len(all[i].Pattern) > len(all[j].Pattern)
+	})
+	return all
+}
+
+// pair is one pair of a pattern as the tree holds it: a key and a value,
+// and whether the value is a matcher's.
+type pair struct {
+	key, val string
+	matcher  bool
+}
+
+// patternOf returns the pattern of the pairs on the way to a node.
+func patternOf(pairs []pair) map[string]string {
+	pattern := make(map[string]string, len(pairs))
+	for _, p := range pairs {
+		pattern[p.key] = p.val
+	}
+	return pattern
 }
 
 // An alternative not yet tried: where to resume, and the depth of the path.
-type pending struct {
-	km    *keymap
+type pending[T any] struct {
+	km    *keymap[T]
 	alt   int
 	depth int
 }
 
-// find returns the data of the most specific pattern that matches the query:
-// the one with the most key/value pairs. Of patterns with equally many
-// pairs, the first pair at which two differ decides, by its key in the
-// router's key order, which is alphabetical unless Options.Order names keys
-// to come first. At the same key an exact value comes first, then the
-// matchers' values in their own order, a glob before an interval and the
-// narrower of two globs or two intervals first, then the star.
+// search walks the patterns that hold data and match the query. With
+// exact, a pattern must also have every key of the query.
+//
+// With visit, it gives visit every such pattern's node, in the order of
+// Collect, and returns nil. With path also, it notes the pairs on the way
+// to each node in it, and gives them to visit. Without visit, it returns
+// the node of the most specific pattern, or nil if none matches: the one
+// with the most pairs, and of patterns with equally many pairs, the first
+// that it comes to. The first pair at which two differ decides, by its key
+// in the router's key order. At the same key an exact value comes first,
+// then the matchers' values in their own order, a glob before an interval
+// and the narrower of two globs or two intervals first, then the star.
 //
 // Each step down the tree matches one more pair, so the depth of a node is
 // the number of pairs in its pattern. The search is depth first, in ranking
-// order, and keeps the first of the deepest nodes that hold data. Every
-// branch that the query matches is a candidate, not only the first.
-func (p *Patrun) find(query map[string]string, exact bool, collect bool) (*string, []string) {
-	if query == nil {
-		return nil, nil
+// order. Every branch that the query matches is a candidate, not only the
+// first.
+func (r *Router[T]) search(query map[string]string, exact bool, visit func(*keymap[T], []pair), path *[]pair) *keymap[T] {
+	if query == nil || r == nil || r.top == nil {
+		return nil
 	}
 
 	querylen := len(query)
-	var collection []string
 
 	// The most specific match so far. A branch is followed only while it
 	// could match more than beat pairs, going by the reach that Add noted
 	// on its nodes: more than the best match so far has or, for an exact
-	// find, all of the query's. Collect follows every branch.
-	var best *keymap
+	// find, all of the query's. A visit follows every branch.
+	var best *keymap[T]
 	beat := -1
 	if exact {
 		beat = querylen - 1
 	}
 
-	var km *keymap
+	var km *keymap[T]
 	alt := 0   // next alternative at km: the exact value, matchers, the star
 	depth := 0 // pairs matched on the current path
-	var todo []pending
-	node := p.top // the node just reached; the root matches any query
+	var todo []pending[T]
+	node := r.top // the node just reached; the root matches any query
 
 	for {
 		if node != nil {
-			if node.d != nil {
-				if collect {
+			if node.has {
+				if visit != nil {
 					if !exact || depth == querylen {
-						collection = append(collection, *node.d)
+						if path != nil {
+							visit(node, (*path)[:depth])
+						} else {
+							visit(node, nil)
+						}
 					}
 				} else if (exact && depth == querylen) || (!exact && beat < depth) {
 					best = node
@@ -601,10 +737,8 @@ func (p *Patrun) find(query map[string]string, exact bool, collect bool) (*strin
 			key := km.k
 
 			if val, has := query[key]; has {
-				var ga []MatchValue
-				if km.g != nil {
-					ga = km.g[key]
-				}
+				ga := km.g
+				var chosen pair
 
 				// The alternatives for a key, in ranking order: the exact
 				// value, then the matchers' values, which Add keeps in their
@@ -613,32 +747,39 @@ func (p *Patrun) find(query map[string]string, exact bool, collect bool) (*strin
 				if alt == 0 {
 					if val != star {
 						node = km.v[val]
+						chosen = pair{key, val, false}
 					}
 					alt = 1
 				}
 
 				for node == nil && alt <= len(ga) {
-					if ga[alt-1].Match(val) {
-						node = ga[alt-1].Keymap()
+					if ga[alt-1].mv.match(val) {
+						node = ga[alt-1].node
+						chosen = pair{key, ga[alt-1].mv.fix(), true}
 					}
 					alt++
 				}
 
-				any := km.a
+				starNode := km.a
 
 				if node == nil && alt == len(ga)+1 {
-					node = any
+					node = starNode
+					chosen = pair{key, star, false}
 					alt++
 				}
 
 				if node != nil {
+					if path != nil {
+						*path = append((*path)[:depth], chosen)
+					}
+
 					// Still to try from here: the other matchers for this key,
 					// the star, and then the patterns that do not have this
 					// key (the skip trail).
-					if alt <= len(ga) || (alt == len(ga)+1 && any != nil) {
-						todo = append(todo, pending{km, alt, depth})
+					if alt <= len(ga) || (alt == len(ga)+1 && starNode != nil) {
+						todo = append(todo, pending[T]{km, alt, depth})
 					} else if km.s != nil && !exact {
-						todo = append(todo, pending{km.s, 0, depth})
+						todo = append(todo, pending[T]{km.s, 0, depth})
 					}
 					break
 				}
@@ -670,111 +811,242 @@ func (p *Patrun) find(query map[string]string, exact bool, collect bool) (*strin
 		km, alt, depth = last.km, last.alt, last.depth
 	}
 
-	var data *string
-	if best != nil {
-		data = best.d
-	}
-
-	if collect {
-		return nil, collection
-	}
-	return data, nil
+	return best
 }
 
-// Remove leaves a pattern holding nothing. It looks for the pattern's own
-// node, as Add would reach it, so a pattern that was never added changes
-// nothing. Like Add, it panics if the pattern is nil or has the empty string
-// as a key.
-func (p *Patrun) Remove(pattern map[string]string) {
-	mustPattern("Remove", pattern)
-
-	if km := p.locate(pattern); km != nil {
-		km.d = nil
-	}
-}
-
-// Get returns the data held at exactly a pattern, and whether the pattern
-// holds any. It looks for the pattern's own node, as Add would reach it: a
-// value is had exactly, a glob and the star as themselves and not as tests
-// of other values, and an interval by any of its spellings.
+// Remove clears the data of a pattern. It returns true if the pattern held
+// data, and false if it held none. It looks for the pattern's own node, as
+// Add would reach it, as Get does, so a pattern that was never added
+// changes nothing.
 //
-// What cannot be a pattern holds nothing: for nil, and for a map with the
-// empty string as a key, it returns nil and false, and does not panic.
-func (p *Patrun) Get(pattern map[string]string) (*string, bool) {
-	if pattern == nil {
-		return nil, false
+// The nodes of the tree that then hold no data and lead to none are taken
+// out of it, so that the router is as if the pattern had never been added,
+// but for one thing: an interval that a longer pattern shares keeps the
+// spelling it was last added with, as Add keeps it.
+//
+// It returns an error, as Add does, if the pattern is nil or has the empty
+// string as a key, and then changes nothing.
+func (r *Router[T]) Remove(pattern map[string]string) (bool, error) {
+	if err := checkPattern("Remove", pattern); err != nil {
+		return false, err
 	}
-	if _, has := pattern[""]; has {
-		return nil, false
+	if r == nil {
+		return false, nil
 	}
 
-	if km := p.locate(pattern); km != nil && km.d != nil {
-		return km.d, true
+	var steps []step[T]
+	km := r.locate(pattern, &steps)
+	if km == nil || !km.has {
+		return false, nil
 	}
-	return nil, false
+
+	var zero T
+	km.d = zero
+	km.has = false
+
+	prune(steps, km)
+	return true, nil
 }
 
-// List returns the patterns that hold data and have every pair of a partial
-// pattern. The values of a key come in ranking order: the exact values, in
-// the order of listedValues, then the matchers' values, the globs and then
-// the intervals, each in their own order, and then the star.
+// prune takes out of the tree the nodes on the way to a node whose data was
+// cleared that now hold no data and lead to none, from the node up, and
+// sets the reach of those that are left.
 //
-// A value of the partial pattern is had exactly, or is "*", which asks only
-// that a pattern has the key. It is never a test of other values: x* asks
-// for the glob x* itself, and not for values that x* would take. An interval
-// is asked for by any of its spellings. An empty or nil partial pattern
-// returns all. One with the empty string as a key returns none: no pattern
-// has such a pair.
-func (p *Patrun) List(part map[string]string) []ListEntry {
-	if part == nil {
-		part = map[string]string{}
+// A node that has no values of its key left takes the place of the node
+// along its skip path, so that the keys of the tree are as Add would have
+// laid them out for the patterns that are left. Its own data stays.
+func prune[T any](steps []step[T], km *keymap[T]) {
+	node := km
+	changed := tidy(node)
+
+	for i := len(steps) - 1; i >= 0; i-- {
+		st := steps[i]
+		from := st.from
+
+		if node.empty() {
+			changed = true
+			switch {
+			case st.skip:
+				from.s = nil
+			case st.mv >= 0:
+				from.g = append(from.g[:st.mv], from.g[st.mv+1:]...)
+				if len(from.g) == 0 {
+					from.g = nil
+				}
+			default:
+				delete(from.v, st.val)
+				if st.val == star {
+					from.a = nil
+				}
+			}
+		}
+
+		if tidy(from) {
+			changed = true
+		}
+
+		// Nothing below has changed what this node holds or reaches, so
+		// nothing above it changes either.
+		if !changed {
+			return
+		}
+		changed = false
+		node = from
 	}
+}
 
-	var acc []ListEntry
+// empty reports whether a node holds no data and leads to none.
+func (km *keymap[T]) empty() bool {
+	return !km.has && km.v == nil && km.s == nil
+}
 
-	if _, has := part[""]; has {
-		return acc
+// tidyKey makes a node that has no values of its key left the node along
+// its skip path, or a node with no key. It reports whether the node
+// changed.
+func (km *keymap[T]) tidyKey() bool {
+	if km.v == nil || len(km.v) > 0 || len(km.g) > 0 {
+		return false
+	}
+	if s := km.s; s != nil {
+		km.k, km.v, km.g, km.a, km.s, km.m = s.k, s.v, s.g, s.a, s.s, s.m
+	} else {
+		km.k, km.v, km.g, km.a = "", nil, nil, nil
+	}
+	return true
+}
+
+// tidy is tidyKey, and then sets the reach of the node from its values and
+// its skip path. It reports whether the node changed.
+func tidy[T any](km *keymap[T]) bool {
+	changed := km.tidyKey()
+
+	m := 0
+	if km.s != nil {
+		m = km.s.m
+	}
+	for _, node := range km.v {
+		if m < node.m+1 {
+			m = node.m + 1
+		}
+	}
+	for _, held := range km.g {
+		if m < held.node.m+1 {
+			m = held.node.m + 1
+		}
+	}
+	if km.m != m {
+		km.m = m
+		changed = true
+	}
+	return changed
+}
+
+// Get returns the data held at exactly a pattern, and true, or the zero
+// value of T and false if the pattern holds none. It looks for the
+// pattern's own node, as Add would reach it: a value is had exactly, a glob
+// and the star as themselves and not as tests of other values, and an
+// interval by any of its spellings.
+//
+// It returns an error, as Add does, if the pattern is nil or has the empty
+// string as a key.
+func (r *Router[T]) Get(pattern map[string]string) (T, bool, error) {
+	var zero T
+	if err := checkPattern("Get", pattern); err != nil {
+		return zero, false, err
+	}
+	if r == nil {
+		return zero, false, nil
+	}
+	if km := r.locate(pattern, nil); km != nil && km.has {
+		return km.d, true, nil
+	}
+	return zero, false, nil
+}
+
+// List returns the patterns that hold data and have every pair of a part,
+// a partial pattern, with their data. A nil or empty part lists every
+// pattern. The values of a key come in ranking order: the exact values,
+// whole numbers first in numeric order and then the others as text, then
+// the matchers' values, the globs and then the intervals, each in their own
+// order, and then the star.
+//
+// A value of the part is had exactly, or is "*", which asks only that a
+// pattern has the key. It is never a test of other values: x* asks for the
+// glob x* itself, and not for values that x* would take. An interval is
+// asked for by any of its spellings.
+//
+// It returns an error, as Add does, if the part has the empty string as a
+// key.
+func (r *Router[T]) List(part map[string]string) ([]Entry[T], error) {
+	return r.listEntries("List", part, false)
+}
+
+// ListExact is List of the patterns that have exactly the keys of the part
+// and no other. An empty or nil part lists the empty pattern, if it holds
+// data.
+func (r *Router[T]) ListExact(part map[string]string) ([]Entry[T], error) {
+	return r.listEntries("ListExact", part, true)
+}
+
+func (r *Router[T]) listEntries(method string, part map[string]string, exact bool) ([]Entry[T], error) {
+	if err := checkKeys(method, part); err != nil {
+		return nil, err
+	}
+	var acc []Entry[T]
+	r.list(part, exact, func(pairs []pair, km *keymap[T]) {
+		acc = append(acc, Entry[T]{Pattern: patternOf(pairs), Data: km.d})
+	})
+	return acc, nil
+}
+
+// list gives emit each pattern that List or ListExact lists, in order, with
+// the pairs on the way to its node. The slice of pairs is only good for
+// the call.
+func (r *Router[T]) list(part map[string]string, exact bool, emit func([]pair, *keymap[T])) {
+	if r == nil || r.top == nil {
+		return
 	}
 
 	// The empty pattern has no pairs, so it has every pair of a partial
-	// pattern only when that has none.
-	if len(part) == 0 && p.top.d != nil {
-		acc = append(acc, ListEntry{
-			Pattern: map[string]string{},
-			Data:    *p.top.d,
-		})
+	// pattern only when that has none. With exact it is then the only one.
+	if len(part) == 0 {
+		if r.top.has {
+			emit(nil, r.top)
+		}
+		if exact {
+			return
+		}
 	}
 
-	l := lister{p: p, part: part, acc: acc}
-	l.descend(p.top, len(part))
-	return l.acc
+	l := lister[T]{r: r, part: part, exact: exact, emit: emit}
+	l.descend(r.top, len(part))
 }
 
 // lister is one listing.
-type lister struct {
-	p    *Patrun
-	part map[string]string
-	acc  []ListEntry
+type lister[T any] struct {
+	r     *Router[T]
+	part  map[string]string
+	exact bool
+	emit  func([]pair, *keymap[T])
 
-	// The pairs on the way to the node that is being listed, laid end to
-	// end. One slice serves the whole listing: a pair is put on it for the
-	// patterns that have it, and taken off after them.
-	path []string
+	// The pairs on the way to the node that is being listed. One slice
+	// serves the whole listing: a pair is put on it for the patterns that
+	// have it, and taken off after them.
+	path []pair
 
-	// A value of the partial pattern that a matcher takes, as the matcher's
-	// value, by key, or nil if none takes it. It is made when a key that has
+	// A value of the part that a matcher takes, as the matcher's value, by
+	// key, or nil if none takes it. It is made when a key that has
 	// matchers' values is first come to, as most listings need none.
-	asked map[string]MatchValue
+	asked map[string]matchValue
 }
 
-// askedValue returns the matcher's value for the partial pattern's value of
-// a key.
-func (l *lister) askedValue(key, fix string) MatchValue {
+// askedValue returns the matcher's value for the part's value of a key.
+func (l *lister[T]) askedValue(key, fix string) matchValue {
 	mv, made := l.asked[key]
 	if !made {
-		mv = l.p.askValue(key, fix)
+		mv = l.r.askValue(key, fix)
 		if l.asked == nil {
-			l.asked = make(map[string]MatchValue)
+			l.asked = make(map[string]matchValue)
 		}
 		l.asked[key] = mv
 	}
@@ -782,47 +1054,47 @@ func (l *lister) askedValue(key, fix string) MatchValue {
 }
 
 // value lists the patterns that have a value of a key. missing is how many
-// of the partial pattern's pairs are still to come after this one.
-func (l *lister) value(key, val string, next *keymap, missing int) {
-	// No pattern from the node on has as many pairs as the partial pattern
-	// still asks for, going by the reach that Add noted on the node: the most
-	// pairs that a pattern has from there on, along the skip path too.
+// of the part's pairs are still to come after this one.
+func (l *lister[T]) value(p pair, next *keymap[T], missing int) {
+	// No pattern from the node on has as many pairs as the part still asks
+	// for, going by the reach that Add noted on the node: the most pairs
+	// that a pattern has from there on, along the skip path too.
 	if next == nil || next.m < missing {
 		return
 	}
 
-	l.path = append(l.path, key, val)
+	l.path = append(l.path, p)
 
-	if missing == 0 && next.d != nil {
-		pattern := make(map[string]string, len(l.path)/2)
-		for i := 0; i < len(l.path); i += 2 {
-			pattern[l.path[i]] = l.path[i+1]
-		}
-		l.acc = append(l.acc, ListEntry{Pattern: pattern, Data: *next.d})
+	if missing == 0 && next.has {
+		l.emit(l.path, next)
 	}
 
-	l.descend(next, missing)
+	// With exact, a pattern that has every pair asked for has no other.
+	if !(l.exact && missing == 0) {
+		l.descend(next, missing)
+	}
 
-	l.path = l.path[:len(l.path)-2]
+	l.path = l.path[:len(l.path)-1]
 }
 
 // every lists the patterns that have any value of a node's key, in ranking
 // order: the exact values, which are sorted for this, then the matchers'
 // values, as the tree keeps them, then the star. A value is left out before
 // the sort if no pattern that has it can have the pairs still asked for.
-func (l *lister) every(km *keymap, key string, missing int) {
+func (l *lister[T]) every(km *keymap[T], missing int) {
+	key := km.k
 	for _, val := range listedValues(km.v, missing) {
 		if val != star {
-			l.value(key, val, km.v[val], missing)
+			l.value(pair{key, val, false}, km.v[val], missing)
 		}
 	}
 
-	for _, mv := range km.g[key] {
-		l.value(key, mv.Fix(), mv.Keymap(), missing)
+	for _, held := range km.g {
+		l.value(pair{key, held.mv.fix(), true}, held.node, missing)
 	}
 
 	if node := km.v[star]; node != nil {
-		l.value(key, star, node, missing)
+		l.value(pair{key, star, false}, node, missing)
 	}
 }
 
@@ -830,10 +1102,10 @@ func (l *lister) every(km *keymap, key string, missing int) {
 // its key, and then, along the skip path, those that do not, a key at a
 // time. The path is as long as the tree has keys, so it is followed in a
 // loop. The depth of the calls is the number of pairs of a pattern.
-func (l *lister) descend(km *keymap, missing int) {
+func (l *lister[T]) descend(km *keymap[T], missing int) {
 	for ; km != nil && km.v != nil; km = km.s {
 		// No pattern from here on, along the path either, has as many
-		// pairs as the partial pattern still asks for.
+		// pairs as the part still asks for.
 		if km.m < missing {
 			return
 		}
@@ -842,47 +1114,34 @@ func (l *lister) descend(km *keymap, missing int) {
 		want, has := l.part[key]
 
 		switch {
-		// A key that the partial pattern lacks may have any value.
+		// A key that the part lacks may have any value, unless the
+		// patterns are to have no other keys.
 		case !has:
-			l.every(km, key, missing)
+			if !l.exact {
+				l.every(km, missing)
+			}
 
-		// A star in the partial pattern asks only that a pattern has the key.
+		// A star in the part asks only that a pattern has the key.
 		case want == star:
-			l.every(km, key, missing-1)
+			l.every(km, missing-1)
 
 		// One value is asked for. It is looked up, and nothing is sorted:
 		// an exact value of the key, or the matcher's value that is the
 		// same as it.
 		default:
-			l.value(key, want, km.v[want], missing-1)
+			l.value(pair{key, want, false}, km.v[want], missing-1)
 
-			if ga := km.g[key]; len(ga) > 0 {
+			if len(km.g) > 0 {
 				if mv := l.askedValue(key, want); mv != nil {
-					for _, held := range ga {
-						if held.Same(mv) {
-							l.value(key, held.Fix(), held.Keymap(), missing-1)
+					for _, held := range km.g {
+						if held.mv.same(mv) {
+							l.value(pair{key, held.mv.fix(), true}, held.node, missing-1)
 						}
 					}
 				}
 			}
 		}
 	}
-}
-
-// sortedValues returns the exact values of a key in order, and then the
-// star if the key has it.
-func sortedValues(v map[string]*keymap) []string {
-	vals := make([]string, 0, len(v))
-	for val := range v {
-		if val != star {
-			vals = append(vals, val)
-		}
-	}
-	sort.Strings(vals)
-	if _, ok := v[star]; ok {
-		vals = append(vals, star)
-	}
-	return vals
 }
 
 // isWhole reports whether a value is a whole number: written in digits,
@@ -904,10 +1163,9 @@ func isWhole(val string) bool {
 // text, and the star last, as it ranks. Of two whole numbers the shorter is
 // the smaller, and two of one length compare as text.
 //
-// With missing above zero, a value is left out, before the sort, if no
-// pattern that has it can have that many more pairs, going by the reach of
-// its node.
-func listedValues(v map[string]*keymap, missing int) []string {
+// A value is left out, before the sort, if no pattern that has it can have
+// missing more pairs, going by the reach of its node.
+func listedValues[T any](v map[string]*keymap[T], missing int) []string {
 	class := func(val string) int {
 		if val == star {
 			return 2
@@ -938,241 +1196,143 @@ func listedValues(v map[string]*keymap, missing int) []string {
 	return vals
 }
 
-// String returns a human-readable representation.
-func (p *Patrun) String() string {
-	var str []string
-	p.walk(p.top, nil, &str)
-	return strings.Join(str, "\n")
-}
-
-func (p *Patrun) walk(n *keymap, vs []string, str *[]string) {
-	if n.d != nil {
-		*str = append(*str, strings.Join(vs, ", ")+" -> <"+*n.d+">")
-	}
-
-	// In ranking order: exact values, then matchers, then the star.
-	value := func(val string) {
-		vsc := make([]string, len(vs))
-		copy(vsc, vs)
-		vsc = append(vsc, n.k+"="+val)
-		p.walk(n.v[val], vsc, str)
-	}
-
-	if n.v != nil {
-		for _, val := range sortedValues(n.v) {
-			if val != star {
-				value(val)
+// String returns one line for each pattern that holds data, in the order of
+// List: its pairs in the key order, joined by ", ", then " -> " and its
+// data in angle brackets, as fmt.Sprint writes it. A pair is written
+// key=value, or key~value where the value is a glob or an interval.
+func (r *Router[T]) String() string {
+	var b strings.Builder
+	r.list(nil, false, func(pairs []pair, km *keymap[T]) {
+		if b.Len() > 0 {
+			b.WriteByte('\n')
+		}
+		for i, p := range pairs {
+			if i > 0 {
+				b.WriteString(", ")
 			}
-		}
-	}
-
-	if n.g != nil {
-		gkeys := make([]string, 0, len(n.g))
-		for k := range n.g {
-			gkeys = append(gkeys, k)
-		}
-		sort.Strings(gkeys)
-
-		for _, gk := range gkeys {
-			for _, mv := range n.g[gk] {
-				vsc := make([]string, len(vs))
-				copy(vsc, vs)
-				vsc = append(vsc, n.k+"~"+mv.Fix())
-				if mv.Keymap() != nil {
-					p.walk(mv.Keymap(), vsc, str)
-				}
+			b.WriteString(p.key)
+			if p.matcher {
+				b.WriteByte('~')
+			} else {
+				b.WriteByte('=')
 			}
+			b.WriteString(p.val)
 		}
-	}
-
-	if n.v != nil && n.v[star] != nil {
-		value(star)
-	}
-
-	if n.s != nil {
-		vsc := make([]string, len(vs))
-		copy(vsc, vs)
-		p.walk(n.s, vsc, str)
-	}
+		b.WriteString(" -> <")
+		b.WriteString(fmt.Sprint(km.d))
+		b.WriteByte('>')
+	})
+	return b.String()
 }
 
-// ToJSON returns the internal tree as JSON, with the names that the
-// TypeScript port's toJSON gives: for each node k, its key, v, the node of
-// each of the key's values, g, the matchers' values for the key, s, the
-// skip path, and d, its data. They are written in that order, and the
-// values of a key in the order in which List gives them, so the text
-// depends on the patterns alone. A matcher's value is written as its kind,
-// its fix, which is the pattern's text, its meta and its keymap, the node
-// it leads to.
-func (p *Patrun) ToJSON() string {
-	b, err := json.Marshal(p.top)
-	if err != nil {
-		return "{}"
-	}
-	return string(b)
+// MarshalJSON writes the router as a JSON array of its entries, in the
+// order of List: {"pattern":{...},"data":...} for each. The options are
+// not written.
+func (r *Router[T]) MarshalJSON() ([]byte, error) {
+	entries := []Entry[T]{}
+	r.list(nil, false, func(pairs []pair, km *keymap[T]) {
+		entries = append(entries, Entry[T]{Pattern: patternOf(pairs), Data: km.d})
+	})
+	return json.Marshal(entries)
 }
 
-// MarshalJSON writes a node as ToJSON describes. The fields of a node are
-// not exported, so encoding/json would write none of them by itself.
-func (km *keymap) MarshalJSON() ([]byte, error) {
-	var b bytes.Buffer
-	b.WriteByte('{')
-
-	fields := 0
-	field := func(name string, val any) error {
-		raw, err := json.Marshal(val)
-		if err != nil {
-			return err
-		}
-		if fields > 0 {
-			b.WriteByte(',')
-		}
-		fields++
-		b.WriteString(`"` + name + `":`)
-		b.Write(raw)
+// UnmarshalJSON replaces the patterns of the router with the entries of a
+// JSON array, as MarshalJSON writes them, added in order. The router keeps
+// its options. The JSON null changes nothing.
+//
+// It returns an error if the text is not such an array, if an entry's
+// pattern is null or missing or has the empty string as a key (ErrNilPattern
+// and ErrEmptyKey), if an entry has no data member (ErrNoData), or if the
+// router is nil (ErrNilRouter). The router is then left as it was.
+func (r *Router[T]) UnmarshalJSON(data []byte) error {
+	if r == nil {
+		return fmt.Errorf("patrun: UnmarshalJSON: %w", ErrNilRouter)
+	}
+	if bytes.Equal(bytes.TrimSpace(data), []byte("null")) {
 		return nil
 	}
 
-	if km.v != nil {
-		if err := field("k", km.k); err != nil {
-			return nil, err
-		}
+	var raw []map[string]json.RawMessage
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return fmt.Errorf("patrun: UnmarshalJSON: %w", err)
+	}
 
-		// The values of the key, in the order in which List gives them, as
-		// the TypeScript port writes them.
-		var v bytes.Buffer
-		v.WriteByte('{')
-		for i, val := range listedValues(km.v, 0) {
-			name, err := json.Marshal(val)
-			if err != nil {
-				return nil, err
-			}
-			node, err := json.Marshal(km.v[val])
-			if err != nil {
-				return nil, err
-			}
-			if i > 0 {
-				v.WriteByte(',')
-			}
-			v.Write(name)
-			v.WriteByte(':')
-			v.Write(node)
-		}
-		v.WriteByte('}')
-		if err := field("v", json.RawMessage(v.Bytes())); err != nil {
-			return nil, err
-		}
-		if len(km.g) > 0 {
-			g := make(map[string][]matchValueJSON, len(km.g))
-			for key, mvs := range km.g {
-				for _, mv := range mvs {
-					g[key] = append(g[key], matchValueJSON{mv})
-				}
-			}
-			if err := field("g", g); err != nil {
-				return nil, err
+	next := &Router[T]{gex: r.gex, interval: r.interval, place: r.place}
+
+	for i, entry := range raw {
+		var pattern map[string]string
+		if text, has := entry["pattern"]; has {
+			if err := json.Unmarshal(text, &pattern); err != nil {
+				return fmt.Errorf("patrun: UnmarshalJSON: entry %d: %w", i, err)
 			}
 		}
-	}
-	if km.s != nil {
-		if err := field("s", km.s); err != nil {
-			return nil, err
+		if err := checkPattern(fmt.Sprintf("UnmarshalJSON: entry %d", i), pattern); err != nil {
+			return err
 		}
-	}
-	if km.d != nil {
-		if err := field("d", *km.d); err != nil {
-			return nil, err
+		text, has := entry["data"]
+		if !has {
+			return fmt.Errorf("patrun: UnmarshalJSON: entry %d: %w", i, ErrNoData)
+		}
+		var value T
+		if err := json.Unmarshal(text, &value); err != nil {
+			return fmt.Errorf("patrun: UnmarshalJSON: entry %d: %w", i, err)
+		}
+		if err := next.Add(pattern, value); err != nil {
+			return err
 		}
 	}
 
-	b.WriteByte('}')
-	return b.Bytes(), nil
+	r.top = next.top
+	return nil
 }
 
-// matchValueJSON writes a matcher's value for ToJSON.
-type matchValueJSON struct {
-	mv MatchValue
+// makeGlob returns the glob that a value is, if it is one.
+func makeGlob(fix string) (*gexMatchValue, bool) {
+	if !isGlob(fix) {
+		return nil, false
+	}
+	g, ok := compileGlob(fix)
+	if !ok {
+		return nil, false
+	}
+	return &gexMatchValue{text: fix, g: g}, true
 }
 
-func (j matchValueJSON) MarshalJSON() ([]byte, error) {
-	meta := json.RawMessage("{}")
-	if iv, ok := j.mv.(*intervalMatchValue); ok {
-		raw, err := json.Marshal(iv.meta)
-		if err != nil {
-			return nil, err
+// compileGlob compiles a glob. gex panics for a glob whose regexp is too
+// large to compile, and such a value is an exact value instead.
+func compileGlob(fix string) (g *gex.Gexer, ok bool) {
+	defer func() {
+		if recover() != nil {
+			g, ok = nil, false
 		}
-		meta = raw
-	}
-
-	out := struct {
-		Kind   string          `json:"kind"`
-		Fix    string          `json:"fix"`
-		Meta   json.RawMessage `json:"meta"`
-		Keymap *keymap         `json:"keymap,omitempty"`
-	}{j.mv.Kind(), j.mv.Fix(), meta, j.mv.Keymap()}
-
-	return json.Marshal(out)
+	}()
+	return gex.New(fix), true
 }
 
-// GexMatcher handles glob-expression patterns using the gex library.
-type GexMatcher struct{}
-
-type gexMatchValue struct {
-	fix    string
-	g      *gex.Gexer
-	rank   []float64
-	keymap *keymap
-}
-
-func (m *GexMatcher) Make(key, fix string) (MatchValue, bool) {
-	if isGlob(fix) {
-		g := gex.New(fix)
-		return &gexMatchValue{fix: fix, g: g, rank: globRank(fix)}, true
-	}
-	return nil, false
-}
-
-// isGlob reports whether the gex matcher takes a value. A lone star is not
-// a glob: it is patrun's own value for any value. A glob is compiled to a
+// isGlob reports whether a value is written as a glob. A lone star is not a
+// glob: it is patrun's own value for any value. A glob is compiled to a
 // regexp, which must be valid UTF-8, so a value that is not is an exact
-// value rather than a glob. Otherwise adding it would panic.
+// value rather than a glob.
 func isGlob(fix string) bool {
 	return fix != star && strings.ContainsAny(fix, "*?") && utf8.ValidString(fix)
 }
 
-// ask gives a glob that is only asked for. A glob is the same as another
-// when its text is, so it is not compiled.
-func (m *GexMatcher) ask(key, fix string) (MatchValue, bool) {
-	if isGlob(fix) {
-		return gexAsked(fix), true
-	}
-	return nil, false
+// gexMatchValue is a glob. One that is only asked for, by Get, Remove and
+// List, is not compiled, and has no g.
+type gexMatchValue struct {
+	text string
+	g    *gex.Gexer
 }
 
-// gexAsked is a glob that is asked for, by its text.
-type gexAsked string
-
-func (v gexAsked) Match(val string) bool { return gex.New(string(v)).Match(val) }
-func (v gexAsked) Same(other MatchValue) bool {
-	return other != nil && other.Kind() == "gex" && other.Fix() == string(v)
-}
-func (v gexAsked) Kind() string      { return "gex" }
-func (v gexAsked) Fix() string       { return string(v) }
-func (v gexAsked) Keymap() *keymap   { return nil }
-func (v gexAsked) SetKeymap(*keymap) {}
-
-func (v *gexMatchValue) Match(val string) bool {
-	return v.g.Match(val)
+func (v *gexMatchValue) match(val string) bool {
+	return v.g != nil && v.g.Match(val)
 }
 
-func (v *gexMatchValue) Same(other MatchValue) bool {
-	if other == nil {
-		return false
-	}
-	return other.Kind() == "gex" && other.Fix() == v.fix
+// same reports whether two globs are one: a glob is the same as another
+// when its text is.
+func (v *gexMatchValue) same(other matchValue) bool {
+	o, ok := other.(*gexMatchValue)
+	return ok && o.text == v.text
 }
 
-func (v *gexMatchValue) Kind() string         { return "gex" }
-func (v *gexMatchValue) Fix() string          { return v.fix }
-func (v *gexMatchValue) Keymap() *keymap      { return v.keymap }
-func (v *gexMatchValue) SetKeymap(km *keymap) { v.keymap = km }
+func (v *gexMatchValue) fix() string { return v.text }

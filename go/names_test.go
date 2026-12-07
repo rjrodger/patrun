@@ -1,51 +1,49 @@
 package patrun
 
 import (
+	"encoding/json"
 	"reflect"
 	"testing"
 )
 
-// Router and Entry are the names that the TypeScript port and the
-// definition in spec/ give a Patrun and a ListEntry. Each is an alias, so
-// a value of one is a value of the other, with nothing to convert.
+// Router and Entry are the names that the npm package and the definition
+// in spec/ give a router and an entry: PatrunRouter and PatrunEntry, and
+// Router and Entry. The aliases Patrun and ListEntry are gone. An entry
+// names its pattern Pattern and its data Data, in Go and in JSON.
 func TestNames(t *testing.T) {
-	var r *Router = New()
-	var p *Patrun = r
-	data := "A"
-	p.Add(map[string]string{"a": "1"}, &data)
+	var r *Router[string] = New[string]()
+	mustAdd(t, r, map[string]string{"a": "1"}, "A")
 
-	var entries []Entry = r.List(nil)
-	var listed []ListEntry = entries
-	if len(listed) != 1 || listed[0].Data != "A" || listed[0].Pattern["a"] != "1" {
-		t.Fatalf("expected the one pattern, got %v", listed)
+	var entries []Entry[string] = mustList(t, r, nil)
+	if len(entries) != 1 || entries[0].Data != "A" || entries[0].Pattern["a"] != "1" {
+		t.Fatalf("expected the one pattern, got %v", entries)
 	}
 
-	// One type, by either name.
-	var router interface{} = r
-	if _, ok := router.(*Patrun); !ok {
-		t.Errorf("a *Router is not a *Patrun")
+	made := Entry[string]{Pattern: map[string]string{"a": "1"}, Data: "A"}
+	if !reflect.DeepEqual(entries[0], made) {
+		t.Errorf("expected %v, got %v", made, entries[0])
 	}
-	var list interface{} = entries
-	if _, ok := list.([]ListEntry); !ok {
-		t.Errorf("a []Entry is not a []ListEntry")
+	if got := mustGet(t, r, entries[0].Pattern); got != "A" {
+		t.Errorf("the pattern that List gives holds no data for Get, got %q", got)
 	}
 
-	// An entry names its pattern Pattern, by either name of its type.
-	made := Entry{Pattern: map[string]string{"a": "1"}, Data: "A"}
-	if !reflect.DeepEqual(listed[0], ListEntry(made)) {
-		t.Errorf("expected %v, got %v", made, listed[0])
-	}
-	if res, ok := r.Get(listed[0].Pattern); !ok || *res != "A" {
-		t.Errorf("the pattern that List gives holds no data for Get")
+	b, err := json.Marshal(made)
+	if err != nil || string(b) != `{"pattern":{"a":"1"},"data":"A"}` {
+		t.Errorf("an entry as JSON expected {\"pattern\":{\"a\":\"1\"},\"data\":\"A\"}, got %s, %v", b, err)
 	}
 
-	// A function that takes one takes the other.
-	count := func(r *Router) int { return len(r.List(nil)) }
-	if got := count(New(Options{Gex: true})); got != 0 {
-		t.Errorf("an empty router lists %d", got)
+	// The pattern of an entry is the caller's: a change to it changes
+	// nothing in the router.
+	entries[0].Pattern["a"] = "2"
+	if got := mustGet(t, r, map[string]string{"a": "1"}); got != "A" {
+		t.Errorf("a change to a listed pattern changed the router: Get(a=1) gave %q", got)
 	}
-	first := func(es []Entry) Entry { return es[0] }
-	if e := first(p.List(map[string]string{"a": "1"})); e.Data != "A" {
-		t.Errorf("expected A, got %q", e.Data)
+	if got := datas(mustList(t, r, map[string]string{"a": "1"})); got != "A" {
+		t.Errorf("a change to a listed pattern changed the router: List gave %q", got)
+	}
+	matched := r.Matches(map[string]string{"a": "1"})
+	matched[0].Pattern["b"] = "x"
+	if got := r.Matches(map[string]string{"a": "1"}); len(got[0].Pattern) != 1 {
+		t.Errorf("a change to a matched pattern changed the router: %v", got)
 	}
 }
