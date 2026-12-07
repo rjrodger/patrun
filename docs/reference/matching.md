@@ -28,7 +28,7 @@ A matcher works at every key, or at the keys the router names for it:
 
 | Option | The matcher works at |
 |---|---|
-| left out, or `false` | no key |
+| left out, `null`, `undefined`, or `false` | no key |
 | `true` | every key |
 | an array of keys, such as `['name']` | the keys the array names, and no other |
 | an empty array | no key |

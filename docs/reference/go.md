@@ -30,11 +30,22 @@ if err != nil {
 pm.Find(map[string]string{"a": "1"}) // → "A"
 ```
 
+A `nil` `*Router[T]` reads as an empty router. `Find` and `FindExact` give the zero `T` and `false`, `Get` gives the zero `T`, `false`, and no error, `Collect`, `CollectExact`, `Matches`, `List`, and `ListExact` give `nil`, `Remove` gives `false` and no error, `String` gives the empty string, and `MarshalJSON` gives `[]`. `Add` and `UnmarshalJSON`, which would change it, return an error that wraps `ErrNilRouter`:
+
+```go
+none := (*patrun.Router[string])(nil)
+
+none.Find(map[string]string{"a": "1"})   // → not found
+none.Remove(map[string]string{"a": "1"}) // → false
+err := none.Add(map[string]string{}, "X")
+errors.Is(err, patrun.ErrNilRouter) // → true
+```
+
 The router holds its data by value: `Add` stores a copy of `data` as Go assigns it, and each method gives a copy. A pattern a method gives is a map of its own, so nothing a method returns lets a caller change the router. Where `T` is a pointer, a map, or a slice, the router and the caller share what it refers to. Choose such a `T` to share data on purpose.
 
 ## `func New[T any]() *Router[T]`
 
-Makes an empty router with no options. It cannot fail.
+Makes an empty router with no options. It cannot fail. `New[T]()` is the same as `new(patrun.Router[T])`.
 
 ## `func NewWith[T any](opts Options) (*Router[T], error)`
 
@@ -78,13 +89,13 @@ type Options struct {
 
 | Field | Does |
 |---|---|
-| `Gex` | Turns on the glob matcher at every key. |
-| `GexKeys` | If not empty, turns on the glob matcher at these keys only. |
-| `Interval` | Turns on the interval matcher at every key. |
-| `IntervalKeys` | If not empty, turns on the interval matcher at these keys only. |
+| `Gex` | Turns on the glob matcher at every key, unless `GexKeys` names keys. |
+| `GexKeys` | If not empty, turns on the glob matcher at these keys only, whatever `Gex` is. |
+| `Interval` | Turns on the interval matcher at every key, unless `IntervalKeys` names keys. |
+| `IntervalKeys` | If not empty, turns on the interval matcher at these keys only, whatever `Interval` is. |
 | `Order` | Names the keys that come first in the router's key order, in the order given. Every other key comes after them, in the order of its text. |
 
-At a key where no matcher works, a value such as `a*` or `[1,2]` is an exact value. The matchers and the key order are stated in [How a match is chosen](/reference/matching.html#matchers-and-their-keys).
+At a key where no matcher works, a value such as `a*` or `[1,2]` is an exact value. A glob that is not valid UTF-8, or that is too large for Go's `regexp` package to compile, is an exact value too. The matchers and the key order are stated in [How a match is chosen](/reference/matching.html#matchers-and-their-keys).
 
 ## Methods of `*Router[T]`
 
@@ -93,20 +104,20 @@ At a key where no matcher works, a value such as `a*` or `[1,2]` is an exact val
 | `Add(pattern map[string]string, data T) error` | Stores `data` under `pattern`. Adding a pattern again replaces its data. |
 | `Find(query map[string]string) (T, bool)` | The data of the pattern that best matches, and `true`; or the zero `T` and `false`. Keys no pattern has are ignored. |
 | `FindExact(query map[string]string) (T, bool)` | As `Find`, taking only a pattern that has every key of the query. |
-| `Collect(query map[string]string) []T` | The data of every pattern that matches, in the [order of a list](/reference/matching.html#the-order-of-a-list). |
-| `CollectExact(query map[string]string) []T` | The data of every pattern that matches and has every key of the query, in the order of `Find`. |
-| `Matches(query map[string]string) []Entry[T]` | An entry for every pattern that matches, in the [order of `Matches`](/reference/matching.html#the-order-of-matches), so the first is the one `Find` gives. |
+| `Collect(query map[string]string) []T` | The data of every pattern that matches, in the [order of a list](/reference/matching.html#the-order-of-a-list), or `nil` if none does. |
+| `CollectExact(query map[string]string) []T` | The data of every pattern that matches and has every key of the query, in the order of `Find`, or `nil` if none does. |
+| `Matches(query map[string]string) []Entry[T]` | An entry for every pattern that matches, in the [order of `Matches`](/reference/matching.html#the-order-of-matches), so the first is the one `Find` gives; or `nil` if none matches. |
 | `Get(pattern map[string]string) (T, bool, error)` | The data stored at exactly the pattern, and whether it holds any. |
 | `Remove(pattern map[string]string) (bool, error)` | Clears the data stored at exactly the pattern. Gives `true` if it held data, and `false` if it held none. |
-| `List(part map[string]string) ([]Entry[T], error)` | An entry for every pattern that has every pair of `part`, in the order of a list. A `nil` part lists every pattern. |
-| `ListExact(part map[string]string) ([]Entry[T], error)` | As `List`, giving only the patterns that have no keys other than those of `part`. A `nil` part is the empty map, which gives the empty pattern's entry. |
-| `String() string` | The patterns and their data, one line for each pattern, in the order of a list. It makes a `*Router[T]` an `fmt.Stringer`, so `fmt.Println` prints the patterns. |
-| `MarshalJSON() ([]byte, error)` | The entries of `List(nil)`, as a JSON array. |
-| `UnmarshalJSON(data []byte) error` | Replaces the router's patterns with the entries in `data`, and keeps its options. |
+| `List(part map[string]string) ([]Entry[T], error)` | An entry for every pattern that has every pair of `part`, in the order of a list, or `nil` if there is none. A `nil` or empty part lists every pattern. |
+| `ListExact(part map[string]string) ([]Entry[T], error)` | As `List`, giving only the patterns that have no keys other than those of `part`. A `nil` or empty part gives the empty pattern's entry, if it holds data. |
+| `String() string` | The patterns and their data, one line for each pattern, in the order of a list, in the line format of [`toString`](/reference/javascript.html#tostringformatter). The data is written as `fmt.Sprint` writes it, in angle brackets. It makes a `*Router[T]` an `fmt.Stringer`, so `fmt.Println` prints the patterns. |
+| `MarshalJSON() ([]byte, error)` | The entries of `List(nil)`, as a JSON array, which is `[]` for a router that holds nothing. The options are not written. |
+| `UnmarshalJSON(data []byte) error` | Replaces the router's patterns with the entries in `data`, added in order, and keeps its options. See [JSON](#json). |
 
 `Find`, `FindExact`, `Collect`, `CollectExact`, and `Matches` never fail: nothing matches a `nil` query. A value of `part` is had exactly, or is `"*"` for any value. `Get`, `Remove`, `List`, and `ListExact` have a glob as itself, and an interval by any of its spellings, at a key where that matcher works.
 
-`Remove` also takes out of the router's tree every node that holds no data and leads to none. After a pattern is added and removed, the router is as if the pattern had never been added.
+`Remove` also takes out of the router's tree every node that holds no data and leads to none. After a pattern is added and removed, the router is as if the pattern had never been added, with one exception. An interval is one value however it is written, and its node keeps the spelling it was last added with. If the removed pattern shares that node with a pattern that stays, the node keeps the removed pattern's spelling, and `String` and `List` show it.
 
 ```go
 pm := patrun.New[string]()
@@ -125,6 +136,7 @@ pm.ListExact(map[string]string{"a": "1"})         // → [{"pattern":{"a":"1"},"
 pm.Get(map[string]string{"b": "2"})               // → "B"
 pm.Remove(map[string]string{"b": "2"})            // → true
 pm.Remove(map[string]string{"b": "2"})            // → false
+fmt.Sprintf("%q", pm.String())                    // → " -> <ROOT>\na=1 -> <A>"
 ```
 
 The rules that decide a match are those of [How a match is chosen](/reference/matching.html), and the patterns a method takes are in [What patterns and queries hold](/reference/values.html#in-go).
@@ -147,14 +159,14 @@ One pattern and its data, as `Matches`, `List`, and `ListExact` give them.
 
 | Error | Returned for |
 |---|---|
-| `ErrNilPattern` | a `nil` pattern, given to `Add`, `Get`, or `Remove` |
-| `ErrEmptyKey` | a pattern or a part with the empty string as a key |
-| `ErrNilRouter` | a method called on a `nil` `*Router[T]` that would change it |
-| `ErrEmptyOptionKey` | an `Order`, `GexKeys`, or `IntervalKeys` that names the empty string |
-| `ErrRepeatedOptionKey` | an `Order`, `GexKeys`, or `IntervalKeys` that names a key twice |
-| `ErrNoData` | an entry with no data, given to `UnmarshalJSON` |
+| `ErrNilPattern` | a `nil` pattern, given to `Add`, `Get`, or `Remove`; an entry whose pattern is `null` or missing, given to `UnmarshalJSON` |
+| `ErrEmptyKey` | a pattern or a part with the empty string as a key, given to `Add`, `Get`, `Remove`, `List`, `ListExact`, or `UnmarshalJSON` |
+| `ErrNilRouter` | `Add` or `UnmarshalJSON` called on a `nil` `*Router[T]` |
+| `ErrEmptyOptionKey` | an `Order`, `GexKeys`, or `IntervalKeys` that names the empty string, given to `NewWith` |
+| `ErrRepeatedOptionKey` | an `Order`, `GexKeys`, or `IntervalKeys` that names a key twice, given to `NewWith` |
+| `ErrNoData` | an entry with no `data` member, given to `UnmarshalJSON` |
 
-The text of an error starts with `patrun:` and the method's name, and says what is wrong.
+The text of an error is `patrun: <Method>: ` and then what is wrong, as in `patrun: Add: the pattern must be a map, not nil`.
 
 ```go
 pm := patrun.New[string]()
@@ -168,7 +180,9 @@ pm.List(nil)                       // → []
 
 ## JSON
 
-`json.Marshal` of a `*Router[T]` gives its entries in the order of `List`, as a JSON array of `{"pattern":{...},"data":...}`. That is the JSON that `JSON.stringify` gives for a router of the JavaScript package with the same patterns and data. `json.Unmarshal` into a router replaces its patterns with the entries it reads, and keeps the router's options. If it returns an error, the router is unchanged.
+`json.Marshal` of a `*Router[T]` gives its entries in the order of `List`, as a JSON array of `{"pattern":{...},"data":...}`. The JSON means what `JSON.stringify` gives for a router of the JavaScript package with the same patterns and data, and each reads the other's. The bytes can differ: `encoding/json` writes `<`, `>`, and `&` in a string as `\u003c`, `\u003e`, and `\u0026`, so a pattern with the interval `>5` is written another way.
+
+`json.Unmarshal` into a router replaces its patterns with the entries it reads, added in order, and keeps the router's options. The JSON `null` changes nothing. An entry whose `data` is `null` holds the zero `T`. `UnmarshalJSON` returns an error for text that is not such an array, for an entry with no `data` member, for an entry whose pattern is `null`, missing, or has the empty string as a key, and for a `nil` router. If it returns an error, the router is unchanged.
 
 ```go
 pm := patrun.New[string]()
@@ -182,6 +196,10 @@ string(text) // → [{"pattern":{"a":"1"},"data":"A"}]
 
 copied := patrun.New[string]()
 json.Unmarshal(text, copied)             // → <nil>
+copied.Find(map[string]string{"a": "1"}) // → "A"
+
+err = json.Unmarshal([]byte(`[{"pattern":{"b":"2"}}]`), copied)
+errors.Is(err, patrun.ErrNoData)         // → true
 copied.Find(map[string]string{"a": "1"}) // → "A"
 ```
 
@@ -202,6 +220,7 @@ A router has no lock. `Find`, `FindExact`, `Collect`, `CollectExact`, `Matches`,
 | `gex: ['name']`, `interval: ['size']` | `GexKeys`, `IntervalKeys` |
 | `toString`, and `console.log` | `String`, and `fmt.Println` |
 | `toTree` | none |
-| `JSON.stringify(router)` | `json.Marshal(router)` |
+| `JSON.stringify(router)` | `json.Marshal(router)`, the same JSON, though `<`, `>`, and `&` are written as escapes |
+| A message names the method in lower case, as `patrun: add:` | A message names the method as Go spells it, as `patrun: Add:` |
 
 The answers are the same: a router of each, given the same patterns, gives the same data for the same query. Go orders keys as Go compares strings, which for UTF-8 is by code point, as JavaScript's order is.

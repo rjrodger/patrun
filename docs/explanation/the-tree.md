@@ -31,6 +31,6 @@ An exact value is found in a node's branches by a lookup. A glob or an interval 
 
 ## Removing a pattern
 
-`remove` clears a pattern's data, and then takes out every node that holds no data and leads to none. What is left is the tree the router would have built had the pattern never been added.
+`remove` clears a pattern's data, and then takes out every node that holds no data and leads to none. What is left is the tree the router would have built had the pattern never been added. The one difference is in the spelling of an interval, which is one value however it is written: a node that a pattern still uses keeps the spelling it was last added with, even if that was the removed pattern's.
 
 A tree that kept the empty nodes would still give the right answers, since a node with no data is never an answer. It would cost in two ways. A program that adds and removes patterns as it runs, such as one that registers a handler for each connection, would hold a node for every pattern it ever had, and its memory would grow for as long as it ran. And the tree would depend on the router's history as well as its patterns, so two routers that hold the same patterns could print different trees. With the empty nodes taken out, a router's tree depends on its patterns alone, as its answers do.

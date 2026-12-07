@@ -3,7 +3,7 @@ title: JavaScript API
 description: The patrun function, its options, and every method of a router, in JavaScript.
 order: 3
 ---
-The package exports one function, `patrun`, which makes a router. Load it with `require('patrun')`, or `import patrun from 'patrun'`. The types are in [TypeScript types](/reference/typescript.html).
+The package exports one function, `patrun`, which makes a router, and nothing else: the glob library it uses inside is not exported. Load it with `require('patrun')`, or `import patrun from 'patrun'`. The types are in [TypeScript types](/reference/typescript.html).
 
 ## `patrun(options?)`
 
@@ -17,12 +17,12 @@ Makes a router. The function is also exported by name as `Patrun`, and both can 
 | `interval` | `true`, `false`, or an array of keys | Turns on the interval matcher: at every key with `true`, or at the keys the array names. |
 | `order` | an array of keys | Names the keys that come first in the router's key order, in the order given. |
 
-An array of keys holds strings that are not empty, none of them twice. An empty array names no key. Every other key comes after the keys of `order`, in the order of its text. The matchers, the keys they work at, and the key order are stated in [How a match is chosen](/reference/matching.html#matchers-and-their-keys).
+An array of keys holds strings that are not empty, none of them twice. An empty array names no key, so `gex: []` turns the glob matcher on at no key. An option whose value is `null` or `undefined` is not given, and has its default: no matcher, and no keys named first. Every other key comes after the keys of `order`, in the order of its text. The matchers, the keys they work at, and the key order are stated in [How a match is chosen](/reference/matching.html#matchers-and-their-keys).
 
 `patrun` throws a `TypeError`:
 
 - for an option it does not know, with the option's name in the message;
-- for a value of `gex`, `interval`, or `order` that is not one of the values above;
+- for a value of `gex`, `interval`, or `order` that is not one of the values above, or an array that names a key twice or names the empty string;
 - for a function, which is not a map of options;
 - for anything that is not a map, `null`, or `undefined`.
 
@@ -36,6 +36,7 @@ Patrun({ gexx: true }) // throws TypeError
 Patrun({ gex: ['name', 'name'] }) // throws TypeError
 Patrun({ order: 'name' }) // throws TypeError
 Patrun(() => {}) // throws TypeError
+Patrun({ gex: null, order: undefined }).add({ a: 'x*' }, 'X').find({ a: 'xy' }) // → null
 ```
 
 `router instanceof Patrun` is `true` for every router, and so is `router instanceof patrun`, since the default export is the same function. A method works when it is taken off its router: `queries.map(router.find)` finds each query. Each method calls the router's own code, so replacing `router.find` on a router changes no other method.
@@ -117,7 +118,7 @@ Gives the data stored at exactly `pattern`, or `null` if it holds none. The data
 
 Clears the data stored at exactly `pattern`. Gives `true` if the pattern held data, and `false` if it held none. A pattern is had as `get` has it.
 
-`remove` also takes out of the router's tree every node that holds no data and leads to none. After a pattern is added and removed, the router is as if the pattern had never been added: `toTree` gives the same text, and every method gives the same answers.
+`remove` also takes out of the router's tree every node that holds no data and leads to none. After a pattern is added and removed, the router is as if the pattern had never been added: `toTree` gives the same text, and every method gives the same answers. There is one exception. An interval is one value however it is written, and its node keeps the spelling it was last added with. If the removed pattern shares that node with a pattern that stays, the node keeps the removed pattern's spelling.
 
 `remove` throws a `TypeError` for a pattern `add` would refuse, and changes nothing.
 
@@ -132,6 +133,18 @@ pm.remove({ a: 1, b: 2 }) // → true
 pm.remove({ a: 1, b: 2 }) // → false
 pm.toTree() === before // → true
 pm.remove({ a: null }) // throws TypeError
+```
+
+Here the interval `[1,2]` is added again as `1..2` by a longer pattern, and keeps that spelling once the longer pattern is removed:
+
+```js
+const patrun = require('patrun')
+
+const pm = patrun({ interval: true }).add({ a: '[1,2]' }, 'X')
+
+pm.add({ a: '1..2', b: 1 }, 'Y')
+pm.remove({ a: '1..2', b: 1 }) // → true
+pm.toString() // → 'a~1..2 -> <X>'
 ```
 
 ## `.list(part?)`
@@ -165,7 +178,7 @@ pm.listExact() // → [{ pattern: {}, data: 'ROOT' }]
 
 ## `.toString(formatter?)`
 
-Gives the patterns and their data as text, one line for each pattern, in the [order of a list](/reference/matching.html#the-order-of-a-list). A line is the pattern's pairs, in the router's key order and separated by `, `, then ` -> `, then the data. A pair is `key=value`, or `key~value` for a glob or an interval.
+Gives the patterns and their data as text, one line for each pattern, in the [order of a list](/reference/matching.html#the-order-of-a-list). A line is the pattern's pairs, in the router's key order and separated by `, `, then ` -> `, then the data. A pair is `key=value`, or `key~value` where a matcher reads the value as a glob or an interval. The star is `key=*`. The empty pattern has no pairs, so its line starts with the space before `->`.
 
 `formatter(data)` gives the text of each piece of data. Without one, the text of the data is written in angle brackets. The default never throws: data that has no text, such as a symbol or an object with no prototype, is still written.
 
@@ -177,13 +190,14 @@ const patrun = require('patrun')
 const pm = patrun().add({ a: 10 }, 'TEN').add({ a: 9 }, 'NINE')
 
 pm.toString() // → 'a=9 -> <NINE>\na=10 -> <TEN>'
+patrun({ gex: true }).add({}, 'R').add({ a: 'x*' }, 'G').add({ a: '*' }, 'S').toString() // → ' -> <R>\na~x* -> <G>\na=* -> <S>'
 pm.toString((data) => data.toLowerCase()) // → 'a=9 -> nine\na=10 -> ten'
 pm.toString(true) // throws TypeError
 ```
 
 ## `.toTree(formatter?)`
 
-Gives the router's tree as text, for a person to read. It shows each key of the tree with its values below it, indented, the data at the node where a pattern's keys run out, and the skip paths, which pass over a key. The layout of the text is not part of the API. `formatter` is as for `toString`.
+Gives the router's tree as text, for a person to read. It shows each key of the tree with its values below it, indented: the exact values, then the globs and intervals, then the star. It shows the data at the node where a pattern's keys run out, and the skip paths, which pass over a key. The layout of the text is not part of the API. `formatter` is as for `toString`.
 
 How the tree is built is in [How the tree finds a match](/explanation/the-tree.html).
 
@@ -224,4 +238,4 @@ util.inspect(pm) // → 'a=1 -> <A>'
 
 ## Errors
 
-Every error the package throws is a `TypeError`. Its message starts with `patrun:`, names the method or the option, and says what is wrong and what was given in its place.
+Every error the package throws is a `TypeError`. A method's message is `patrun: <method>: <what is wrong>, not <what it got>`, as in `patrun: add: the data must be given (use remove to clear a pattern), not undefined`. The messages of `patrun` itself name no method, as in `patrun: the options are gex, interval and order, not "gexx"`.

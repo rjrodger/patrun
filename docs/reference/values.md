@@ -28,7 +28,7 @@ A pattern is refused when it is not a map, or when it has a key that is the empt
 | `find`, `findExact` | gives `null` |
 | `collect`, `collectExact`, `matches` | gives `[]` |
 
-`list()`, `list(null)`, and `list(undefined)` list every pattern. `listExact()` is `listExact({})`. A key of a query whose value a pattern could not have is passed over, as a key the query does not have.
+`list()`, `list(null)`, and `list(undefined)` list every pattern. `listExact()` and `listExact(null)` are `listExact({})`, which gives the empty pattern's entry. A key of a query whose value a pattern could not have is passed over, as a key the query does not have.
 
 ```js
 const patrun = require('patrun')
