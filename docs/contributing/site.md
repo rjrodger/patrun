@@ -60,7 +60,8 @@ checkout:
 
 - `EXPR // → VALUE` asserts that `EXPR` gives `VALUE`, and `// → VALUE`
   on a line of its own asserts it of the statement before it. Text after two
-  spaces is a note for the reader.
+  spaces is a note for the reader, unless the spaces are inside a quoted
+  string, where they are part of the value.
 - `// throws TypeError` asserts that the statement throws that error.
   Nothing in the Go module panics, so a Go fence that says `// throws`
   or `// panics` fails the test.

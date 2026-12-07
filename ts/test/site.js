@@ -524,9 +524,22 @@ function assertions(lines) {
   return out
 }
 
-// The value an assertion names, without the note after two spaces.
+// The value an assertion names, without the note after two spaces. Two
+// spaces inside a quoted string are part of the value.
 function want(text) {
-  return text.split(/\s{2,}/)[0].trim()
+  let quote = null
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]
+    if (quote) {
+      if (c === '\\') i++
+      else if (c === quote) quote = null
+    } else if (c === "'" || c === '"' || c === '`') {
+      quote = c
+    } else if (/\s/.test(c) && /\s/.test(text[i + 1] || '')) {
+      return text.slice(0, i).trim()
+    }
+  }
+  return text.trim()
 }
 
 test('the site builds and its links hold', () => {
