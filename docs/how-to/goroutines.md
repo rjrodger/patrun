@@ -13,14 +13,14 @@ pm := patrun.New[string]()
 var mu sync.RWMutex
 
 mu.Lock()
-err := pm.Add(map[string]string{"a": "1"}, "A")
+err := pm.Add(map[string]any{"a": 1}, "A")
 mu.Unlock()
 if err != nil {
 	panic(err)
 }
 
 mu.RLock()
-data, ok := pm.Find(map[string]string{"a": "1"})
+data, ok := pm.Find(map[string]any{"a": 1})
 mu.RUnlock()
 
 data // → A

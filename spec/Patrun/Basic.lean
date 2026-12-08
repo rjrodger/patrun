@@ -2,8 +2,9 @@
 # The definition
 
 What a patrun router answers, for patterns whose values are exact
-strings or the star, which takes any value. The matchers that a router
-can be given besides, globs and intervals, are outside it.
+values or the star, which takes any value. A value is a string, a
+number or a boolean. The matchers that a router can be given besides,
+globs and intervals, are outside it.
 
 The definition says what the right answer is, as relations over the
 table of patterns that hold data, and not how to compute it. A router
@@ -20,14 +21,60 @@ namespace Patrun
 /-- A key. Both ports hold keys as strings. -/
 abbrev Key := String
 
-/-- A value. The TypeScript port converts a pattern's values to strings
-when it stores them, and the Go port takes strings. -/
-abbrev Value := String
+/-- A value: a string, a number or a boolean. Here a string is a
+`text`, so as not to be confused with Lean's `String` that it holds. A
+value is the same as another only when both have the same type and are
+equal in it: the number `1` is not the text `"1"`, and `true` is not the
+text `"true"`.
 
-/-- The star: the pattern value that takes any value. A pair with it asks
-only that the query has a value for the key. No pattern can ask for the
-star's own text as an exact value. -/
-def star : Value := "*"
+A number is a rational. Both ports hold a number as an IEEE-754 double,
+and every finite double is a rational, so every number of a port is a
+number here, and two of them are equal, or come in an order, exactly
+when their rationals are or do. `1` and `1.0` are one number, and so
+are `0` and `-0`, which is `0`. NaN and the infinities are not values.
+
+The npm port takes a JavaScript string, number or boolean for a value,
+in a pattern and in a query. The Go port takes a pattern and a query as
+a `map[string]any`, whose values are a `string`, a `bool` or one of Go's
+number types, and holds a number as a `float64`. An integer that a
+`float64` cannot hold exactly is not a value there. Neither port takes
+anything else as a value, nor converts one type of value to another. -/
+inductive Value where
+  /-- A string. -/
+  | text (s : String)
+  /-- A number. -/
+  | number (n : Rat)
+  /-- A boolean. -/
+  | boolean (b : Bool)
+  deriving DecidableEq, Repr, Inhabited
+
+/-! A value is written in Lean as what it is. A string literal is a
+text, `true` and `false` are booleans, and a numeral or a decimal such
+as `1.5` is a number, by the coercions and literals below. So a pattern
+can be written `[("status", "open"), ("n", 1), ("live", true)]`. A
+negative number is written with its constructor, as `.number (-3)`. Each
+gives the constructor itself, so `decide` works on what is written. -/
+
+/-- A string is a text value. -/
+instance : Coe String Value := ⟨Value.text⟩
+
+/-- A boolean is a boolean value. -/
+instance : Coe Bool Value := ⟨Value.boolean⟩
+
+/-- A numeral is a number value. -/
+instance (n : Nat) : OfNat Value n := ⟨Value.number n⟩
+
+/-- A decimal, such as `1.5` or `1e3`, is a number value, exactly: the
+mantissa over the power of ten, in lowest terms. It is `Rat`'s own
+reading of a decimal, written so that `decide` can unfold it. -/
+instance : OfScientific Value :=
+  ⟨fun m s e => Value.number (if s then mkRat m (10 ^ e) else ((m * 10 ^ e : Nat) : Rat))⟩
+
+/-- The star: the pattern value that takes any value, of any type. It is
+the text `*`, and only the text: no number or boolean is the star. A
+pair with it asks only that the query has a value for the key. No
+pattern can ask for the star's own text as an exact value. -/
+def star : Value := .text "*"
 
 /-- A pattern: key/value pairs. -/
 abbrev Pattern := List (Key × Value)
@@ -102,8 +149,8 @@ abbrev Query := Key → Option Value
 
 /-- A pattern matches a query when the query has a value for the key
 of every pair of the pattern, and that value is the pair's unless the
-pair's is the star. So a star matches any value, the empty string too,
-but not a query with no value for the key. Keys of the query that the
+pair's is the star. So a star matches any value, of any type, the empty
+text too, but not a query with no value for the key. Keys of the query that the
 pattern lacks make no difference. -/
 def Matches (p : Pattern) (q : Query) : Prop :=
   ∀ kv ∈ p, ∃ v, q kv.1 = some v ∧ (kv.2 = star ∨ kv.2 = v)
@@ -201,26 +248,40 @@ with no pairs. -/
 def Pattern.Contains (p part : Pattern) : Prop :=
   ∀ kv ∈ part, if kv.2 = star then kv.1 ∈ p.keys else kv ∈ p
 
-/-- A whole number: a value written in digits, with no leading zero. -/
-def isWhole (v : Value) : Bool :=
-  !v.isEmpty && v.all Char.isDigit && (v == "0" || v.front != '0')
+/-- When one value comes before another among the values of one key in
+`list`: numbers first, ascending as numbers; then `false`, then `true`;
+then texts, in the order of `String`, which is that of their code
+points; and the star last, as it ranks. A text of digits is a text:
+`"10"` comes before `"2"`, and both come after every number and
+boolean. -/
+def Value.ListLt : Value → Value → Prop
+  | .number m, .number n => m < n
+  | .number _, .boolean _ => True
+  | .number _, .text _ => True
+  | .boolean _, .number _ => False
+  | .boolean a, .boolean b => a = false ∧ b = true
+  | .boolean _, .text _ => True
+  | .text _, .number _ => False
+  | .text _, .boolean _ => False
+  | .text s, .text t => Value.text s ≠ star ∧ (Value.text t = star ∨ s < t)
 
-/-- Where a value comes among the values of one key in `list`: whole
-numbers first, in numeric order, then the other values as text, and the
-star last, as it ranks. Of two whole numbers the shorter is the smaller,
-and two of one length compare as text, so a whole number is placed by
-its length, written as that many marks, and then by its text. -/
-def valueKey (v : Value) : List String :=
-  if v = star then ["2", "", v]
-  else if isWhole v then ["0", "".pushn '0' v.length, v]
-  else ["1", "", v]
+/-- Where a pair comes in `list`: the label of its key, and then its
+value. One place comes before another when its label does, or, with the
+same label, when its value does, as `Value.ListLt` says. -/
+structure Place where
+  label : String
+  value : Value
+  deriving DecidableEq
+
+instance : LT Place :=
+  ⟨fun a b => a.label < b.label ∨ (a.label = b.label ∧ a.value.ListLt b.value)⟩
 
 /-- The order of `list`: pair by pair, by key in the key order and then
-by value as `valueKey` places it, where a pattern whose pairs begin
-another's comes first. As each pattern is canonical, comparing its pairs
-laid end to end, each key as its label, gives that order. -/
-def Pattern.listKey (o : KeyOrder) (p : Pattern) : List String :=
-  p.flatMap (fun kv => o.label kv.1 :: valueKey kv.2)
+by value as `Value.ListLt` places it, where a pattern whose pairs begin
+another's comes first. As each pattern is canonical, comparing the
+places of its pairs in turn gives that order. -/
+def Pattern.listKey (o : KeyOrder) (p : Pattern) : List Place :=
+  p.map (fun kv => ⟨o.label kv.1, kv.2⟩)
 
 /-- What list answers for a partial pattern: every canonical pattern
 that holds data and contains it, with its data, in the order of

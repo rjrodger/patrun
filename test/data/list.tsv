@@ -5,200 +5,209 @@
 # For list, the answer is a JSON array of {"pattern":{...},"data":"..."}.
 
 # Basic list
-add	{"a":"1"}	A1
-add	{"a":"2"}	A2
-list	{}	[{"pattern":{"a":"1"},"data":"A1"},{"pattern":{"a":"2"},"data":"A2"}]
+add	{"a":1}	A1
+add	{"a":2}	A2
+list	{}	[{"pattern":{"a":1},"data":"A1"},{"pattern":{"a":2},"data":"A2"}]
 clear
 
 # List with filter
-add	{"a":"1"}	A1
-add	{"a":"2"}	A2
-add	{"b":"1"}	B1
-list	{"a":"1"}	[{"pattern":{"a":"1"},"data":"A1"}]
+add	{"a":1}	A1
+add	{"a":2}	A2
+add	{"b":1}	B1
+list	{"a":1}	[{"pattern":{"a":1},"data":"A1"}]
 clear
 
 # List multi-key
-add	{"a":"1","b":"1"}	AB11
-add	{"a":"1","b":"2"}	AB12
-add	{"a":"2","b":"1"}	AB21
-list	{"a":"1"}	[{"pattern":{"a":"1","b":"1"},"data":"AB11"},{"pattern":{"a":"1","b":"2"},"data":"AB12"}]
+add	{"a":1,"b":1}	AB11
+add	{"a":1,"b":2}	AB12
+add	{"a":2,"b":1}	AB21
+list	{"a":1}	[{"pattern":{"a":1,"b":1},"data":"AB11"},{"pattern":{"a":1,"b":2},"data":"AB12"}]
 clear
 
 # List with root data
 add	{}	ROOT
-add	{"a":"1"}	A1
-list	{}	[{"pattern":{},"data":"ROOT"},{"pattern":{"a":"1"},"data":"A1"}]
+add	{"a":1}	A1
+list	{}	[{"pattern":{},"data":"ROOT"},{"pattern":{"a":1},"data":"A1"}]
 clear
 
 # List all empty filter
-add	{"a":"1","b":"1"}	AB11
-list	{}	[{"pattern":{"a":"1","b":"1"},"data":"AB11"}]
+add	{"a":1,"b":1}	AB11
+list	{}	[{"pattern":{"a":1,"b":1},"data":"AB11"}]
 clear
 
 # The empty pattern has no pairs, so only a partial pattern with none lists it
 add	{}	ROOT
-add	{"a":"1"}	A1
-add	{"a":"1","b":"2"}	A1B2
-list	{"a":"1"}	[{"pattern":{"a":"1"},"data":"A1"},{"pattern":{"a":"1","b":"2"},"data":"A1B2"}]
-list	{"a":"*"}	[{"pattern":{"a":"1"},"data":"A1"},{"pattern":{"a":"1","b":"2"},"data":"A1B2"}]
-list	{"b":"2"}	[{"pattern":{"a":"1","b":"2"},"data":"A1B2"}]
-list	{"c":"3"}	[]
-list	{}	[{"pattern":{},"data":"ROOT"},{"pattern":{"a":"1"},"data":"A1"},{"pattern":{"a":"1","b":"2"},"data":"A1B2"}]
+add	{"a":1}	A1
+add	{"a":1,"b":2}	A1B2
+list	{"a":1}	[{"pattern":{"a":1},"data":"A1"},{"pattern":{"a":1,"b":2},"data":"A1B2"}]
+list	{"a":"*"}	[{"pattern":{"a":1},"data":"A1"},{"pattern":{"a":1,"b":2},"data":"A1B2"}]
+list	{"b":2}	[{"pattern":{"a":1,"b":2},"data":"A1B2"}]
+list	{"c":3}	[]
+list	{}	[{"pattern":{},"data":"ROOT"},{"pattern":{"a":1},"data":"A1"},{"pattern":{"a":1,"b":2},"data":"A1B2"}]
 clear
 
-# The values of a key: whole numbers first, in numeric order, then the
-# other values as text, then the star
+# The values of a key by type: the numbers first, in numeric order, then
+# false and true, then the strings, by code point, and the star last. A
+# string of digits is a string: "10" comes before "2"
 add	{"a":"y"}	Y
-add	{"a":"10"}	TEN
+add	{"a":10}	TEN
 add	{"a":"*"}	STAR
+add	{"a":true}	TRUE
 add	{"a":"x"}	X
-add	{"a":"9"}	NINE
-add	{"a":"100"}	HUNDRED
+add	{"a":9}	NINE
+add	{"a":"2"}	TWO-TEXT
+add	{"a":100}	HUNDRED
 add	{"a":"07"}	ZERO-SEVEN
-add	{"a":"-1"}	MINUS-ONE
-add	{"a":"0"}	ZERO
-add	{"a":"1.5"}	ONE-AND-A-HALF
+add	{"a":-1}	MINUS-ONE
+add	{"a":false}	FALSE
+add	{"a":0}	ZERO
+add	{"a":"10"}	TEN-TEXT
+add	{"a":1.5}	ONE-AND-A-HALF
 add	{"a":""}	EMPTY
-list	{}	[{"pattern":{"a":"0"},"data":"ZERO"},{"pattern":{"a":"9"},"data":"NINE"},{"pattern":{"a":"10"},"data":"TEN"},{"pattern":{"a":"100"},"data":"HUNDRED"},{"pattern":{"a":""},"data":"EMPTY"},{"pattern":{"a":"-1"},"data":"MINUS-ONE"},{"pattern":{"a":"07"},"data":"ZERO-SEVEN"},{"pattern":{"a":"1.5"},"data":"ONE-AND-A-HALF"},{"pattern":{"a":"x"},"data":"X"},{"pattern":{"a":"y"},"data":"Y"},{"pattern":{"a":"*"},"data":"STAR"}]
+list	{}	[{"pattern":{"a":-1},"data":"MINUS-ONE"},{"pattern":{"a":0},"data":"ZERO"},{"pattern":{"a":1.5},"data":"ONE-AND-A-HALF"},{"pattern":{"a":9},"data":"NINE"},{"pattern":{"a":10},"data":"TEN"},{"pattern":{"a":100},"data":"HUNDRED"},{"pattern":{"a":false},"data":"FALSE"},{"pattern":{"a":true},"data":"TRUE"},{"pattern":{"a":""},"data":"EMPTY"},{"pattern":{"a":"07"},"data":"ZERO-SEVEN"},{"pattern":{"a":"10"},"data":"TEN-TEXT"},{"pattern":{"a":"2"},"data":"TWO-TEXT"},{"pattern":{"a":"x"},"data":"X"},{"pattern":{"a":"y"},"data":"Y"},{"pattern":{"a":"*"},"data":"STAR"}]
 clear
 
 # The same values added in another order are listed in the same order
-add	{"a":"0"}	ZERO
+add	{"a":0}	ZERO
 add	{"a":""}	EMPTY
-add	{"a":"100"}	HUNDRED
+add	{"a":"10"}	TEN-TEXT
+add	{"a":100}	HUNDRED
+add	{"a":false}	FALSE
 add	{"a":"x"}	X
-add	{"a":"1.5"}	ONE-AND-A-HALF
+add	{"a":1.5}	ONE-AND-A-HALF
 add	{"a":"*"}	STAR
-add	{"a":"9"}	NINE
-add	{"a":"-1"}	MINUS-ONE
+add	{"a":9}	NINE
+add	{"a":-1}	MINUS-ONE
 add	{"a":"y"}	Y
+add	{"a":true}	TRUE
 add	{"a":"07"}	ZERO-SEVEN
-add	{"a":"10"}	TEN
-list	{}	[{"pattern":{"a":"0"},"data":"ZERO"},{"pattern":{"a":"9"},"data":"NINE"},{"pattern":{"a":"10"},"data":"TEN"},{"pattern":{"a":"100"},"data":"HUNDRED"},{"pattern":{"a":""},"data":"EMPTY"},{"pattern":{"a":"-1"},"data":"MINUS-ONE"},{"pattern":{"a":"07"},"data":"ZERO-SEVEN"},{"pattern":{"a":"1.5"},"data":"ONE-AND-A-HALF"},{"pattern":{"a":"x"},"data":"X"},{"pattern":{"a":"y"},"data":"Y"},{"pattern":{"a":"*"},"data":"STAR"}]
+add	{"a":"2"}	TWO-TEXT
+add	{"a":10}	TEN
+list	{}	[{"pattern":{"a":-1},"data":"MINUS-ONE"},{"pattern":{"a":0},"data":"ZERO"},{"pattern":{"a":1.5},"data":"ONE-AND-A-HALF"},{"pattern":{"a":9},"data":"NINE"},{"pattern":{"a":10},"data":"TEN"},{"pattern":{"a":100},"data":"HUNDRED"},{"pattern":{"a":false},"data":"FALSE"},{"pattern":{"a":true},"data":"TRUE"},{"pattern":{"a":""},"data":"EMPTY"},{"pattern":{"a":"07"},"data":"ZERO-SEVEN"},{"pattern":{"a":"10"},"data":"TEN-TEXT"},{"pattern":{"a":"2"},"data":"TWO-TEXT"},{"pattern":{"a":"x"},"data":"X"},{"pattern":{"a":"y"},"data":"Y"},{"pattern":{"a":"*"},"data":"STAR"}]
 clear
 
 # Each key's values are in that order, and a pattern comes before those
 # that begin with its pairs
-add	{"a":"2","b":"10"}	A2-B10
-add	{"a":"10"}	A10
-add	{"a":"2","b":"9"}	A2-B9
-add	{"b":"3"}	B3
-add	{"a":"2"}	A2
-list	{}	[{"pattern":{"a":"2"},"data":"A2"},{"pattern":{"a":"2","b":"9"},"data":"A2-B9"},{"pattern":{"a":"2","b":"10"},"data":"A2-B10"},{"pattern":{"a":"10"},"data":"A10"},{"pattern":{"b":"3"},"data":"B3"}]
+add	{"a":2,"b":10}	A2-B10
+add	{"a":10}	A10
+add	{"a":2,"b":9}	A2-B9
+add	{"b":3}	B3
+add	{"a":2}	A2
+list	{}	[{"pattern":{"a":2},"data":"A2"},{"pattern":{"a":2,"b":9},"data":"A2-B9"},{"pattern":{"a":2,"b":10},"data":"A2-B10"},{"pattern":{"a":10},"data":"A10"},{"pattern":{"b":3},"data":"B3"}]
 clear
 
 # A value of the partial pattern is had exactly, or is the star: it is no glob
 add	{"a":"x1"}	AX1
 add	{"a":"x*"}	AXSTAR
-add	{"a":"1"}	A1
+add	{"a":1}	A1
 list	{"a":"x*"}	[{"pattern":{"a":"x*"},"data":"AXSTAR"}]
 list	{"a":"x?"}	[]
-list	{"a":"*"}	[{"pattern":{"a":"1"},"data":"A1"},{"pattern":{"a":"x*"},"data":"AXSTAR"},{"pattern":{"a":"x1"},"data":"AX1"}]
+list	{"a":"*"}	[{"pattern":{"a":1},"data":"A1"},{"pattern":{"a":"x*"},"data":"AXSTAR"},{"pattern":{"a":"x1"},"data":"AX1"}]
 clear
 
 # A key is gone through from its first value, whatever came before it,
 # and a key that was left for one of its values is taken up again where
 # it was left, the star still to come
-add	{"a":"1","b":"1"}	A1B1
-add	{"a":"1","b":"2"}	A1B2
-add	{"a":"2","b":"1"}	A2B1
-add	{"a":"2","b":"2"}	A2B2
-add	{"a":"*","b":"1"}	ASB1
+add	{"a":1,"b":1}	A1B1
+add	{"a":1,"b":2}	A1B2
+add	{"a":2,"b":1}	A2B1
+add	{"a":2,"b":2}	A2B2
+add	{"a":"*","b":1}	ASB1
 add	{"a":"*","b":"*"}	ASBS
-add	{"a":"3"}	A3
-add	{"b":"2","c":"1"}	B2C1
-list	{}	[{"pattern":{"a":"1","b":"1"},"data":"A1B1"},{"pattern":{"a":"1","b":"2"},"data":"A1B2"},{"pattern":{"a":"2","b":"1"},"data":"A2B1"},{"pattern":{"a":"2","b":"2"},"data":"A2B2"},{"pattern":{"a":"3"},"data":"A3"},{"pattern":{"a":"*","b":"1"},"data":"ASB1"},{"pattern":{"a":"*","b":"*"},"data":"ASBS"},{"pattern":{"b":"2","c":"1"},"data":"B2C1"}]
-list	{"b":"2"}	[{"pattern":{"a":"1","b":"2"},"data":"A1B2"},{"pattern":{"a":"2","b":"2"},"data":"A2B2"},{"pattern":{"b":"2","c":"1"},"data":"B2C1"}]
-list	{"b":"*"}	[{"pattern":{"a":"1","b":"1"},"data":"A1B1"},{"pattern":{"a":"1","b":"2"},"data":"A1B2"},{"pattern":{"a":"2","b":"1"},"data":"A2B1"},{"pattern":{"a":"2","b":"2"},"data":"A2B2"},{"pattern":{"a":"*","b":"1"},"data":"ASB1"},{"pattern":{"a":"*","b":"*"},"data":"ASBS"},{"pattern":{"b":"2","c":"1"},"data":"B2C1"}]
-list	{"a":"*","b":"1"}	[{"pattern":{"a":"1","b":"1"},"data":"A1B1"},{"pattern":{"a":"2","b":"1"},"data":"A2B1"},{"pattern":{"a":"*","b":"1"},"data":"ASB1"}]
-list	{"a":"2"}	[{"pattern":{"a":"2","b":"1"},"data":"A2B1"},{"pattern":{"a":"2","b":"2"},"data":"A2B2"}]
-list	{"c":"1"}	[{"pattern":{"b":"2","c":"1"},"data":"B2C1"}]
-list	{"a":"*","b":"*"}	[{"pattern":{"a":"1","b":"1"},"data":"A1B1"},{"pattern":{"a":"1","b":"2"},"data":"A1B2"},{"pattern":{"a":"2","b":"1"},"data":"A2B1"},{"pattern":{"a":"2","b":"2"},"data":"A2B2"},{"pattern":{"a":"*","b":"1"},"data":"ASB1"},{"pattern":{"a":"*","b":"*"},"data":"ASBS"}]
+add	{"a":3}	A3
+add	{"b":2,"c":1}	B2C1
+list	{}	[{"pattern":{"a":1,"b":1},"data":"A1B1"},{"pattern":{"a":1,"b":2},"data":"A1B2"},{"pattern":{"a":2,"b":1},"data":"A2B1"},{"pattern":{"a":2,"b":2},"data":"A2B2"},{"pattern":{"a":3},"data":"A3"},{"pattern":{"a":"*","b":1},"data":"ASB1"},{"pattern":{"a":"*","b":"*"},"data":"ASBS"},{"pattern":{"b":2,"c":1},"data":"B2C1"}]
+list	{"b":2}	[{"pattern":{"a":1,"b":2},"data":"A1B2"},{"pattern":{"a":2,"b":2},"data":"A2B2"},{"pattern":{"b":2,"c":1},"data":"B2C1"}]
+list	{"b":"*"}	[{"pattern":{"a":1,"b":1},"data":"A1B1"},{"pattern":{"a":1,"b":2},"data":"A1B2"},{"pattern":{"a":2,"b":1},"data":"A2B1"},{"pattern":{"a":2,"b":2},"data":"A2B2"},{"pattern":{"a":"*","b":1},"data":"ASB1"},{"pattern":{"a":"*","b":"*"},"data":"ASBS"},{"pattern":{"b":2,"c":1},"data":"B2C1"}]
+list	{"a":"*","b":1}	[{"pattern":{"a":1,"b":1},"data":"A1B1"},{"pattern":{"a":2,"b":1},"data":"A2B1"},{"pattern":{"a":"*","b":1},"data":"ASB1"}]
+list	{"a":2}	[{"pattern":{"a":2,"b":1},"data":"A2B1"},{"pattern":{"a":2,"b":2},"data":"A2B2"}]
+list	{"c":1}	[{"pattern":{"b":2,"c":1},"data":"B2C1"}]
+list	{"a":"*","b":"*"}	[{"pattern":{"a":1,"b":1},"data":"A1B1"},{"pattern":{"a":1,"b":2},"data":"A1B2"},{"pattern":{"a":2,"b":1},"data":"A2B1"},{"pattern":{"a":2,"b":2},"data":"A2B2"},{"pattern":{"a":"*","b":1},"data":"ASB1"},{"pattern":{"a":"*","b":"*"},"data":"ASBS"}]
 clear	{}		{"gex":true}
 
 # A glob that one key was asked for is not asked of the next key
-add	{"a":"1","c":"x*"}	A1
-add	{"a":"2","b":"q*","c":"x*"}	A2
-list	{"c":"x*"}	[{"pattern":{"a":"1","c":"x*"},"data":"A1"},{"pattern":{"a":"2","b":"q*","c":"x*"},"data":"A2"}]
-list	{"b":"q*"}	[{"pattern":{"a":"2","b":"q*","c":"x*"},"data":"A2"}]
-list	{}	[{"pattern":{"a":"1","c":"x*"},"data":"A1"},{"pattern":{"a":"2","b":"q*","c":"x*"},"data":"A2"}]
+add	{"a":1,"c":"x*"}	A1
+add	{"a":2,"b":"q*","c":"x*"}	A2
+list	{"c":"x*"}	[{"pattern":{"a":1,"c":"x*"},"data":"A1"},{"pattern":{"a":2,"b":"q*","c":"x*"},"data":"A2"}]
+list	{"b":"q*"}	[{"pattern":{"a":2,"b":"q*","c":"x*"},"data":"A2"}]
+list	{}	[{"pattern":{"a":1,"c":"x*"},"data":"A1"},{"pattern":{"a":2,"b":"q*","c":"x*"},"data":"A2"}]
 clear	{}		{"gex":true}
 
 # Each key is gone through from its first glob
-add	{"a":"1","b":"x*"}	X
-add	{"a":"2","b":"y*"}	Y
-add	{"a":"3","b":"x*"}	X3
-list	{}	[{"pattern":{"a":"1","b":"x*"},"data":"X"},{"pattern":{"a":"2","b":"y*"},"data":"Y"},{"pattern":{"a":"3","b":"x*"},"data":"X3"}]
-list	{"b":"x*"}	[{"pattern":{"a":"1","b":"x*"},"data":"X"},{"pattern":{"a":"3","b":"x*"},"data":"X3"}]
-list	{"b":"y*"}	[{"pattern":{"a":"2","b":"y*"},"data":"Y"}]
+add	{"a":1,"b":"x*"}	X
+add	{"a":2,"b":"y*"}	Y
+add	{"a":3,"b":"x*"}	X3
+list	{}	[{"pattern":{"a":1,"b":"x*"},"data":"X"},{"pattern":{"a":2,"b":"y*"},"data":"Y"},{"pattern":{"a":3,"b":"x*"},"data":"X3"}]
+list	{"b":"x*"}	[{"pattern":{"a":1,"b":"x*"},"data":"X"},{"pattern":{"a":3,"b":"x*"},"data":"X3"}]
+list	{"b":"y*"}	[{"pattern":{"a":2,"b":"y*"},"data":"Y"}]
 clear	{}		{"gex":true}
 
 # A key that was left for one of its globs is taken up again with the
 # glob that was asked for, and with its other globs and the star still to
 # come
 add	{"a":"x*"}	X
-add	{"a":"x*","b":"1"}	XB
-add	{"a":"y*","b":"1"}	YB
-add	{"a":"*","b":"1"}	SB
-add	{"a":"k","b":"1"}	KB
-add	{"a":"w*","b":"2"}	WB
-list	{"a":"x*"}	[{"pattern":{"a":"x*"},"data":"X"},{"pattern":{"a":"x*","b":"1"},"data":"XB"}]
-list	{}	[{"pattern":{"a":"k","b":"1"},"data":"KB"},{"pattern":{"a":"w*","b":"2"},"data":"WB"},{"pattern":{"a":"x*"},"data":"X"},{"pattern":{"a":"x*","b":"1"},"data":"XB"},{"pattern":{"a":"y*","b":"1"},"data":"YB"},{"pattern":{"a":"*","b":"1"},"data":"SB"}]
-list	{"b":"1"}	[{"pattern":{"a":"k","b":"1"},"data":"KB"},{"pattern":{"a":"x*","b":"1"},"data":"XB"},{"pattern":{"a":"y*","b":"1"},"data":"YB"},{"pattern":{"a":"*","b":"1"},"data":"SB"}]
-list	{"a":"*"}	[{"pattern":{"a":"k","b":"1"},"data":"KB"},{"pattern":{"a":"w*","b":"2"},"data":"WB"},{"pattern":{"a":"x*"},"data":"X"},{"pattern":{"a":"x*","b":"1"},"data":"XB"},{"pattern":{"a":"y*","b":"1"},"data":"YB"},{"pattern":{"a":"*","b":"1"},"data":"SB"}]
-list	{"a":"y*"}	[{"pattern":{"a":"y*","b":"1"},"data":"YB"}]
-list	{"a":"x*","b":"1"}	[{"pattern":{"a":"x*","b":"1"},"data":"XB"}]
+add	{"a":"x*","b":1}	XB
+add	{"a":"y*","b":1}	YB
+add	{"a":"*","b":1}	SB
+add	{"a":"k","b":1}	KB
+add	{"a":"w*","b":2}	WB
+list	{"a":"x*"}	[{"pattern":{"a":"x*"},"data":"X"},{"pattern":{"a":"x*","b":1},"data":"XB"}]
+list	{}	[{"pattern":{"a":"k","b":1},"data":"KB"},{"pattern":{"a":"w*","b":2},"data":"WB"},{"pattern":{"a":"x*"},"data":"X"},{"pattern":{"a":"x*","b":1},"data":"XB"},{"pattern":{"a":"y*","b":1},"data":"YB"},{"pattern":{"a":"*","b":1},"data":"SB"}]
+list	{"b":1}	[{"pattern":{"a":"k","b":1},"data":"KB"},{"pattern":{"a":"x*","b":1},"data":"XB"},{"pattern":{"a":"y*","b":1},"data":"YB"},{"pattern":{"a":"*","b":1},"data":"SB"}]
+list	{"a":"*"}	[{"pattern":{"a":"k","b":1},"data":"KB"},{"pattern":{"a":"w*","b":2},"data":"WB"},{"pattern":{"a":"x*"},"data":"X"},{"pattern":{"a":"x*","b":1},"data":"XB"},{"pattern":{"a":"y*","b":1},"data":"YB"},{"pattern":{"a":"*","b":1},"data":"SB"}]
+list	{"a":"y*"}	[{"pattern":{"a":"y*","b":1},"data":"YB"}]
+list	{"a":"x*","b":1}	[{"pattern":{"a":"x*","b":1},"data":"XB"}]
 clear	{}		{"gex":true,"interval":true}
 
 # Exact values, then globs, then intervals, then the star, each before
 # the patterns that begin with its pairs
-add	{"n":"5","z":"1"}	N5
-add	{"n":"g*","z":"1"}	NG
-add	{"n":">5","z":"1"}	NI
-add	{"n":"*","z":"1"}	NS
+add	{"n":5,"z":1}	N5
+add	{"n":"g*","z":1}	NG
+add	{"n":">5","z":1}	NI
+add	{"n":"*","z":1}	NS
 add	{"n":">5"}	I
-add	{"n":"<3","z":"2"}	NL
-list	{}	[{"pattern":{"n":"5","z":"1"},"data":"N5"},{"pattern":{"n":"g*","z":"1"},"data":"NG"},{"pattern":{"n":">5"},"data":"I"},{"pattern":{"n":">5","z":"1"},"data":"NI"},{"pattern":{"n":"<3","z":"2"},"data":"NL"},{"pattern":{"n":"*","z":"1"},"data":"NS"}]
-list	{"n":">5"}	[{"pattern":{"n":">5"},"data":"I"},{"pattern":{"n":">5","z":"1"},"data":"NI"}]
-list	{"n":"> 5"}	[{"pattern":{"n":">5"},"data":"I"},{"pattern":{"n":">5","z":"1"},"data":"NI"}]
-list	{"z":"1"}	[{"pattern":{"n":"5","z":"1"},"data":"N5"},{"pattern":{"n":"g*","z":"1"},"data":"NG"},{"pattern":{"n":">5","z":"1"},"data":"NI"},{"pattern":{"n":"*","z":"1"},"data":"NS"}]
-list	{"n":"g*"}	[{"pattern":{"n":"g*","z":"1"},"data":"NG"}]
-list	{"n":"*","z":"1"}	[{"pattern":{"n":"5","z":"1"},"data":"N5"},{"pattern":{"n":"g*","z":"1"},"data":"NG"},{"pattern":{"n":">5","z":"1"},"data":"NI"},{"pattern":{"n":"*","z":"1"},"data":"NS"}]
-list	{"n":"5"}	[{"pattern":{"n":"5","z":"1"},"data":"N5"}]
+add	{"n":"<3","z":2}	NL
+list	{}	[{"pattern":{"n":5,"z":1},"data":"N5"},{"pattern":{"n":"g*","z":1},"data":"NG"},{"pattern":{"n":">5"},"data":"I"},{"pattern":{"n":">5","z":1},"data":"NI"},{"pattern":{"n":"<3","z":2},"data":"NL"},{"pattern":{"n":"*","z":1},"data":"NS"}]
+list	{"n":">5"}	[{"pattern":{"n":">5"},"data":"I"},{"pattern":{"n":">5","z":1},"data":"NI"}]
+list	{"n":"> 5"}	[{"pattern":{"n":">5"},"data":"I"},{"pattern":{"n":">5","z":1},"data":"NI"}]
+list	{"z":1}	[{"pattern":{"n":5,"z":1},"data":"N5"},{"pattern":{"n":"g*","z":1},"data":"NG"},{"pattern":{"n":">5","z":1},"data":"NI"},{"pattern":{"n":"*","z":1},"data":"NS"}]
+list	{"n":"g*"}	[{"pattern":{"n":"g*","z":1},"data":"NG"}]
+list	{"n":"*","z":1}	[{"pattern":{"n":5,"z":1},"data":"N5"},{"pattern":{"n":"g*","z":1},"data":"NG"},{"pattern":{"n":">5","z":1},"data":"NI"},{"pattern":{"n":"*","z":1},"data":"NS"}]
+list	{"n":5}	[{"pattern":{"n":5,"z":1},"data":"N5"}]
 clear
 
 # A key that is left is taken up again with as many pairs still asked for
 # as it was come to with, and then the keys after it
-add	{"a":"1","b":"1","c":"1"}	ABC
-add	{"b":"1","c":"1","d":"1"}	BCD
-add	{"b":"1","d":"2"}	BD
-add	{"b":"2","d":"2"}	B2D
-list	{"b":"1"}	[{"pattern":{"a":"1","b":"1","c":"1"},"data":"ABC"},{"pattern":{"b":"1","c":"1","d":"1"},"data":"BCD"},{"pattern":{"b":"1","d":"2"},"data":"BD"}]
-list	{"b":"1","d":"*"}	[{"pattern":{"b":"1","c":"1","d":"1"},"data":"BCD"},{"pattern":{"b":"1","d":"2"},"data":"BD"}]
-list	{"d":"2"}	[{"pattern":{"b":"1","d":"2"},"data":"BD"},{"pattern":{"b":"2","d":"2"},"data":"B2D"}]
-list	{}	[{"pattern":{"a":"1","b":"1","c":"1"},"data":"ABC"},{"pattern":{"b":"1","c":"1","d":"1"},"data":"BCD"},{"pattern":{"b":"1","d":"2"},"data":"BD"},{"pattern":{"b":"2","d":"2"},"data":"B2D"}]
+add	{"a":1,"b":1,"c":1}	ABC
+add	{"b":1,"c":1,"d":1}	BCD
+add	{"b":1,"d":2}	BD
+add	{"b":2,"d":2}	B2D
+list	{"b":1}	[{"pattern":{"a":1,"b":1,"c":1},"data":"ABC"},{"pattern":{"b":1,"c":1,"d":1},"data":"BCD"},{"pattern":{"b":1,"d":2},"data":"BD"}]
+list	{"b":1,"d":"*"}	[{"pattern":{"b":1,"c":1,"d":1},"data":"BCD"},{"pattern":{"b":1,"d":2},"data":"BD"}]
+list	{"d":2}	[{"pattern":{"b":1,"d":2},"data":"BD"},{"pattern":{"b":2,"d":2},"data":"B2D"}]
+list	{}	[{"pattern":{"a":1,"b":1,"c":1},"data":"ABC"},{"pattern":{"b":1,"c":1,"d":1},"data":"BCD"},{"pattern":{"b":1,"d":2},"data":"BD"},{"pattern":{"b":2,"d":2},"data":"B2D"}]
 clear	{}		{"gex":true}
 
 # A key that is left is taken up again with its own globs, whichever key
 # was left before it
-add	{"a":"1","z":"1"}	A1Z
+add	{"a":1,"z":1}	A1Z
 add	{"a":"p*"}	AP
-add	{"b":"1","z":"1"}	B1Z
+add	{"b":1,"z":1}	B1Z
 add	{"b":"q*"}	BQ
 add	{"b":"r*"}	BR
-list	{}	[{"pattern":{"a":"1","z":"1"},"data":"A1Z"},{"pattern":{"a":"p*"},"data":"AP"},{"pattern":{"b":"1","z":"1"},"data":"B1Z"},{"pattern":{"b":"q*"},"data":"BQ"},{"pattern":{"b":"r*"},"data":"BR"}]
-list	{"b":"*"}	[{"pattern":{"b":"1","z":"1"},"data":"B1Z"},{"pattern":{"b":"q*"},"data":"BQ"},{"pattern":{"b":"r*"},"data":"BR"}]
-list	{"z":"1"}	[{"pattern":{"a":"1","z":"1"},"data":"A1Z"},{"pattern":{"b":"1","z":"1"},"data":"B1Z"}]
+list	{}	[{"pattern":{"a":1,"z":1},"data":"A1Z"},{"pattern":{"a":"p*"},"data":"AP"},{"pattern":{"b":1,"z":1},"data":"B1Z"},{"pattern":{"b":"q*"},"data":"BQ"},{"pattern":{"b":"r*"},"data":"BR"}]
+list	{"b":"*"}	[{"pattern":{"b":1,"z":1},"data":"B1Z"},{"pattern":{"b":"q*"},"data":"BQ"},{"pattern":{"b":"r*"},"data":"BR"}]
+list	{"z":1}	[{"pattern":{"a":1,"z":1},"data":"A1Z"},{"pattern":{"b":1,"z":1},"data":"B1Z"}]
 clear	{}		{"gex":true}
 
 # A key that is not asked for is taken up again with every one of its
 # globs, though a key that was left before it was asked for one
-add	{"a":"1","b":"x*","c":"1"}	A1
-add	{"a":"2","aa":"1","b":"x*"}	A2
-add	{"a":"2","aa":"q*","b":"x*"}	A2Q
-add	{"a":"2","aa":"r*","b":"y*"}	A2R
-list	{"b":"x*"}	[{"pattern":{"a":"1","b":"x*","c":"1"},"data":"A1"},{"pattern":{"a":"2","aa":"1","b":"x*"},"data":"A2"},{"pattern":{"a":"2","aa":"q*","b":"x*"},"data":"A2Q"}]
-list	{"b":"y*"}	[{"pattern":{"a":"2","aa":"r*","b":"y*"},"data":"A2R"}]
-list	{"a":"2","b":"x*"}	[{"pattern":{"a":"2","aa":"1","b":"x*"},"data":"A2"},{"pattern":{"a":"2","aa":"q*","b":"x*"},"data":"A2Q"}]
-list	{}	[{"pattern":{"a":"1","b":"x*","c":"1"},"data":"A1"},{"pattern":{"a":"2","aa":"1","b":"x*"},"data":"A2"},{"pattern":{"a":"2","aa":"q*","b":"x*"},"data":"A2Q"},{"pattern":{"a":"2","aa":"r*","b":"y*"},"data":"A2R"}]
+add	{"a":1,"b":"x*","c":1}	A1
+add	{"a":2,"aa":1,"b":"x*"}	A2
+add	{"a":2,"aa":"q*","b":"x*"}	A2Q
+add	{"a":2,"aa":"r*","b":"y*"}	A2R
+list	{"b":"x*"}	[{"pattern":{"a":1,"b":"x*","c":1},"data":"A1"},{"pattern":{"a":2,"aa":1,"b":"x*"},"data":"A2"},{"pattern":{"a":2,"aa":"q*","b":"x*"},"data":"A2Q"}]
+list	{"b":"y*"}	[{"pattern":{"a":2,"aa":"r*","b":"y*"},"data":"A2R"}]
+list	{"a":2,"b":"x*"}	[{"pattern":{"a":2,"aa":1,"b":"x*"},"data":"A2"},{"pattern":{"a":2,"aa":"q*","b":"x*"},"data":"A2Q"}]
+list	{}	[{"pattern":{"a":1,"b":"x*","c":1},"data":"A1"},{"pattern":{"a":2,"aa":1,"b":"x*"},"data":"A2"},{"pattern":{"a":2,"aa":"q*","b":"x*"},"data":"A2Q"},{"pattern":{"a":2,"aa":"r*","b":"y*"},"data":"A2R"}]
 clear

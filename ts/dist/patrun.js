@@ -64,6 +64,11 @@ function kind(val, object) {
                     ? object
                     : 'a ' + typeof val;
 }
+// What a value of a pattern is, for the message of an error: a number
+// that is not finite by its name, as it is a number and still no value.
+function valkind(val) {
+    return 'number' === typeof val ? String(val) : kind(val, 'an object');
+}
 // A value given where an earlier version took a flag, as an error names
 // it: true as itself, and any other value by its kind.
 function flagtext(val) {
@@ -99,17 +104,17 @@ function pairsof(pattern, what, keycmp) {
     var vals = strmap();
     for (var i = 0; i < names.length; i++) {
         var val = pattern[names[i]];
-        var txt = text(val);
-        if (void 0 === txt) {
+        var fix = value(val);
+        if (void 0 === fix) {
             throw new TypeError('patrun: ' +
                 what +
                 ': the value of the key ' +
                 JSON.stringify(names[i]) +
                 ' must be a string, a number or a boolean, not ' +
-                kind(val, 'an object'));
+                valkind(val));
         }
         keys.push(names[i]);
-        vals[names[i]] = txt;
+        vals[names[i]] = fix;
     }
     if (null !== keycmp)
         keys.sort(keycmp);
@@ -232,16 +237,18 @@ function member(obj, key) {
             return obj[key];
     }
 }
-// The text that a query's value is matched by. Only a string, a number or
-// a boolean can match, a number or boolean as the string it converts to.
-// Any other value, such as null, an object or an array, matches nothing,
-// not even the star: the query has no pair for that key.
-function text(val) {
+// A value, as a pattern holds it and a query's value is matched by: a
+// string, a finite number or a boolean, in its own type. Values of two
+// types are never the same, so the number 1 is not the string "1". -0 is
+// the number 0, and is held as 0. Any other value, such as null, NaN, an
+// infinity, an object or an array, is no value: in a query it matches
+// nothing, not even the star, and the query has no pair for that key.
+function value(val) {
     var type = typeof val;
-    return 'string' === type
+    return 'string' === type || 'boolean' === type
         ? val
-        : 'number' === type || 'boolean' === type
-            ? String(val)
+        : 'number' === type && isFinite(val)
+            ? val + 0
             : void 0;
 }
 // How many pairs a query has: its own keys with a value that can match.
@@ -250,25 +257,52 @@ function paircount(query) {
     var keys = Object.getOwnPropertyNames(query);
     var count = 0;
     for (var i = 0; i < keys.length; i++) {
-        if (void 0 !== text(query[keys[i]]))
+        if (void 0 !== value(query[keys[i]]))
             count++;
     }
     return count;
 }
-// The order in which list gives the values of a key: whole numbers first,
-// in numeric order, then the other values as text, by code point, and the
-// star last, as it ranks. A whole number is written in digits with no
-// leading zero, so of two the shorter is the smaller, and two of one
-// length compare as text.
-const WHOLE = /^(0|[1-9][0-9]*)$/;
+// The order in which list gives the values of a key: by type, the numbers
+// first, in numeric order, then false and true, then the strings, by code
+// point, and the star last, as it ranks. A string of digits is a string.
+function typerank(val) {
+    return 'number' === typeof val
+        ? 0
+        : false === val
+            ? 1
+            : true === val
+                ? 2
+                : STAR === val
+                    ? 4
+                    : 3;
+}
 function valcmp(a, b) {
-    var ca = STAR === a ? 2 : WHOLE.test(a) ? 0 : 1;
-    var cb = STAR === b ? 2 : WHOLE.test(b) ? 0 : 1;
+    var ca = typerank(a);
+    var cb = typerank(b);
     return ca !== cb
         ? ca - cb
-        : 0 === ca && a.length !== b.length
-            ? a.length - b.length
-            : (0, matchers_1.codecmp)(a, b);
+        : 0 === ca
+            ? a - b
+            : 3 === ca
+                ? (0, matchers_1.codecmp)(a, b)
+                : 0;
+}
+// How toString and toTree write an exact value, so that its type shows:
+// a number as String writes it, a boolean as true or false, and a string
+// as its text, in double quotes if the bare text would read as a number
+// or a boolean, or begins with a double quote. A text reads as a number
+// when it is exactly what some finite number is written as. So what is
+// written with a double quote first is always a string in quotes, whose
+// text is what lies between the first character and the last, and
+// nothing is escaped.
+function show(val) {
+    if ('string' !== typeof val)
+        return String(val);
+    if ('true' === val || 'false' === val || '"' === val[0]) {
+        return '"' + val + '"';
+    }
+    var n = Number(val);
+    return '' !== val && isFinite(n) && String(n) === val ? '"' + val + '"' : val;
 }
 // Define a member. defineProperty reads its descriptor's members through
 // the descriptor's prototype as well, so the descriptor has none.
@@ -318,15 +352,53 @@ function datatext(d) {
 function reaches(node, missing) {
     return 0 === missing || missing <= node.m;
 }
-// The exact values of a key in the order of listing, the star among them
-// and last. With pairs still asked for, a value is left out before the
-// sort if no pattern that has it can have as many.
-function ranked(valmap, missing) {
-    var vals = Object.keys(valmap);
+// The exact values of a node's key in the order of listing, the star
+// among them and last. With pairs still asked for, a value is left out
+// before the sort if no pattern that has it can have as many.
+function ranked(keymap, missing) {
+    var vals = Object.keys(keymap.v);
+    var typed = keymap.w;
+    if (void 0 !== typed) {
+        typed.forEach((_node, val) => {
+            vals.push(val);
+        });
+    }
     if (0 < missing) {
-        vals = vals.filter((val) => reaches(valmap[val], missing));
+        vals = vals.filter((val) => reaches(valof(keymap, val), missing));
     }
     return vals.sort(valcmp);
+}
+// The exact values of a node's key are held by type. A string's node is
+// in v, a map with no prototype keyed by the string itself, which the
+// star is too. A number's or a boolean's node is in w, a Map keyed by the
+// value, which holds -0 as 0; a node has no w until it has such a value.
+// So a string of digits and the number it reads as are never one value.
+function valof(keymap, val) {
+    return 'string' === typeof val
+        ? keymap.v[val]
+        : void 0 === keymap.w
+            ? void 0
+            : keymap.w.get(val);
+}
+function valset(keymap, val, node) {
+    if ('string' === typeof val) {
+        keymap.v[val] = node;
+    }
+    else {
+        ;
+        (keymap.w || (keymap.w = new Map())).set(val, node);
+    }
+}
+function valdel(keymap, val) {
+    if ('string' === typeof val) {
+        delete keymap.v[val];
+    }
+    else if (void 0 !== keymap.w) {
+        keymap.w.delete(val);
+        // Set, and not deleted, as for the other members of a node.
+        if (0 === keymap.w.size)
+            keymap.w = void 0;
+    }
 }
 // Note on a node that one of its branches reaches another number of pairs
 // than it did. A branch is the node of an exact value or of the star, the
@@ -463,10 +535,10 @@ function make(options) {
     // node is also noted on the keymap itself, as find looks for it at every
     // key it matches.
     function valnode(keymap, fix) {
-        var node = keymap.v[fix];
+        var node = valof(keymap, fix);
         made = !node;
         if (made)
-            node = keymap.v[fix] = newnode();
+            valset(keymap, fix, (node = newnode()));
         if (STAR === fix && void 0 === keymap.a) {
             keymap.a = node;
         }
@@ -569,7 +641,7 @@ function make(options) {
             else {
                 if (path)
                     path.push(keymap, VALUE, fixes[i]);
-                keymap = keymap.v[fixes[i]];
+                keymap = valof(keymap, fixes[i]);
             }
             if (!keymap)
                 return void 0;
@@ -622,6 +694,10 @@ function make(options) {
                 var moved = newnode();
                 moved.k = keymap.k;
                 moved.v = keymap.v;
+                if (void 0 !== keymap.w) {
+                    moved.w = keymap.w;
+                    keymap.w = void 0;
+                }
                 if (keymap.s) {
                     moved.s = keymap.s;
                 }
@@ -755,23 +831,30 @@ function make(options) {
             // unless nothing from here on could beat the best match.
             while (keymap && keymap.v && !(depth + keymap.m <= beat)) {
                 var key = keymap.k;
-                var txt = text(query[key]);
+                var qv = value(query[key]);
                 // The query has a pair for this key: a value that can match, at
                 // a key of its own.
-                if (void 0 !== txt && hasOwn.call(query, key)) {
+                if (void 0 !== qv && hasOwn.call(query, key)) {
                     var ga = keymap.g && keymap.g[key];
                     var galen = ga ? ga.length : 0;
                     // The alternatives for a key, in ranking order: the exact value,
                     // then the matchers' values, which add keeps in their order, then
-                    // the star, which takes any value. All see the value as text. The
-                    // star's own text is no exact value.
+                    // the star, which takes any value. Each sees the value in its
+                    // type. The star's own text is no exact value.
                     if (0 === alt) {
-                        node = STAR === txt ? void 0 : keymap.v[txt];
-                        fix = txt;
+                        node =
+                            'string' === typeof qv
+                                ? STAR === qv
+                                    ? void 0
+                                    : keymap.v[qv]
+                                : void 0 === keymap.w
+                                    ? void 0
+                                    : keymap.w.get(qv);
+                        fix = qv;
                         alt = 1;
                     }
                     while (!node && alt <= galen) {
-                        if (ga[alt - 1].match(txt)) {
+                        if (ga[alt - 1].match(qv)) {
                             node = ga[alt - 1].keymap;
                             fix = ga[alt - 1].fix;
                         }
@@ -914,7 +997,7 @@ function make(options) {
                     delete parent.s;
                 }
                 else if (VALUE === step) {
-                    delete parent.v[ref];
+                    valdel(parent, ref);
                     if (STAR === ref)
                         parent.a = void 0;
                 }
@@ -944,6 +1027,8 @@ function make(options) {
         if (skip) {
             node.k = skip.k;
             node.v = skip.v;
+            if (void 0 !== skip.w || void 0 !== node.w)
+                node.w = skip.w;
             if (skip.g)
                 node.g = skip.g;
             else
@@ -963,6 +1048,8 @@ function make(options) {
             delete node.k;
             delete node.v;
             delete node.g;
+            if (void 0 !== node.w)
+                node.w = void 0;
             delete node.s;
             // These are set, and not deleted, as the engine keeps an object
             // that members are deleted from as a hash table, which find reads
@@ -1143,7 +1230,7 @@ function make(options) {
                     // then the matchers' values, as the tree keeps them, then the
                     // star.
                     if (void 0 === want || STAR === want) {
-                        vals = ranked(keymap.v, after);
+                        vals = ranked(keymap, after);
                         star = true;
                         if (ga) {
                             mvs = ga;
@@ -1155,7 +1242,7 @@ function make(options) {
                     // as it.
                     else {
                         val = want;
-                        next = keymap.v[want];
+                        next = valof(keymap, want);
                         if (ga && 0 < ga.length) {
                             if (null === askedmv)
                                 askedmv = strmap();
@@ -1176,7 +1263,7 @@ function make(options) {
             while (void 0 === next && vi < vals.length) {
                 val = vals[vi++];
                 if (STAR !== val) {
-                    next = keymap.v[val];
+                    next = valof(keymap, val);
                 }
             }
             while (void 0 === next && gi < mvs.length) {
@@ -1207,7 +1294,8 @@ function make(options) {
             pairs.push(keymap.k, val);
             if (dstr) {
                 shown.length = depth;
-                shown.push(keymap.k + (matched ? '~' : '=') + val);
+                // A matcher's value is a string, and is written as it is.
+                shown.push(keymap.k + (matched ? '~' + val : '=' + show(val)));
             }
             if (0 === after && void 0 !== next.d) {
                 acc.push(dstr
@@ -1260,9 +1348,10 @@ function make(options) {
         return acc;
     }
     // The patterns and their data as text, one line for each pattern, in
-    // the order of list. A pair is written k=v, or k~v for a matcher's
-    // value. A formatter gives the text of the data; with none, it is
-    // written between angle brackets. The earlier toString took a flag for
+    // the order of list. A pair is written k=v, with the value as show
+    // writes it, so that its type shows, or k~v for a matcher's value, which
+    // is written as it is. A formatter gives the text of the data; with
+    // none, it is written between angle brackets. The earlier toString took a flag for
     // what toTree gives: true in the formatter's place, or after it any
     // value that set it. Each is refused, as find refuses its flags.
     self.toString = function (formatter, tree) {
@@ -1298,24 +1387,25 @@ function make(options) {
             if (n.v || n.s || n.g) {
                 d++;
             }
-            // In ranking order: exact values, then matchers, then the star.
-            function value(p) {
+            // In ranking order: exact values, in the order of list, then
+            // matchers, then the star.
+            function exact(p) {
                 o.push('\n');
                 indent(o, d);
-                o.push(p + ' ->');
-                walk(n.v[p], o, d + 1);
+                o.push(show(p) + ' ->');
+                walk(valof(n, p), o, d + 1);
             }
             if (n.v) {
-                var pa = Object.keys(n.v).sort();
+                var pa = ranked(n, 0);
                 for (var pi = 0; pi < pa.length; pi++) {
                     if (STAR !== pa[pi])
-                        value(pa[pi]);
+                        exact(pa[pi]);
                 }
             }
             if (n.g) {
-                var pa = Object.keys(n.g).sort();
-                for (var pi = 0; pi < pa.length; pi++) {
-                    var mvs = n.g[pa[pi]];
+                var ka = Object.keys(n.g).sort();
+                for (var pi = 0; pi < ka.length; pi++) {
+                    var mvs = n.g[ka[pi]];
                     for (var mvi = 0; mvi < mvs.length; mvi++) {
                         var mv = mvs[mvi];
                         o.push('\n');
@@ -1326,7 +1416,7 @@ function make(options) {
                 }
             }
             if (n.v && n.v[STAR]) {
-                value(STAR);
+                exact(STAR);
             }
             if (n.s) {
                 o.push('\n');

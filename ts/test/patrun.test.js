@@ -151,7 +151,7 @@ a:
     assert.equal(r.find({}), 'R')
     assert.equal(r.find({ x: 1 }), 'R')
 
-    r.add({ a: '1' }, 'r1')
+    r.add({ a: 1 }, 'r1')
     assert.equal('' + r, ' -> <R>\na=1 -> <r1>')
     assert.equal(rs(r), '<R>a:1-><r1>')
 
@@ -159,7 +159,7 @@ a:
     assert.equal(r.find({ a: 1 }), 'r1')
     assert.equal(r.find({ a: 2 }), 'R')
 
-    r.add({ a: '1', b: '1' }, 'r2')
+    r.add({ a: 1, b: 1 }, 'r2')
     assert.equal(r.find({ x: 1 }), 'R')
     assert.equal(r.find({ a: 1 }), 'r1')
     assert.equal(r.find({ a: 1, b: 1 }), 'r2')
@@ -169,14 +169,14 @@ a:
     assert.equal(r.find({ a: 2, b: 2 }), 'R')
     assert.equal(r.find({ b: 2 }), 'R')
 
-    r.add({ x: '1', y: '1' }, 'r3')
+    r.add({ x: 1, y: 1 }, 'r3')
     assert.equal(r.find({ x: 1 }), 'R')
 
     assert.equal(r.findExact({ x: 1 }), null)
 
     assert.equal(
       JSON.stringify(r.list()),
-      '[{"pattern":{},"data":"R"},{"pattern":{"a":"1"},"data":"r1"},{"pattern":{"a":"1","b":"1"},"data":"r2"},{"pattern":{"x":"1","y":"1"},"data":"r3"}]',
+      '[{"pattern":{},"data":"R"},{"pattern":{"a":1},"data":"r1"},{"pattern":{"a":1,"b":1},"data":"r2"},{"pattern":{"x":1,"y":1},"data":"r3"}]',
     )
   })
 
@@ -184,45 +184,45 @@ a:
     var r
 
     r = Patrun()
-    r.add({ a: '1' }, 'r1')
+    r.add({ a: 1 }, 'r1')
     assert.equal('' + r, 'a=1 -> <r1>')
     assert.equal(rs(r), 'a:1-><r1>')
 
     assert.equal(
       JSON.stringify(r.list()),
-      '[{"pattern":{"a":"1"},"data":"r1"}]',
+      '[{"pattern":{"a":1},"data":"r1"}]',
     )
 
     r = Patrun()
-    r.add({ a: '1', b: '2' }, 'r1')
+    r.add({ a: 1, b: 2 }, 'r1')
     assert.equal(rs(r), 'a:1->b:2-><r1>')
 
     r = Patrun()
-    r.add({ a: '1', b: '2', c: '3' }, 'r1')
+    r.add({ a: 1, b: 2, c: 3 }, 'r1')
     assert.equal(rs(r), 'a:1->b:2->c:3-><r1>')
 
     r = Patrun()
-    r.add({ a: '1', b: '2' }, 'r1')
-    r.add({ a: '1', b: '3' }, 'r2')
+    r.add({ a: 1, b: 2 }, 'r1')
+    r.add({ a: 1, b: 3 }, 'r2')
     assert.equal('' + r, 'a=1, b=2 -> <r1>\na=1, b=3 -> <r2>')
     assert.equal(rs(r), 'a:1->b:2-><r1>3-><r2>')
 
     r = Patrun()
-    r.add({ a: '1', b: '2' }, 'r1')
-    r.add({ a: '1', c: '3' }, 'r2')
+    r.add({ a: 1, b: 2 }, 'r1')
+    r.add({ a: 1, c: 3 }, 'r2')
     assert.equal(rs(r), 'a:1->b:2-><r1>|c:3-><r2>')
 
-    r.add({ a: '1', d: '4' }, 'r3')
+    r.add({ a: 1, d: 4 }, 'r3')
     assert.equal(rs(r), 'a:1->b:2-><r1>|c:3-><r2>|d:4-><r3>')
 
     r = Patrun()
-    r.add({ a: '1', c: '2' }, 'r1')
-    r.add({ a: '1', b: '3' }, 'r2')
+    r.add({ a: 1, c: 2 }, 'r1')
+    r.add({ a: 1, b: 3 }, 'r2')
     assert.equal(rs(r), 'a:1->b:3-><r2>|c:2-><r1>')
 
     assert.equal(
       JSON.stringify(r.list()),
-      '[{"pattern":{"a":"1","b":"3"},"data":"r2"},{"pattern":{"a":"1","c":"2"},"data":"r1"}]',
+      '[{"pattern":{"a":1,"b":3},"data":"r2"},{"pattern":{"a":1,"c":2},"data":"r1"}]',
     )
   })
 
@@ -494,10 +494,71 @@ a:
     rt1.add({ p99: 'v99' }, 'r99')
     assert.equal(rt1.toTree(), ' <r2>\np99:\n v99 -> <r99>')
 
-    // NaN is a number, and its text is a value.
-    rt1.add({ n: NaN }, 'NAN')
-    assert.equal(rt1.find({ n: NaN }), 'NAN')
-    assert.equal(rt1.find({ n: 'NaN' }), 'NAN')
+    // NaN and the infinities are no values: refused in a pattern, and in
+    // a query as if the key were not there. The string NaN is a string.
+    assert.throws(() => rt1.add({ n: NaN }, 'NAN'), /the key "n" .* not NaN/)
+    assert.throws(() => rt1.add({ n: Infinity }, 'INF'), /not Infinity/)
+    assert.throws(() => rt1.add({ n: -Infinity }, 'NINF'), /not -Infinity/)
+    rt1.add({ n: 'NaN' }, 'NAN-TEXT')
+    rt1.add({ n: '*' }, 'ANY')
+    assert.equal(rt1.find({ n: NaN }), 'r2')
+    assert.equal(rt1.find({ n: Infinity }), 'r2')
+    assert.equal(rt1.findExact({ n: NaN }), 'r2')
+    assert.equal(rt1.find({ n: 'NaN' }), 'NAN-TEXT')
+    assert.equal(rt1.find({ n: 1e308 }), 'ANY')
+  })
+
+  it('text-shows-type', async () => {
+    // toString and toTree write a value so that its type shows. A string
+    // is in double quotes when its text would read as a number or a
+    // boolean, or begins with a double quote, so what is written with a
+    // double quote first is always a string in quotes.
+    var p = Patrun()
+      .add({ a: 1 }, 'N')
+      .add({ a: '1' }, 'S')
+      .add({ a: '"1"' }, 'Q')
+      .add({ a: true }, 'B')
+      .add({ a: 'true' }, 'T')
+      .add({ a: '"' }, 'D')
+      .add({ a: 'x"' }, 'X')
+      .add({ a: 'Infinity' }, 'I')
+      .add({ a: '-0' }, 'Z')
+
+    assert.equal(
+      p.toString(),
+      [
+        'a=1 -> <N>',
+        'a=true -> <B>',
+        'a=""" -> <D>',
+        'a=""1"" -> <Q>',
+        'a=-0 -> <Z>',
+        'a="1" -> <S>',
+        'a=Infinity -> <I>',
+        'a="true" -> <T>',
+        'a=x" -> <X>',
+      ].join('\n'),
+    )
+    assert.equal(
+      p.toTree(),
+      [
+        '',
+        'a:',
+        ' 1 -> <N>',
+        ' true -> <B>',
+        ' """ -> <D>',
+        ' ""1"" -> <Q>',
+        ' -0 -> <Z>',
+        ' "1" -> <S>',
+        ' Infinity -> <I>',
+        ' "true" -> <T>',
+        ' x" -> <X>',
+      ].join('\n'),
+    )
+
+    // A matcher's value is written as it is, whatever it begins with.
+    var g = Patrun({ gex: true }).add({ a: '"*' }, 'G').add({ a: '"x' }, 'E')
+    assert.equal(g.toString(), 'a=""x" -> <E>\na~"* -> <G>')
+    assert.equal(g.toTree(), '\na:\n ""x" -> <E>\n "* ~> <G>')
   })
 
   it('multi-star', async () => {
@@ -587,7 +648,7 @@ a:
 
     assert.equal(
       JSON.stringify(p.list()),
-      '[{"pattern":{"a":"1"},"data":"X"},{"pattern":{"b":"2"},"data":"Y"}]',
+      '[{"pattern":{"a":1},"data":"X"},{"pattern":{"b":2},"data":"Y"}]',
     )
   })
 
@@ -654,9 +715,9 @@ a:
     p1.add({ a: 1, b: 2 }, 'B')
     p1.add({ a: 1, b: 2, c: 3 }, 'C')
 
-    var mA = '{"pattern":{"a":"1"},"data":"A"}'
-    var mB = '{"pattern":{"a":"1","b":"2"},"data":"B"}'
-    var mC = '{"pattern":{"a":"1","b":"2","c":"3"},"data":"C"}'
+    var mA = '{"pattern":{"a":1},"data":"A"}'
+    var mB = '{"pattern":{"a":1,"b":2},"data":"B"}'
+    var mC = '{"pattern":{"a":1,"b":2,"c":3},"data":"C"}'
 
     assert.equal(JSON.stringify(p1.list()), '[' + [mA, mB, mC] + ']')
 
@@ -690,7 +751,7 @@ a:
     // test star descent
 
     p1.add({ a: 1, d: 4 }, 'D')
-    var mD = '{"pattern":{"a":"1","d":"4"},"data":"D"}'
+    var mD = '{"pattern":{"a":1,"d":4},"data":"D"}'
 
     assert.equal(JSON.stringify(p1.list()), '[' + [mA, mB, mC, mD] + ']')
     assert.equal(
@@ -703,7 +764,7 @@ a:
     assert.equal(JSON.stringify(p1.list({ d: '*' })), '[' + [mD] + ']')
 
     p1.add({ a: 1, c: 33 }, 'CC')
-    var mCC = '{"pattern":{"a":"1","c":"33"},"data":"CC"}'
+    var mCC = '{"pattern":{"a":1,"c":33},"data":"CC"}'
 
     assert.equal(
       JSON.stringify(p1.list()),
@@ -1069,8 +1130,9 @@ a:
 
     assert.equal(p1.find({ b: 11 }), 'XB')
     assert.equal(p1.find({ b: 12.5 }), 'XB')
-    assert.equal(p1.find({ b: '11' }), 'XB')
-    assert.equal(p1.find({ b: '12.5' }), 'XB')
+    // An interval takes numbers only, not the string of one.
+    assert.equal(p1.find({ b: '11' }), null)
+    assert.equal(p1.find({ b: '12.5' }), null)
     assert.equal(p1.find({ b: 1 }), null)
     assert.equal(p1.find({ b: 0 }), null)
     assert.equal(p1.find({ b: '' }), null)
@@ -1263,8 +1325,11 @@ a:
     p4.add({ a: 1 }, 'a1')
     p4.add({ a: '*' }, 'a*')
     p4.add({ a: '1*', b: 2 }, 'a1*b2')
-    // in ranking order: the exact value, the glob, then the star
-    assert.deepStrictEqual(p4.collect({ a: 1, b: 2 }), ['a1', 'a1*b2', 'a*'])
+    p4.add({ a: '1' }, 'a1-text')
+    // in ranking order: the exact value, the glob, then the star. A glob
+    // takes strings only.
+    assert.deepStrictEqual(p4.collect({ a: '1', b: 2 }), ['a1-text', 'a1*b2', 'a*'])
+    assert.deepStrictEqual(p4.collect({ a: 1, b: 2 }), ['a1', 'a*'])
     assert.deepStrictEqual(p4.collect({ a: 2, b: 2 }), ['a*'])
 
     // intervals are matchers too
@@ -1291,17 +1356,17 @@ a:
 
     assert.deepStrictEqual(first({}), { pattern: {}, data: 'R' })
     assert.deepStrictEqual(first({ x: 1 }), { pattern: {}, data: 'R' })
-    assert.deepStrictEqual(first({ a: 1 }), { pattern: { a: '1' }, data: 'A' })
+    assert.deepStrictEqual(first({ a: 1 }), { pattern: { a: 1 }, data: 'A' })
     assert.deepStrictEqual(first({ a: 1, b: 2 }), {
-      pattern: { a: '1' },
+      pattern: { a: 1 },
       data: 'A',
     })
     assert.deepStrictEqual(first({ a: 1, b: 2, c: 3 }), {
-      pattern: { a: '1', b: '2', c: '3' },
+      pattern: { a: 1, b: 2, c: 3 },
       data: 'ABC',
     })
     assert.deepStrictEqual(first({ a: 1, d: 4, e: 5 }), {
-      pattern: { d: '4', e: '5' },
+      pattern: { d: 4, e: 5 },
       data: 'DE',
     })
     assert.deepStrictEqual(

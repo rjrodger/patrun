@@ -11,6 +11,9 @@ find	{"a":"10"}	A1STAR
 find	{"a":"1x"}	A1STAR
 find	{"a":"1"}	A1STAR
 find	{"a":"2"}	null
+# A glob takes strings only: a number or a boolean never matches one
+find	{"a":10}	null
+find	{"a":1}	null
 clear	{}		{"gex":true}
 
 # Gex with exact values mixed

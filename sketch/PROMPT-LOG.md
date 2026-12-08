@@ -123,3 +123,69 @@ the star (*) escape issue should be documented. the solution is for the calling 
 ```
 keep the additions; yes, add the note to patrun; wrt the capability gap in modelling the examined perm systems, is it fair to say that core support for derived values in senecaacess would close the gap entirely? neither patrun nor senecaaccess should provide actual derivation code or logic, but it seems a good idea to indicate if a key-value pair is derived - perhaps the key should have the prefix "%". we can assume that calling code can create the value for the query, and that permission definition is just defining sets of values. Can this then represent all the discovered cases in the examples?
 ```
+
+## 2026-12-08 16:42 UTC, Claude Code, session_01U3n7wVLqJHc2m1dh3Fqswp
+
+```
+i meant specifically in reference to entity fields, where we must avoid a collision with existing field names
+```
+
+## 2026-12-08 17:09 UTC, Claude Code, session_01U3n7wVLqJHc2m1dh3Fqswp
+
+```
+entity fields need a prefix too don't they, to fully disambiguate. we could have: perm keys: /^[$@%]?[a-z][a-z_0-9.]*$/ where no prefix means an ordinary seneca message key, @ means a known entity field, % means derived field (not just entity derived), and $ is reserved for seneca system values. we also allow . (dot) as a namespace separator, say if we want to handle multiple entities. Thus we deliberately restrict the key space of the access pattern matcher to prevent namespace collisions and remove ambiguity. These prefixes are for the access patterns; seneca message routing patterns remain as before. does this help?
+```
+
+## 2026-12-08 17:22 UTC, Claude Code, session_01U3n7wVLqJHc2m1dh3Fqswp
+
+```
+since this a perm system for seneca, and we control seneca, we can introduce the rule that seneca entity field names must only match /^[a-z][a-z_0-9]*$/ thus excluding capitals and dots. this is compatible with all databases, and certainly with sql, so is a reasonable restriction
+```
+
+## 2026-12-08 17:49 UTC, Claude Code, session_01U3n7wVLqJHc2m1dh3Fqswp
+
+```
+ids cannot go in key strings - we cannot allow data to embed in keys, and alternate representation where the id is a value must be used
+```
+
+## 2026-12-08 18:20 UTC, Claude Code, session_01U3n7wVLqJHc2m1dh3Fqswp
+
+```
+a key may not hold a list. patrun only allows string, number and boolean. instead use a derived value; ask me for the rulings you need
+```
+
+## 2026-12-08 18:39 UTC, Claude Code, session_01U3n7wVLqJHc2m1dh3Fqswp
+
+Answers to the agent's questions, as selected:
+
+```
+Scope: Specification, then examples (Recommended)
+Actor facts: Named records under @ (Recommended)
+Memberships: The one the message names (Recommended)
+Missing: Met in an exclusion (Recommended)
+```
+
+## 2026-12-08 18:57 UTC, Claude Code, session_01U3n7wVLqJHc2m1dh3Fqswp
+
+```
+in patrun basaic.lean we have: /-- A value. The TypeScript port converts a pattern's values to strings
+when it stores them, and the Go port takes strings. -/
+abbrev Value := String
+
+* but does this not contradict the instruction that a value can be a string, number or boolean?
+```
+
+## 2026-12-08 19:02 UTC, Claude Code, session_01U3n7wVLqJHc2m1dh3Fqswp
+
+```
+then the impl is wrong, since "true" != true - the types matter; and for each we have well defined equality, so the conversion to strings seems unecessary
+```
+
+## 2026-12-08 19:39 UTC, Claude Code, session_01U3n7wVLqJHc2m1dh3Fqswp
+
+Answers to the agent's questions, as selected:
+
+```
+Go values: map[string]any (Recommended)
+Matchers: Each its own type (Recommended)
+```

@@ -11,8 +11,9 @@ var Patrun = require('..')
 
 describe('star', function () {
   it('value-types', async () => {
-    // A query has a value for a key when it has a string, a number or a
-    // boolean there. Anything else is no value, to the star as well.
+    // A query has a value for a key when it has a string, a finite number
+    // or a boolean there, of any of the three types. Anything else, NaN and
+    // the infinities among it, is no value, to the star as well.
     ;[
       {},
       { gex: true },
@@ -25,7 +26,7 @@ describe('star', function () {
 
       var what = JSON.stringify(opts)
 
-      ;['x', '', '*', '0', 0, 1.5, -1, NaN, true, false].forEach(function (v) {
+      ;['x', '', '*', '0', 'NaN', 0, -0, 1.5, -1, 1e308, true, false].forEach(function (v) {
         assert.equal(pm.find({ a: v }), 'A', what + ' ' + String(v))
         assert.equal(pm.findExact({ a: v }), 'A', what + ' ' + String(v))
         assert.equal(pm.find({ a: v, b: 2 }), 'A', what + ' ' + String(v))
@@ -40,6 +41,11 @@ describe('star', function () {
         () => {},
         Symbol('s'),
         BigInt(1),
+        NaN,
+        Infinity,
+        -Infinity,
+        new Number(1),
+        new Boolean(true),
         new Date(0),
         new String('x'),
         Object.create(null),
@@ -246,10 +252,13 @@ describe('star', function () {
     pm.add({ a: '*' }, 'AS')
 
     assert.deepStrictEqual(pm.matches({ a: 1 }), [
-      { pattern: { a: '1' }, data: 'A1' },
+      { pattern: { a: 1 }, data: 'A1' },
       { pattern: { a: '*' }, data: 'AS' },
     ])
     assert.deepStrictEqual(pm.matches({ a: 2 }), [
+      { pattern: { a: '*' }, data: 'AS' },
+    ])
+    assert.deepStrictEqual(pm.matches({ a: '1' }), [
       { pattern: { a: '*' }, data: 'AS' },
     ])
     assert.deepStrictEqual(pm.matches({ b: 2 }), [])

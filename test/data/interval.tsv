@@ -7,137 +7,141 @@
 # Basic greater than
 clear	{}		{"interval":true}
 add	{"a":">10"}	GT10
-find	{"a":"11"}	GT10
-find	{"a":"20"}	GT10
-find	{"a":"10"}	null
-find	{"a":"5"}	null
+find	{"a":11}	GT10
+find	{"a":20}	GT10
+find	{"a":10}	null
+find	{"a":5}	null
+# An interval takes numbers only: a string of digits is a string
+find	{"a":"11"}	null
+find	{"a":"20"}	null
+find	{"a":true}	null
 clear	{}		{"interval":true}
 
 # Basic less than
 add	{"a":"<10"}	LT10
-find	{"a":"9"}	LT10
-find	{"a":"5"}	LT10
-find	{"a":"10"}	null
-find	{"a":"15"}	null
+find	{"a":9}	LT10
+find	{"a":5}	LT10
+find	{"a":10}	null
+find	{"a":15}	null
 clear	{}		{"interval":true}
 
 # Greater than or equal
 add	{"a":">=10"}	GTE10
-find	{"a":"10"}	GTE10
-find	{"a":"11"}	GTE10
-find	{"a":"9"}	null
+find	{"a":10}	GTE10
+find	{"a":11}	GTE10
+find	{"a":9}	null
 clear	{}		{"interval":true}
 
 # Less than or equal
 add	{"a":"<=10"}	LTE10
-find	{"a":"10"}	LTE10
-find	{"a":"9"}	LTE10
-find	{"a":"11"}	null
+find	{"a":10}	LTE10
+find	{"a":9}	LTE10
+find	{"a":11}	null
 clear	{}		{"interval":true}
 
 # Range with AND
 add	{"a":">10&<20"}	BETWEEN
-find	{"a":"15"}	BETWEEN
-find	{"a":"11"}	BETWEEN
-find	{"a":"19"}	BETWEEN
-find	{"a":"10"}	null
-find	{"a":"20"}	null
-find	{"a":"5"}	null
-find	{"a":"25"}	null
+find	{"a":15}	BETWEEN
+find	{"a":11}	BETWEEN
+find	{"a":19}	BETWEEN
+find	{"a":10}	null
+find	{"a":20}	null
+find	{"a":5}	null
+find	{"a":25}	null
 clear	{}		{"interval":true}
 
 # Range with inclusive bounds
 add	{"a":">=10&<=20"}	RANGE
-find	{"a":"10"}	RANGE
-find	{"a":"15"}	RANGE
-find	{"a":"20"}	RANGE
-find	{"a":"9"}	null
-find	{"a":"21"}	null
+find	{"a":10}	RANGE
+find	{"a":15}	RANGE
+find	{"a":20}	RANGE
+find	{"a":9}	null
+find	{"a":21}	null
 clear	{}		{"interval":true}
 
 # Bracket notation
 add	{"a":"[10,20]"}	CLOSED
-find	{"a":"10"}	CLOSED
-find	{"a":"15"}	CLOSED
-find	{"a":"20"}	CLOSED
-find	{"a":"9"}	null
-find	{"a":"21"}	null
+find	{"a":10}	CLOSED
+find	{"a":15}	CLOSED
+find	{"a":20}	CLOSED
+find	{"a":9}	null
+find	{"a":21}	null
 clear	{}		{"interval":true}
 
 # Open bracket notation
 add	{"a":"(10,20)"}	OPEN
-find	{"a":"15"}	OPEN
-find	{"a":"11"}	OPEN
-find	{"a":"19"}	OPEN
-find	{"a":"10"}	null
-find	{"a":"20"}	null
+find	{"a":15}	OPEN
+find	{"a":11}	OPEN
+find	{"a":19}	OPEN
+find	{"a":10}	null
+find	{"a":20}	null
 clear	{}		{"interval":true}
 
 # Half-open intervals
 add	{"a":"[10,20)"}	HALFOPEN
-find	{"a":"10"}	HALFOPEN
-find	{"a":"15"}	HALFOPEN
-find	{"a":"19"}	HALFOPEN
-find	{"a":"20"}	null
-find	{"a":"9"}	null
+find	{"a":10}	HALFOPEN
+find	{"a":15}	HALFOPEN
+find	{"a":19}	HALFOPEN
+find	{"a":20}	null
+find	{"a":9}	null
 clear	{}		{"interval":true}
 
 # OR intervals (targets gap detection in matchers.js lines 276-286)
 add	{"a":"<=10||>=20"}	OUTSIDE
-find	{"a":"5"}	OUTSIDE
-find	{"a":"10"}	OUTSIDE
-find	{"a":"20"}	OUTSIDE
-find	{"a":"25"}	OUTSIDE
-find	{"a":"15"}	null
+find	{"a":5}	OUTSIDE
+find	{"a":10}	OUTSIDE
+find	{"a":20}	OUTSIDE
+find	{"a":25}	OUTSIDE
+find	{"a":15}	null
 clear	{}		{"interval":true}
 
 # Same-number boundary OR (targets hn===un branch in scan, lines 276-286)
 add	{"a":"<10||>10"}	NOT10
-find	{"a":"5"}	NOT10
-find	{"a":"15"}	NOT10
-find	{"a":"10"}	null
+find	{"a":5}	NOT10
+find	{"a":15}	NOT10
+find	{"a":10}	null
 clear	{}		{"interval":true}
 
 # Same-number boundary with equal
 add	{"a":"<=10||>10"}	ALL
-find	{"a":"5"}	ALL
-find	{"a":"10"}	ALL
-find	{"a":"15"}	ALL
+find	{"a":5}	ALL
+find	{"a":10}	ALL
+find	{"a":15}	ALL
 clear	{}		{"interval":true}
 
 # Same-number with ueq/ult/ulte gap (targets matchers.js lines 276-282)
 add	{"a":">10||<=10"}	ALLGAP
-find	{"a":"5"}	ALLGAP
-find	{"a":"10"}	ALLGAP
-find	{"a":"15"}	ALLGAP
+find	{"a":5}	ALLGAP
+find	{"a":10}	ALLGAP
+find	{"a":15}	ALLGAP
 clear	{}		{"interval":true}
 
 # Same-number both > directions (targets matchers.js lines 283-286 overlap)
 add	{"a":">10||>10"}	GTGT
-find	{"a":"15"}	GTGT
-find	{"a":"10"}	null
+find	{"a":15}	GTGT
+find	{"a":10}	null
 clear	{}		{"interval":true}
 
 # >=10 || >=10
 add	{"a":">=10||>=10"}	GTEGTE
-find	{"a":"10"}	GTEGTE
-find	{"a":"15"}	GTEGTE
-find	{"a":"9"}	null
+find	{"a":10}	GTEGTE
+find	{"a":15}	GTEGTE
+find	{"a":9}	null
 clear	{}		{"interval":true}
 
 # Interval with multi-key
-add	{"a":">10","b":"1"}	GT10B1
-find	{"a":"15","b":"1"}	GT10B1
-find	{"a":"15","b":"2"}	null
-find	{"a":"5","b":"1"}	null
+add	{"a":">10","b":1}	GT10B1
+find	{"a":15,"b":1}	GT10B1
+find	{"a":15,"b":2}	null
+find	{"a":5,"b":1}	null
 clear	{}		{"interval":true}
 
 # Interval with gex combined
 clear	{}		{"interval":true,"gex":true}
 add	{"a":">10","b":"x*"}	GT10BX
-find	{"a":"15","b":"xyz"}	GT10BX
-find	{"a":"15","b":"abc"}	null
-find	{"a":"5","b":"xyz"}	null
+find	{"a":15,"b":"xyz"}	GT10BX
+find	{"a":15,"b":"abc"}	null
+find	{"a":5,"b":"xyz"}	null
 clear	{}		{"interval":true}
 
 # A value with a dot and no operator is an exact value, and not an interval
@@ -148,77 +152,80 @@ add	{"v":"x.y"}	XY
 add	{"v":"1.5,2.5"}	PAIR
 find	{"v":"1.0"}	ONE-POINT-ZERO
 find	{"v":"1"}	null
+find	{"v":1}	null
 find	{"v":"a.b"}	AB
 find	{"v":"x.y"}	XY
 find	{"v":"1.5,2.5"}	PAIR
-find	{"v":"2"}	null
+find	{"v":2}	null
 clear	{}		{"interval":true}
 
 # Intervals with the same numbers and different tests are different patterns
 add	{"a":"[10,20]"}	IN
 add	{"a":"<10||>20"}	OUT
-find	{"a":"15"}	IN
-find	{"a":"10"}	IN
-find	{"a":"5"}	OUT
-find	{"a":"25"}	OUT
+find	{"a":15}	IN
+find	{"a":10}	IN
+find	{"a":5}	OUT
+find	{"a":25}	OUT
 clear	{}		{"interval":true}
 
 # < and <= of one number are different patterns
 add	{"a":"<10"}	LT
 add	{"a":"<=10"}	LTE
-find	{"a":"5"}	LT
-find	{"a":"10"}	LTE
-find	{"a":"11"}	null
+find	{"a":5}	LT
+find	{"a":10}	LTE
+find	{"a":11}	null
 clear	{}		{"interval":true}
 
 # An open and a closed interval of the same numbers are different patterns
 add	{"a":"(10,20)"}	OPEN
 add	{"a":"[10,20]"}	CLOSED
-find	{"a":"15"}	OPEN
-find	{"a":"10"}	CLOSED
-find	{"a":"20"}	CLOSED
-find	{"a":"21"}	null
+find	{"a":15}	OPEN
+find	{"a":10}	CLOSED
+find	{"a":20}	CLOSED
+find	{"a":21}	null
 clear	{}		{"interval":true}
 
 # The same interval added twice holds the later data, and can be removed
 add	{"a":"=12"}	FIRST
 add	{"a":"=12"}	SECOND
-find	{"a":"12"}	SECOND
-collect	{"a":"12"}	["SECOND"]
+find	{"a":12}	SECOND
+collect	{"a":12}	["SECOND"]
 remove	{"a":"=12"}
-find	{"a":"12"}	null
+find	{"a":12}	null
 clear	{}		{"interval":true}
 
 # Two tests for equality with one number are one such test
 add	{"a":"=10&=10"}	TEN
-find	{"a":"10"}	TEN
-find	{"a":"11"}	null
+find	{"a":10}	TEN
+find	{"a":11}	null
 add	{"a":"=10"}	TEN-AGAIN
-find	{"a":"10"}	TEN-AGAIN
-collect	{"a":"10"}	["TEN-AGAIN"]
+find	{"a":10}	TEN-AGAIN
+collect	{"a":10}	["TEN-AGAIN"]
 clear	{}		{"interval":true}
 
-# A query's value is a number only when the whole of it is a decimal
-# number: an optional sign, digits with an optional fraction, and an
-# optional exponent
+# A query's value meets an interval only when it is a number, however
+# the number is written
 add	{"n":">10"}	OVER
-find	{"n":"50"}	OVER
-find	{"n":"+50"}	OVER
-find	{"n":"50."}	OVER
-find	{"n":".5e2"}	OVER
-find	{"n":"5e1"}	OVER
-find	{"n":"5E+1"}	OVER
-find	{"n":"050"}	OVER
-find	{"n":"50.000"}	OVER
-find	{"n":"1e21"}	OVER
-find	{"n":"-50"}	null
-find	{"n":"1e-999"}	null
-find	{"n":"-0"}	null
-find	{"n":"10"}	null
-find	{"n":"1e1"}	null
-# ... and nothing else is a number: no spaces, no text after it, and no
-# Infinity, NaN, hexadecimal or underscores. A number too large to hold
-# is not one either
+find	{"n":50}	OVER
+find	{"n":5e1}	OVER
+find	{"n":5E+1}	OVER
+find	{"n":50.000}	OVER
+find	{"n":1e21}	OVER
+find	{"n":-50}	null
+find	{"n":0}	null
+find	{"n":-0}	null
+find	{"n":10}	null
+find	{"n":1e1}	null
+# ... and a string is never a number, however it is written: not as a
+# decimal number, nor with spaces, text after it, Infinity, NaN,
+# hexadecimal or underscores, nor too large to hold
+find	{"n":"50"}	null
+find	{"n":"+50"}	null
+find	{"n":"50."}	null
+find	{"n":".5e2"}	null
+find	{"n":"5e1"}	null
+find	{"n":"050"}	null
+find	{"n":"50.000"}	null
 find	{"n":"50; drop table x"}	null
 find	{"n":" 50"}	null
 find	{"n":"50 "}	null
@@ -245,20 +252,23 @@ find	{"n":"--50"}	null
 find	{"n":"0b110010"}	null
 clear	{}		{"interval":true}
 
-# ... so a value that only starts with a number is no number, whatever
-# interval is asked
+# ... so a string meets no interval, whatever interval is asked, and
+# whether or not it is written as a number
 add	{"n":"<100"}	UNDER
 add	{"n":"=7"}	SEVEN
-find	{"n":"7"}	SEVEN
-find	{"n":"7.0"}	SEVEN
-find	{"n":"7e0"}	SEVEN
-find	{"n":"0.7e1"}	SEVEN
+find	{"n":7}	SEVEN
+find	{"n":7.0}	SEVEN
+find	{"n":7e0}	SEVEN
+find	{"n":0.7e1}	SEVEN
+find	{"n":"7"}	null
+find	{"n":"=7"}	null
 find	{"n":"7abc"}	null
 find	{"n":"7 "}	null
 find	{"n":"-1e999"}	null
 find	{"n":"-Infinity"}	null
-find	{"n":"-5"}	UNDER
-find	{"n":"1e-999"}	UNDER
+find	{"n":-5}	UNDER
+find	{"n":"-5"}	null
+find	{"n":1e-300}	UNDER
 clear	{}		{"interval":true}
 
 # A number in a pattern is read the same way. A value with any other,
@@ -268,14 +278,14 @@ add	{"n":">1e1"}	OVER-TEN
 add	{"n":"[1,0x20]"}	HEX-END
 add	{"n":"<1e999"}	TOO-LARGE
 add	{"n":">=+2.5E0&<3."}	SIGNED
-find	{"n":"17"}	OVER-TEN
-find	{"n":"10"}	null
-find	{"n":"2.5"}	SIGNED
-find	{"n":"2.75"}	SIGNED
-find	{"n":"3"}	null
+find	{"n":17}	OVER-TEN
+find	{"n":10}	null
+find	{"n":2.5}	SIGNED
+find	{"n":2.75}	SIGNED
+find	{"n":3}	null
 find	{"n":">0x10"}	HEX
 find	{"n":"[1,0x20]"}	HEX-END
 find	{"n":"<1e999"}	TOO-LARGE
-find	{"n":"5"}	null
+find	{"n":5}	null
 list	{}	[{"pattern":{"n":"<1e999"},"data":"TOO-LARGE"},{"pattern":{"n":">0x10"},"data":"HEX"},{"pattern":{"n":"[1,0x20]"},"data":"HEX-END"},{"pattern":{"n":">=+2.5E0&<3."},"data":"SIGNED"},{"pattern":{"n":">1e1"},"data":"OVER-TEN"}]
 clear

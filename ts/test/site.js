@@ -30,6 +30,16 @@ const VERSION = PACKAGE.version
 const GO_VERSION = /const Version = "([^"]+)"/.exec(
   Fs.readFileSync(Path.join(ROOT, 'go', 'patrun.go'), 'utf8'),
 )[1]
+// The ports whose changelog has an `## Unreleased` part, which holds
+// changes that no release has. While there is one, the pages describe the
+// next release, which follows VERSION and GO_VERSION.
+const UNRELEASED = [
+  { dir: 'ts', name: 'the npm package' },
+  { dir: 'go', name: 'the Go module' },
+].filter((port) =>
+  /^## Unreleased$/m.test(Fs.readFileSync(Path.join(ROOT, port.dir, 'CHANGELOG.md'), 'utf8')),
+)
+const RELEASE = release(UNRELEASED)
 const TAGLINE = 'Match JavaScript objects and Go maps against patterns, most specific first'
 
 const SECTIONS = [
@@ -163,7 +173,35 @@ function fill(markdown) {
   return markdown
     .replaceAll('{{version}}', VERSION)
     .replaceAll('{{go_version}}', GO_VERSION)
+    .replaceAll('{{release}}', RELEASE.label)
     .replaceAll('{{tagline}}', TAGLINE)
+}
+
+// How the site names what it describes: as a label, as the sentence under
+// a page, as a notice at the head of a page, which is HTML, and as the
+// start of the sentence that opens llms.txt. With no unreleased changes,
+// that is the published versions, and there is no notice. With some, it is
+// the next release, which follows those versions: the notice says that it
+// is not yet published, and links to its changes.
+function release(unreleased) {
+  const versions = `${VERSION} for JavaScript and ${GO_VERSION} for Go`
+  if (!unreleased.length) {
+    return {
+      label: `patrun ${VERSION} for JavaScript, ${GO_VERSION} for Go`,
+      page: `This page describes patrun ${versions}.`,
+      notice: '',
+      site: `The documentation of patrun ${versions} is`,
+    }
+  }
+  const logs = unreleased
+    .map((port) => `<a href="${REPOSITORY}/blob/${BRANCH}/${port.dir}/CHANGELOG.md#unreleased">${port.name}</a>`)
+    .join(' and of ')
+  return {
+    label: `The next release of patrun, after ${versions}`,
+    page: `This page describes the next release of patrun, which follows ${versions}.`,
+    notice: `This page describes the next release of patrun, which is not yet published. The published versions are ${versions}. What the next release changes is in the changelog of ${logs}.`,
+    site: `The documentation of the next release of patrun, which follows ${versions} and is not yet published, is`,
+  }
 }
 
 function directiveOf(line) {
@@ -259,6 +297,7 @@ function render(layout, page, pages) {
   let tocInline = ''
   let pagerHtml = ''
   let describes = ''
+  let unreleased = ''
   if (page.section !== null) {
     const items = tocItems(page)
     nav = sideNav(page, pages)
@@ -267,7 +306,8 @@ function render(layout, page, pages) {
       tocInline = `<nav class="toc-inline" aria-label="On this page">\n<details>\n<summary>On this page</summary>\n${items}</details>\n</nav>\n`
     }
     pagerHtml = pager(page, pages)
-    describes = `<p class="describes">This page describes patrun ${VERSION} for JavaScript and ${GO_VERSION} for Go. <a href="${source}">Edit this page</a> · <a href="/${twinPath(page)}">This page as Markdown</a></p>\n`
+    if (RELEASE.notice) unreleased = `<p class="unreleased">${RELEASE.notice}</p>\n`
+    describes = `<p class="describes">${RELEASE.page} <a href="${source}">Edit this page</a> · <a href="/${twinPath(page)}">This page as Markdown</a></p>\n`
   }
   const headTitle = home ? `patrun: ${page.title}` : `${page.title} · patrun`
   const bodyClass = page.section !== null ? `doc section-${SECTIONS[page.section].dir}` : home ? 'home' : 'plain'
@@ -284,8 +324,10 @@ function render(layout, page, pages) {
     .replaceAll('{{toc}}', toc)
     .replaceAll('{{pager}}', pagerHtml)
     .replaceAll('{{describes}}', describes)
+    .replaceAll('{{unreleased}}', unreleased)
     .replaceAll('{{version}}', VERSION)
     .replaceAll('{{go_version}}', GO_VERSION)
+    .replaceAll('{{release}}', escape(RELEASE.label))
     .replaceAll('{{tagline}}', escape(TAGLINE))
     .replaceAll('{{source}}', source)
     .replaceAll('{{root}}', '/')
@@ -429,7 +471,7 @@ function listing(pages, section) {
 }
 
 function llms(pages) {
-  let out = `# patrun\n\n> ${TAGLINE}.\n\nThe documentation of patrun ${VERSION} for JavaScript and ${GO_VERSION} for Go is in four kinds of page: tutorials, how-to guides, reference, and explanation. Every page has a Markdown version at its address, with \`.md\` in place of \`.html\`.\n`
+  let out = `# patrun\n\n> ${TAGLINE}.\n\n${RELEASE.site} in four kinds of page: tutorials, how-to guides, reference, and explanation. Every page has a Markdown version at its address, with \`.md\` in place of \`.html\`.\n`
   SECTIONS.forEach((section, i) => {
     out += `\n## ${section.label}\n\n`
     for (const p of members(pages, i)) out += `- [${p.title}](${HOMEPAGE}/${twinPath(p)}): ${p.description}\n`
@@ -866,6 +908,40 @@ function show(expr) {
 function hasGo() {
   return ChildProcess.spawnSync('go', ['version']).status === 0
 }
+
+test('the site says which release it describes', () => {
+  const { pages, files } = site()
+  for (const page of pages) {
+    const html = files.get(page.path).toString()
+    assert.ok(html.includes(RELEASE.label), `${page.path}: its footer does not name the release`)
+    if (page.section !== null) {
+      assert.ok(html.includes(RELEASE.page), `${page.path}: the release it describes`)
+      assert.strictEqual(html.includes('<p class="unreleased">'), UNRELEASED.length > 0, `${page.path}: its notice`)
+      assert.ok(html.includes(RELEASE.notice), `${page.path}: what its notice says`)
+    }
+  }
+  assert.ok(files.get('llms.txt').toString().includes(RELEASE.site), 'llms.txt: the release it describes')
+
+  // With no unreleased changes, the site describes the published versions.
+  const published = release([])
+  assert.strictEqual(published.label, `patrun ${VERSION} for JavaScript, ${GO_VERSION} for Go`)
+  assert.strictEqual(published.page, `This page describes patrun ${VERSION} for JavaScript and ${GO_VERSION} for Go.`)
+  assert.strictEqual(published.notice, '')
+  assert.ok(!/next release|not yet published/.test(JSON.stringify(published)))
+
+  // With some, it describes the release that follows them, and links to
+  // the changes of each port that has some.
+  const one = release([{ dir: 'go', name: 'the Go module' }])
+  assert.match(one.label, /^The next release of patrun, after /)
+  assert.match(one.page, /^This page describes the next release of patrun, which follows /)
+  assert.match(one.notice, /which is not yet published\./)
+  assert.ok(one.notice.includes(`${REPOSITORY}/blob/${BRANCH}/go/CHANGELOG.md#unreleased`))
+  assert.ok(!one.notice.includes('ts/CHANGELOG.md'))
+  assert.match(one.site, /is not yet published, is$/)
+  for (const text of Object.values(one)) {
+    assert.ok(text.includes(VERSION) && text.includes(GO_VERSION), 'the versions it follows')
+  }
+})
 
 test('the package homepage is the site', () => {
   assert.match(HOMEPAGE, /^https:\/\/[^/]+(\/[^/]+)?$/, 'package.json homepage, with no trailing slash')

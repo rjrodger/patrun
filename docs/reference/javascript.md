@@ -45,7 +45,7 @@ Patrun({ gex: null, order: undefined }).add({ a: 'x*' }, 'X').find({ a: 'xy' }) 
 
 Stores `data` under `pattern`, and returns the router. Adding a pattern again replaces its data.
 
-`pattern` is a map whose keys are strings that are not empty and whose values are strings, numbers, or booleans. For any other pattern `add` throws a `TypeError` and changes nothing: see [What patterns and queries hold](/reference/values.html).
+`pattern` is a map whose keys are strings that are not empty and whose values are strings, finite numbers, or booleans. Each value keeps its type, so `{ a: 1 }` and `{ a: '1' }` are two patterns. For any other pattern `add` throws a `TypeError` and changes nothing: see [What patterns and queries hold](/reference/values.html).
 
 `data` is required. It may be anything but `null` and `undefined`. With `data` left out, or `null` or `undefined`, `add` throws a `TypeError` whose message names `remove`, and changes nothing. To clear a pattern, call `remove`.
 
@@ -57,7 +57,9 @@ const pm = patrun().add({ a: 1 }, 'A')
 pm.add({ a: 2 }) // throws TypeError
 pm.add({ a: 2 }, null) // throws TypeError
 pm.add({ a: 2, b: undefined }, 'X') // throws TypeError
-pm.list().length // → 1
+pm.add({ a: NaN }, 'X') // throws TypeError
+pm.add({ a: '1' }, 'TEXT')
+pm.list().length // → 2
 ```
 
 ## `.find(query)`
@@ -68,7 +70,7 @@ Gives the data of the pattern that best matches `query`, or `null` if none match
 
 `map` passes its callback an index and an array after each element, so `queries.map(router.find)` throws. Give `find` to `map` inside a function, as the example does.
 
-`find` never throws for a query. What is not a map gives `null`, and a key whose value `add` would refuse is ignored.
+`find` never throws for a query. What is not a map gives `null`, and a key whose value `add` would refuse is ignored. A query's value matches a pattern's exact value only when the two have the same type, so `{ a: '1' }` does not match the pattern `{ a: 1 }`.
 
 ```js
 const patrun = require('patrun')
@@ -77,6 +79,7 @@ const pm = patrun().add({ a: 1 }, 'A').add({ a: 1, b: 2 }, 'AB')
 
 pm.find({ a: 1, b: 2 }) // → 'AB'
 pm.find({ a: 1, b: null }) // → 'A'
+pm.find({ a: '1' }) // → null
 pm.find({ a: 1, b: 2 }, true) // throws TypeError
 const queries = [{ a: 1 }, { a: 2 }]
 queries.map((query) => pm.find(query)) // → ['A', null]
@@ -99,7 +102,7 @@ Gives an array of the data of every pattern that matches `query` and has every k
 
 Gives an array of `{ pattern, data }`, one entry for each pattern that matches `query`, empty if none does. The entries are those whose data `collect` gives, in the [order of `matches`](/reference/matching.html#the-order-of-matches): the most specific first. So the first entry's data is what `find` gives, whenever anything matches.
 
-Each entry is a fresh object, and its `pattern` has its values as strings, as `list` gives them.
+Each entry is a fresh object, and its `pattern` has each value in its type, as `list` gives them.
 
 ```js
 const patrun = require('patrun')
@@ -108,7 +111,7 @@ const pm = patrun().add({}, 'ROOT').add({ a: 1 }, 'A').add({ b: 2 }, 'B')
 
 pm.collect({ a: 1, b: 2 }) // → ['ROOT', 'A', 'B']
 pm.matches({ a: 1, b: 2 }).map((entry) => entry.data) // → ['A', 'B', 'ROOT']
-pm.matches({ a: 1 }) // → [{ pattern: { a: '1' }, data: 'A' }, { pattern: {}, data: 'ROOT' }]
+pm.matches({ a: 1 }) // → [{ pattern: { a: 1 }, data: 'A' }, { pattern: {}, data: 'ROOT' }]
 ```
 
 ## `.get(pattern)`
@@ -152,7 +155,7 @@ pm.toString() // → 'a~1..2 -> <X>'
 
 ## `.list(part?)`
 
-Gives an array of `{ pattern, data }`, one entry for each pattern that has every pair of the partial pattern `part`. With no `part`, or `null` or `undefined`, lists every pattern. A value of `part` is had exactly, or is `'*'` for any value. Each entry is a fresh object, and its `pattern` has its values as strings. The order is the [order of a list](/reference/matching.html#the-order-of-a-list).
+Gives an array of `{ pattern, data }`, one entry for each pattern that has every pair of the partial pattern `part`. With no `part`, or `null` or `undefined`, lists every pattern. A value of `part` is had exactly, or is `'*'` for any value. Each entry is a fresh object, and its `pattern` has each value in its type: a string as a string, a number as a number, and a boolean as a boolean. The order is the [order of a list](/reference/matching.html#the-order-of-a-list).
 
 `list` throws a `TypeError` for a `part` that `add` would refuse as a pattern. It also throws a `TypeError`, whose message names `listExact`, if its second argument is anything but `false`, `0`, `''`, `null`, `undefined`, or `NaN`. So `list` too is given to `map` inside a function.
 
@@ -161,8 +164,9 @@ const patrun = require('patrun')
 
 const pm = patrun().add({ a: 1 }, 'A').add({ a: 1, b: 2 }, 'AB')
 
-pm.list({ a: 1 }) // → [{ pattern: { a: '1' }, data: 'A' }, { pattern: { a: '1', b: '2' }, data: 'AB' }]
-pm.list({ b: '*' }) // → [{ pattern: { a: '1', b: '2' }, data: 'AB' }]
+pm.list({ a: 1 }) // → [{ pattern: { a: 1 }, data: 'A' }, { pattern: { a: 1, b: 2 }, data: 'AB' }]
+pm.list({ b: '*' }) // → [{ pattern: { a: 1, b: 2 }, data: 'AB' }]
+pm.list({ a: '1' }) // → []
 pm.list({ a: 1 }, true) // throws TypeError
 ```
 
@@ -175,13 +179,26 @@ const patrun = require('patrun')
 
 const pm = patrun().add({}, 'ROOT').add({ a: 1 }, 'A').add({ a: 1, b: 2 }, 'AB')
 
-pm.listExact({ a: 1 }) // → [{ pattern: { a: '1' }, data: 'A' }]
+pm.listExact({ a: 1 }) // → [{ pattern: { a: 1 }, data: 'A' }]
 pm.listExact() // → [{ pattern: {}, data: 'ROOT' }]
 ```
 
 ## `.toString(formatter?)`
 
-Gives the patterns and their data as text, one line for each pattern, in the [order of a list](/reference/matching.html#the-order-of-a-list). A line is the pattern's pairs, in the router's key order and separated by `, `, then ` -> `, then the data. A pair is `key=value`, or `key~value` where a matcher reads the value as a glob or an interval. The star is `key=*`. The empty pattern has no pairs, so its line starts with the space before `->`.
+Gives the patterns and their data as text, one line for each pattern, in the [order of a list](/reference/matching.html#the-order-of-a-list). A line is the pattern's pairs, in the router's key order and separated by `, `, then ` -> `, then the data. A pair is `key=value`, or `key~value` where a matcher reads the value as a glob or an interval. The star is `key=*`.
+
+The value is written so that its type shows:
+
+| Value | Written as | For example |
+|---|---|---|
+| a number | as `String(number)` writes it | `a=1`, `a=1.5`, `a=-3`, `a=1e+21` |
+| a boolean | `true` or `false` | `a=true` |
+| a string that reads as a number or a boolean, or that begins with a double quote | its text in double quotes | `a="1"`, `a="true"`, `a=""x"` |
+| any other string | its text | `a=x`, `a=1.0`, `a=01`, `a=Infinity` |
+
+A string reads as a number when it is exactly what `String` writes for some finite number, and as a boolean when it is `true` or `false`. `'1.0'`, `'01'`, `'-0'`, `'NaN'`, and `'Infinity'` are written bare, because `String` writes no finite number so. Nothing in a string is escaped. So a value written with a double quote first is always a string in double quotes, and its text is what lies between the first character and the last. Two values that differ are never written alike.
+
+A glob or an interval, after the `~`, is written as it is, whatever it begins with. The empty pattern has no pairs, so its line starts with the space before `->`.
 
 `formatter(data)` gives the text of each piece of data. Without one, the text of the data is written in angle brackets. The default never throws: data that has no text, such as a symbol or an object with no prototype, is still written.
 
@@ -193,6 +210,7 @@ const patrun = require('patrun')
 const pm = patrun().add({ a: 10 }, 'TEN').add({ a: 9 }, 'NINE')
 
 pm.toString() // → 'a=9 -> <NINE>\na=10 -> <TEN>'
+patrun().add({ a: '1' }, 'S').add({ a: 1 }, 'N').add({ a: true }, 'T').toString() // → 'a=1 -> <N>\na=true -> <T>\na="1" -> <S>'
 patrun({ gex: true }).add({}, 'R').add({ a: 'x*' }, 'G').add({ a: '*' }, 'S').toString() // → ' -> <R>\na~x* -> <G>\na=* -> <S>'
 pm.toString((data) => data.toLowerCase()) // → 'a=9 -> nine\na=10 -> ten'
 pm.toString(true) // throws TypeError
@@ -200,13 +218,13 @@ pm.toString(true) // throws TypeError
 
 ## `.toTree(formatter?)`
 
-Gives the router's tree as text, for a person to read. It shows each key of the tree with its values below it, indented: the exact values, then the globs and intervals, then the star. It shows the data at the node where a pattern's keys run out, and the skip paths, which pass over a key. The layout of the text is not part of the API. `formatter` is as for `toString`. The text has a level for each pair of a pattern, so for a pattern of many thousands of pairs it is very large, and `toTree` can throw a `RangeError`. `toString` and `list` have no such limit.
+Gives the router's tree as text, for a person to read. It shows each key of the tree with its values below it, indented: the exact values, then the globs and intervals, then the star. A value is written as `toString` writes it, so that its type shows. It shows the data at the node where a pattern's keys run out, and the skip paths, which pass over a key. The layout of the text is not part of the API. `formatter` is as for `toString`. The text has a level for each pair of a pattern, so for a pattern of many thousands of pairs it is very large, and `toTree` can throw a `RangeError`. `toString` and `list` have no such limit.
 
 How the tree is built is in [How the tree finds a match](/explanation/the-tree.html).
 
 ## `.toJSON()`
 
-Gives what `list()` gives: an array of `{ pattern, data }` for every pattern. Its arguments are ignored. So `JSON.stringify(router)` gives the entries as JSON, and so does `JSON.stringify` of an object that holds a router, as `{ r: router }`.
+Gives what `list()` gives: an array of `{ pattern, data }` for every pattern, each value of a pattern in its type. Its arguments are ignored. So `JSON.stringify(router)` gives the entries as JSON, and so does `JSON.stringify` of an object that holds a router, as `{ r: router }`.
 
 A router is made again from the entries by adding each one:
 
@@ -216,7 +234,7 @@ const patrun = require('patrun')
 const pm = patrun().add({ a: 1 }, 'A').add({ a: 1, b: 2 }, 'AB')
 const text = JSON.stringify(pm)
 
-text // → '[{"pattern":{"a":"1"},"data":"A"},{"pattern":{"a":"1","b":"2"},"data":"AB"}]'
+text // → '[{"pattern":{"a":1},"data":"A"},{"pattern":{"a":1,"b":2},"data":"AB"}]'
 
 const copy = patrun()
 for (const entry of JSON.parse(text)) copy.add(entry.pattern, entry.data)

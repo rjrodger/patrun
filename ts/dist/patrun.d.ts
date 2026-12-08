@@ -17,7 +17,7 @@ interface PatrunOptions {
 }
 interface PatrunEntry<Data = unknown> {
     pattern: {
-        [key: string]: string;
+        [key: string]: PatrunValue;
     };
     data: Data;
 }

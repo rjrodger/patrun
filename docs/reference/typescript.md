@@ -10,7 +10,7 @@ Each type is exported by name: `import type { PatrunRouter } from 'patrun'`. The
 | `PatrunRouter<Data>` | A router. `Data` is what a pattern holds, and is `unknown` if not given. |
 | `PatrunMaker` | The type of `patrun` and of `Patrun`: called, or made with `new`, with `PatrunOptions`, `null`, or nothing. It takes `Data` as a type argument, so `patrun<string>()` is a `PatrunRouter<string>`. |
 | `PatrunOptions` | The options, each optional: `gex` and `interval`, each a `boolean`, a `readonly string[]`, or `null`, and `order`, a `readonly string[]` or `null`. |
-| `PatrunEntry<Data>` | One entry of what `list`, `listExact`, `matches`, and `toJSON` give: `pattern`, a map of keys to strings, and `data`, a `Data`. |
+| `PatrunEntry<Data>` | One entry of what `list`, `listExact`, `matches`, and `toJSON` give: `pattern`, a map of keys to `PatrunValue`s, each value in its type, and `data`, a `Data`. |
 | `PatrunValue` | A value of a pattern: a `string`, a `number`, or a `boolean`. |
 | `PatrunPattern` | A pattern: a map of keys to `PatrunValue`s. |
 | `PatrunPatternOf<P>` | What an object of type `P` must be for `add`, `get`, `remove`, `list`, and `listExact` to take it: no symbol for a key, and each of its members a `PatrunValue`. An interface, a type alias, or a `Record` whose members are values is a pattern, and so is one with optional members. |
@@ -32,4 +32,4 @@ The methods of a `PatrunRouter<Data>` have these types:
 
 A router of no stated `Data` holds `unknown`, so what `find` gives must be narrowed before it is used. A pattern whose member is a `Date`, an array, or an object does not compile, and neither does an instance of a class with methods.
 
-What compiles is not in every case what a function takes when it runs. A query may be any object to the types, so an array or an instance of a class compiles, and matches nothing. A string compiles neither as a query nor as a pattern, though `find` would answer `null` for it. An instance of a class with no methods compiles as a pattern, and `add` throws a `TypeError` for it.
+What compiles is not in every case what a function takes when it runs. A query may be any object to the types, so an array or an instance of a class compiles, and matches nothing. A string compiles neither as a query nor as a pattern, though `find` would answer `null` for it. An instance of a class with no methods compiles as a pattern, and `add` throws a `TypeError` for it. `NaN` and `Infinity` are of type `number`, so a pattern that holds one compiles, and `add` throws a `TypeError` for it.

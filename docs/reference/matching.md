@@ -13,10 +13,12 @@ A pattern's value for a key is one of:
 
 | Value | Matches a query value that |
 |---|---|
-| an exact value, such as `'list'` or `10` | is the same text |
-| `'*'`, the star | is any value, the empty string included |
-| a glob, such as `'l*'`, at a key where the glob matcher works | the glob takes |
+| an exact value, such as `'list'`, `10`, or `true` | is the same value: of the same type, and equal in it |
+| `'*'`, the star | is any value, of any type, the empty string included |
+| a glob, such as `'l*'`, at a key where the glob matcher works | is a string that the glob takes |
 | an interval, such as `'>10'`, at a key where the interval matcher works | is a number in the interval |
+
+So the pattern value `10` matches the query value `10` or `10.0`, and not `'10'`. The pattern value `'10'` matches only the string `'10'`. What makes two values the same is in [What patterns and queries hold](/reference/values.html).
 
 The empty pattern, `{}`, has no keys and matches every query that is a map.
 
@@ -33,7 +35,9 @@ A matcher works at every key, or at the keys the router names for it:
 | an array of keys, such as `['name']` | the keys the array names, and no other |
 | an empty array | no key |
 
-At a key where no matcher works, a value such as `'a*'` or `'[1,2]'` is an exact value. That holds in a pattern given to `add`, and in what `get`, `remove`, `list`, and `listExact` are asked for.
+A matcher takes values of one type. A glob matches strings only, so the glob `'1*'` does not take the number `10`. An interval matches numbers only, so the interval `'>5'` takes the number `7` and not the string `'7'`, and takes no boolean. A query value of any other type meets neither, and is matched by the exact values and the star alone.
+
+A glob and an interval are written as strings. A pattern value that is a number or a boolean is always an exact value, whatever matchers are on. At a key where no matcher works, a string such as `'a*'` or `'[1,2]'` is an exact value too. That holds in a pattern given to `add`, and in what `get`, `remove`, `list`, and `listExact` are asked for.
 
 ```js
 const patrun = require('patrun')
@@ -47,7 +51,25 @@ pm.find({ code: 'abc' }) // → null
 pm.find({ code: 'a*' }) // → 'EXACT'
 ```
 
-The star, `'*'`, is no matcher's. It takes any value at every key, with matchers or without them.
+Here `size` has the interval matcher and `name` the glob matcher, and each takes only its own type:
+
+```js
+const patrun = require('patrun')
+
+const pm = patrun({ gex: ['name'], interval: ['size'] })
+  .add({ name: '1*' }, 'GLOB')
+  .add({ size: '>5' }, 'OVER-5')
+  .add({ size: 3 }, 'THREE')
+
+pm.find({ name: '10' }) // → 'GLOB'
+pm.find({ name: 10 }) // → null  a glob takes strings only
+pm.find({ size: 7 }) // → 'OVER-5'
+pm.find({ size: '7' }) // → null  an interval takes numbers only
+pm.find({ size: 3 }) // → 'THREE'
+pm.find({ size: '3' }) // → null
+```
+
+The star, `'*'`, is no matcher's. It takes any value at every key, a string, a number, or a boolean, with matchers or without them. The star is the string `'*'` only: no number or boolean is the star.
 
 No exact value is the text `*` on its own, because a pattern value of `'*'` is always the star. A pattern made from data therefore has the star at any key where the value in the data is `*`. At a key where the glob matcher does not work, no pattern value takes the text `*` and no other value. At a key where the glob matcher works, the glob `'**'` takes the text `*` and no other value: see [Globs](#globs).
 
@@ -123,9 +145,9 @@ At a key where the interval matcher works, a pattern value written with an opera
 | `>=10&<20` | both tests |
 | `<10\|\|>20` | either test |
 
-A value of a query is a number only when the whole of it is a decimal number: an optional sign, digits with an optional fraction, and an optional exponent, as in `15`, `-1.5`, or `2e3`. A point with digits on one side only is read too, as in `.5` and `5.`. `Infinity`, `NaN`, hexadecimal, underscores, and a value with spaces or anything after the number are not numbers.
+An interval takes a value of a query only when the value is a number. A string never meets an interval, not even a string of digits such as `'15'`, and a boolean never does. `NaN` and the infinities are no value in a query, so they meet nothing.
 
-The numbers in a pattern are decimal numbers too, and a value with any other is an exact value. A pattern may have spaces around a number. Write a pattern's number with a digit on each side of its point, and with no sign in an exponent that follows a fraction. `>.5`, `>5.`, and `>1.5e-3` are exact values, where `>0.5`, `>5`, and `>15e-4` are intervals. A number on its own, such as `10`, is an exact value.
+An interval is a string in a pattern, and the numbers in it are written in decimal: an optional sign, digits with an optional fraction, and an optional exponent, as in `15`, `-1.5`, or `2e3`. A string with any other number in it is an exact value. A pattern may have spaces around a number. Write a pattern's number with a digit on each side of its point, and with no sign in an exponent that follows a fraction. `>.5`, `>5.`, and `>1.5e-3` are exact values, where `>0.5`, `>5`, and `>15e-4` are intervals. A string with a number on its own, such as `'10'`, is an exact value, and so is the number `10`.
 
 The intervals of a key come in this order:
 
@@ -140,7 +162,16 @@ An interval is one pattern however it is written: `[10,20]`, `10..20`, and `>=10
 
 `list`, `listExact`, `collect`, and `toString` give patterns in one order. Two patterns are compared property by property, as the second test of the order of the matches compares them: the first property at which they differ decides, by its key in the router's key order, or, at the same key, by its value. The number of properties does not decide. A pattern comes before every pattern that begins with its properties, so `{ a: 1 }` comes before `{ a: 1, b: 2 }`.
 
-The values of a key come in this order: the exact values, whole numbers first in numeric order and then the others as text; then the globs; then the intervals; then the star.
+The values of a key come in this order:
+
+1. The numbers, in numeric order.
+2. `false`, then `true`.
+3. The strings that are exact values, in the order of their text, as code points.
+4. The globs.
+5. The intervals.
+6. The star.
+
+A string of digits is a string, so `'10'` comes before `'9'`, and both come after every number and boolean:
 
 ```js
 const patrun = require('patrun')
@@ -150,8 +181,12 @@ const pm = patrun()
   .add({ a: 10 }, 'TEN')
   .add({ a: '*' }, 'ANY')
   .add({ a: 9 }, 'NINE')
+  .add({ a: '10' }, 'TEXT-10')
+  .add({ a: '9' }, 'TEXT-9')
+  .add({ a: true }, 'TRUE')
+  .add({ a: -1.5 }, 'MINUS')
 
-pm.list().map((entry) => entry.data) // → ['NINE', 'TEN', 'X', 'ANY']
+pm.list().map((entry) => entry.data) // → ['MINUS', 'NINE', 'TEN', 'TRUE', 'TEXT-10', 'TEXT-9', 'X', 'ANY']
 ```
 
 A pattern with more properties can come before one with fewer. Here `{ a: 1, b: 2 }` comes before `{ b: 2 }`, because `a` comes before `b`:

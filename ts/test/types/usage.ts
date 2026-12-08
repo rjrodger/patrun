@@ -205,7 +205,10 @@ void found
 // specific first.
 const matched: PatrunEntry<number>[] = numbers.matches({ a: 1 })
 const first: number = matched[0].data
-const firstpattern: { [key: string]: string } = matched[0].pattern
+const firstpattern: { [key: string]: PatrunValue } = matched[0].pattern
+// @ts-expect-error an entry's values keep their types: not every one is a string
+const firststrings: { [key: string]: string } = matched[0].pattern
+void firststrings
 // @ts-expect-error matches gives entries, not data
 const matcheddata: number[] = numbers.matches({ a: 1 })
 // @ts-expect-error matches is asked about a query
@@ -259,15 +262,18 @@ numbers.list('a:1')
 // @ts-expect-error a partial pattern is not an array
 numbers.list(['a'])
 
-// list gives each pattern with its values as strings, and its data.
+// list gives each pattern with each value in its type, and its data.
 const entries: PatrunEntry<number>[] = numbers.list()
 const part: PatrunPattern = { a: 1, b: '*' }
 numbers.list(part)
 numbers.list(null)
 numbers.list(undefined)
-const key: string = entries[0].pattern.a
+const key: string | number | boolean = entries[0].pattern.a
+// @ts-expect-error a value of a pattern may be a number or a boolean
+const keytext: string = entries[0].pattern.a
 const data: number = entries[0].data
 void key
+void keytext
 void data
 
 // listExact is what list with exact was.
@@ -315,9 +321,24 @@ void jsontext
 const maker: PatrunMaker = Patrun
 const sameMaker: PatrunMaker = make
 const value: PatrunValue = 1
+const values: PatrunValue[] = ['x', 1, 1.5, true, false]
+const anyvalue: string | number | boolean = values[0]
+void anyvalue
 // @ts-expect-error a value is not null
 const novalue: PatrunValue = null
 void novalue
+// @ts-expect-error a value is not a bigint
+const bigvalue: PatrunValue = BigInt(1)
+void bigvalue
+// @ts-expect-error a value is not an array
+const listvalue: PatrunValue = [1]
+void listvalue
+// A pattern's values are of the three types, and a query's of any.
+const typed: PatrunPattern = { s: 'x', n: 1, b: true }
+// @ts-expect-error a value of a pattern is not undefined
+const untyped: PatrunPattern = { u: undefined }
+void typed
+void untyped
 const query: PatrunQuery = { a: [1] }
 // The earlier name of PatrunQuery is the same type.
 const earlier: PatrunSubject = query

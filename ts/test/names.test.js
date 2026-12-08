@@ -188,8 +188,8 @@ describe('names', function () {
 
     assert.deepStrictEqual(entries, [
       { pattern: {}, data: 'R' },
-      { pattern: { a: '1' }, data: 'A' },
-      { pattern: { a: '1', b: '*' }, data: 'AB' },
+      { pattern: { a: 1 }, data: 'A' },
+      { pattern: { a: 1, b: '*' }, data: 'AB' },
     ])
 
     for (var i = 0; i < entries.length; i++) {
@@ -209,8 +209,8 @@ describe('names', function () {
     // So do the entries of matches.
     var found = pm.matches({ a: 1, b: 2 })
     assert.deepStrictEqual(found, [
-      { pattern: { a: '1', b: '*' }, data: 'AB' },
-      { pattern: { a: '1' }, data: 'A' },
+      { pattern: { a: 1, b: '*' }, data: 'AB' },
+      { pattern: { a: 1 }, data: 'A' },
       { pattern: {}, data: 'R' },
     ])
     for (var fi = 0; fi < found.length; fi++) {

@@ -15,7 +15,7 @@ go get github.com/rjrodger/patrun/go
 
 ## Write the program
 
-A Go router matches maps of strings. `patrun.New[string]()` makes one that holds a string as each pattern's data. Write this in `main.go`:
+A Go router matches maps whose values are strings, numbers, or booleans, of the type `map[string]any`. `patrun.New[string]()` makes one that holds a string as each pattern's data. Write this in `main.go`:
 
 ```go
 package main
@@ -30,20 +30,20 @@ import (
 func main() {
 	tax := patrun.New[string]()
 
-	if err := tax.Add(map[string]string{"country": "IE"}, "23%"); err != nil {
+	if err := tax.Add(map[string]any{"country": "IE"}, "23%"); err != nil {
 		log.Fatal(err)
 	}
-	if err := tax.Add(map[string]string{"country": "IE", "type": "books"}, "0%"); err != nil {
+	if err := tax.Add(map[string]any{"country": "IE", "type": "books"}, "0%"); err != nil {
 		log.Fatal(err)
 	}
 
-	rate, ok := tax.Find(map[string]string{"country": "IE", "type": "books"})
+	rate, ok := tax.Find(map[string]any{"country": "IE", "type": "books"})
 	fmt.Println(rate, ok) // 0% true
 
-	rate, ok = tax.Find(map[string]string{"country": "IE", "type": "food"})
+	rate, ok = tax.Find(map[string]any{"country": "IE", "type": "food"})
 	fmt.Println(rate, ok) // 23% true
 
-	_, ok = tax.Find(map[string]string{"country": "FR"})
+	_, ok = tax.Find(map[string]any{"country": "FR"})
 	fmt.Println(ok) // false
 }
 ```

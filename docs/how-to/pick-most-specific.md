@@ -41,17 +41,17 @@ pm.find({ a: 1, b: 2 }) // → 'A'  only { a: 1 } matches
 ```go
 pm := patrun.New[string]()
 err := errors.Join(
-	pm.Add(map[string]string{"a": "1"}, "A"),
-	pm.Add(map[string]string{"a": "1", "b": "1"}, "AB"),
-	pm.Add(map[string]string{"b": "2", "c": "3"}, "BC"),
+	pm.Add(map[string]any{"a": 1}, "A"),
+	pm.Add(map[string]any{"a": 1, "b": 1}, "AB"),
+	pm.Add(map[string]any{"b": 2, "c": 3}, "BC"),
 )
 if err != nil {
 	panic(err)
 }
 
-pm.Find(map[string]string{"a": "1", "b": "1"})           // → "AB"
-pm.Find(map[string]string{"a": "1", "b": "9"})           // → "A"
-pm.Find(map[string]string{"a": "1", "b": "2", "c": "3"}) // → "BC"
+pm.Find(map[string]any{"a": 1, "b": 1})         // → "AB"
+pm.Find(map[string]any{"a": 1, "b": 9})         // → "A"
+pm.Find(map[string]any{"a": 1, "b": 2, "c": 3}) // → "BC"
 ```
 
 `Find` gives the data and whether a pattern matched. With no match, the data is the zero value of the router's data type.

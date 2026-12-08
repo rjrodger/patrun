@@ -41,16 +41,16 @@ pm, err := patrun.NewWith[string](patrun.Options{Gex: true})
 if err != nil {
 	panic(err)
 }
-err = pm.Add(map[string]string{"cmd": "l*"}, "L-GLOB")
+err = pm.Add(map[string]any{"cmd": "l*"}, "L-GLOB")
 if err != nil {
 	panic(err)
 }
 
-pm.Find(map[string]string{"cmd": "load"}) // → "L-GLOB"
-pm.Get(map[string]string{"cmd": "load"})  // → not found
-pm.Get(map[string]string{"cmd": "l*"})    // → "L-GLOB"
+pm.Find(map[string]any{"cmd": "load"}) // → "L-GLOB"
+pm.Get(map[string]any{"cmd": "load"})  // → not found
+pm.Get(map[string]any{"cmd": "l*"})    // → "L-GLOB"
 
-_, _, err = pm.Get(map[string]string{"": "l*"})
+_, _, err = pm.Get(map[string]any{"": "l*"})
 errors.Is(err, patrun.ErrEmptyKey) // → true
 ```
 

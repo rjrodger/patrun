@@ -26,10 +26,19 @@ describe('get', function () {
     assert.equal(pm.get({ b: 2, a: 1 }), 'AB')
     assert.equal(pm.get({ b: 2 }), 'B')
 
-    // A number or a boolean is the text it converts to.
-    assert.equal(pm.get({ a: '1' }), 'A')
-    assert.equal(pm.get({ c: 'true', d: '1.5' }), 'CD')
+    // A value keeps its type: a number or a boolean is not the text it
+    // converts to. Numbers are equal as numbers.
+    assert.equal(pm.get({ a: '1' }), null)
+    assert.equal(pm.get({ c: 'true', d: '1.5' }), null)
+    assert.equal(pm.get({ c: true, d: '1.5' }), null)
     assert.equal(pm.get({ c: true, d: 1.5 }), 'CD')
+    assert.equal(pm.get({ c: true, d: 15e-1 }), 'CD')
+    assert.equal(pm.get({ a: 1.0 }), 'A')
+
+    // NaN and the infinities are no values, and are refused.
+    assert.throws(() => pm.get({ a: NaN }), /the key "a" .* not NaN/)
+    assert.throws(() => pm.get({ a: Infinity }), /the key "a" .* not Infinity/)
+    assert.throws(() => pm.get({ a: -Infinity }), /the key "a" .* not -Infinity/)
 
     // A key with no value is refused, as add refuses it. It was left out
     // before.
@@ -85,7 +94,7 @@ describe('get', function () {
     var pm = Patrun({ interval: true })
       .add({ n: '[1,5]' }, 'ONE-TO-FIVE')
       .add({ n: '>10' }, 'OVER-TEN')
-      .add({ n: '3' }, 'THREE')
+      .add({ n: 3 }, 'THREE')
 
     assert.equal(pm.get({ n: '[1,5]' }), 'ONE-TO-FIVE')
     assert.equal(pm.get({ n: '>=1&<=5' }), 'ONE-TO-FIVE')
@@ -93,8 +102,10 @@ describe('get', function () {
     assert.equal(pm.get({ n: '> 10' }), 'OVER-TEN')
     assert.equal(pm.get({ n: 3 }), 'THREE')
 
-    // A number that the interval takes is not the interval.
-    assert.equal(pm.get({ n: '2' }), null)
+    // A number that the interval takes is not the interval, and the
+    // string of a number is not the number.
+    assert.equal(pm.get({ n: 2 }), null)
+    assert.equal(pm.get({ n: '3' }), null)
     assert.equal(pm.get({ n: '[1,6]' }), null)
     assert.equal(pm.get({ n: '>=10' }), null)
   })
@@ -367,7 +378,7 @@ describe('list-cost', function () {
     }
 
     assert.deepStrictEqual(pm.list({ [name(count - 1)]: 1 }), [
-      { pattern: { [name(count - 1)]: '1' }, data: count - 1 },
+      { pattern: { [name(count - 1)]: 1 }, data: count - 1 },
     ])
     assert.equal(pm.listExact({ [name(count - 1)]: 1 }).length, 1)
     assert.equal(pm.list({ [name(7)]: '*' }).length, 1)

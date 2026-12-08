@@ -275,15 +275,17 @@ describe('builtin-names', function () {
   })
 
   it('query-value-types', async () => {
-    // Only a string, a number or a boolean can match, a number or boolean as
-    // the string it converts to. Any other value matches nothing, not even
-    // the glob *. Before, any object or array matched any glob, and an
-    // array matched the exact value it joins to.
+    // Only a string, a finite number or a boolean can match, each in its
+    // own type: a glob takes strings, an interval numbers, and the star any
+    // of them. Any other value matches nothing, not even the glob *.
+    // Before, any object or array matched any glob, and an array matched
+    // the exact value it joins to.
     var pm = Patrun({ gex: true })
     pm.add({ role: 'file', path: '/public/*' }, 'PUBLIC')
     pm.add({ role: 'any', v: '*' }, 'ANY')
     pm.add({ role: 'num', n: '1?' }, 'NUM')
-    pm.add({ role: 'flag', f: 'true' }, 'FLAG')
+    pm.add({ role: 'flag', f: true }, 'FLAG')
+    pm.add({ role: 'flag', f: 'true' }, 'FLAG-TEXT')
     pm.add({ cmd: 'sum' }, 'SUM')
     pm.add({ cmd: 'a,b' }, 'AB')
     pm.add({ cmd: 'null' }, 'NULL')
@@ -297,12 +299,16 @@ describe('builtin-names', function () {
     assert.equal(pm.find({ role: 'any', v: '' }), 'ANY')
     assert.equal(pm.find({ role: 'any', v: 0 }), 'ANY')
     assert.equal(pm.find({ role: 'any', v: false }), 'ANY')
-    assert.equal(pm.find({ role: 'num', n: 12 }), 'NUM')
-    assert.equal(pm.find({ role: 'num', n: 123 }), null)
+    assert.equal(pm.find({ role: 'num', n: '12' }), 'NUM')
+    assert.equal(pm.find({ role: 'num', n: 12 }), null)
+    assert.equal(pm.find({ role: 'num', n: '123' }), null)
     assert.equal(pm.find({ role: 'flag', f: true }), 'FLAG')
+    assert.equal(pm.find({ role: 'flag', f: 'true' }), 'FLAG-TEXT')
     assert.equal(pm.find({ cmd: 'sum' }), 'SUM')
     assert.equal(pi.find({ n: 5 }), 'SMALL')
-    assert.equal(pi.find({ n: '5' }), 'SMALL')
+    assert.equal(pi.find({ n: -0 }), 'SMALL')
+    assert.equal(pi.find({ n: '5' }), null)
+    assert.equal(pi.find({ n: true }), null)
 
     var others = [
       null,
@@ -316,6 +322,9 @@ describe('builtin-names', function () {
       () => {},
       Symbol('s'),
       BigInt(5),
+      NaN,
+      Infinity,
+      -Infinity,
       new Date(0),
       new String('/public/a'),
       new Number(5),

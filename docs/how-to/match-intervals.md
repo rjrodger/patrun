@@ -4,7 +4,7 @@ description: Turn on the interval option to let a pattern value match a range of
 order: 3
 group: Matching values
 ---
-Use this when a pattern should match a range of numbers, such as an amount over a threshold. With the `interval` option set to `true`, a pattern value written with an operator or as a range is an interval at every key, and a query's value matches it when the value is a number in it.
+Use this when a pattern should match a range of numbers, such as an amount over a threshold. With the `interval` option set to `true`, a pattern value written with an operator or as a range is an interval at every key, and a query's value matches it when the value is a number in it. The query must give a number: a string never meets an interval, even a string of digits.
 
 ```js
 const patrun = require('patrun')
@@ -16,8 +16,8 @@ const pm = patrun({ interval: true })
 
 pm.find({ x: 5 }) // → 'low'
 pm.find({ x: 15 }) // → 'mid'
-pm.find({ x: '42' }) // → 'high'
-pm.find({ x: 'abc' }) // → null
+pm.find({ x: 42 }) // → 'high'
+pm.find({ x: '42' }) // → null  a string, not a number
 ```
 
 The forms an interval takes are in [How a match is chosen](/reference/matching.html#intervals): `>10`, `<=10`, `=10`, `[10,20]`, `(10,20)`, `10..20`, `>=10&<20`, and `<10||>20`, among them.
@@ -59,7 +59,7 @@ The list names each key once, and none is the empty string. An empty list puts i
 
 ## In Go
 
-Set `Options.Interval` for intervals at every key. A Go query's values are strings, and a value matches an interval when the whole string is a number in it:
+Set `Options.Interval` for intervals at every key. A Go query gives a number to meet an interval, as an `int`, a `float64`, or another of [the Go types that are numbers](/reference/values.html#in-go):
 
 ```go
 pm, err := patrun.NewWith[string](patrun.Options{Interval: true})
@@ -67,17 +67,18 @@ if err != nil {
 	panic(err)
 }
 err = errors.Join(
-	pm.Add(map[string]string{"x": "<10"}, "low"),
-	pm.Add(map[string]string{"x": "[10,20]"}, "mid"),
-	pm.Add(map[string]string{"x": ">20"}, "high"),
+	pm.Add(map[string]any{"x": "<10"}, "low"),
+	pm.Add(map[string]any{"x": "[10,20]"}, "mid"),
+	pm.Add(map[string]any{"x": ">20"}, "high"),
 )
 if err != nil {
 	panic(err)
 }
 
-pm.Find(map[string]string{"x": "5"})  // → "low"
-pm.Find(map[string]string{"x": "15"}) // → "mid"
-pm.Find(map[string]string{"x": "42"}) // → "high"
+pm.Find(map[string]any{"x": 5})         // → "low"
+pm.Find(map[string]any{"x": 15.5})      // → "mid"
+pm.Find(map[string]any{"x": int64(42)}) // → "high"
+pm.Find(map[string]any{"x": "42"})      // → not found
 ```
 
 Set `Options.IntervalKeys` for intervals at those keys only:
@@ -88,15 +89,15 @@ if err != nil {
 	panic(err)
 }
 err = errors.Join(
-	pm.Add(map[string]string{"amount": ">100"}, "LARGE"),
-	pm.Add(map[string]string{"code": "[1,2]"}, "CODE"),
+	pm.Add(map[string]any{"amount": ">100"}, "LARGE"),
+	pm.Add(map[string]any{"code": "[1,2]"}, "CODE"),
 )
 if err != nil {
 	panic(err)
 }
 
-pm.Find(map[string]string{"amount": "150"}) // → "LARGE"
-pm.Find(map[string]string{"code": "1"})     // → not found
+pm.Find(map[string]any{"amount": 150}) // → "LARGE"
+pm.Find(map[string]any{"code": 1})     // → not found
 ```
 
 `IntervalKeys`, if not empty, keeps intervals to its keys whatever `Interval` is. `NewWith` returns an error if `IntervalKeys` names a key twice or names the empty string:
@@ -108,8 +109,10 @@ errors.Is(err, patrun.ErrEmptyOptionKey) // → true
 
 ## What to watch for
 
-A number on its own, such as `10`, is an exact value, matched as text: write `=10` to match the number. A value such as `'15px'` or `'15 '` is no number, and matches no interval.
+A query's value meets an interval only when it is a number. A value read from a URL, a form, or a file is a string, so convert it, as with `Number(value)` in JavaScript or `strconv.ParseFloat` in Go, before the query. `'15'`, `'15px'`, and `true` match no interval.
 
-An exact value beats an interval, and an interval beats the star. `interval` can be on together with `gex`, and then every glob beats every interval: `15` matches both `1*` and `[10,20]`, and the glob wins.
+A number on its own in a pattern, such as `10`, is an exact value, which matches the number `10` and not the string `'10'`. A pattern value is an interval only when it is a string written as one, such as `'=10'`.
+
+An exact value beats an interval, and an interval beats the star. `interval` can be on together with `gex`, and then a glob and an interval at one key take different values: a glob takes strings, and an interval numbers. So the string `'15'` meets the glob `1*` and the number `15` meets the interval `[10,20]`, and no value meets both.
 
 `[10,20]`, `10..20`, and `>=10&<=20` are one pattern at a key where intervals apply. Adding it again in any of its spellings replaces its data, and `remove`, `get`, and `list` find it by any of them. At a key not in the list, each spelling is an exact value of its own. What a list of keys changes is in [Matchers and their keys](/reference/matching.html#matchers-and-their-keys).

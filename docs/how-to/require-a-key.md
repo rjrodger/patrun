@@ -24,17 +24,17 @@ pm.find({ role: 'math' }) // → null  no cmd, so no match
 ```go
 pm := patrun.New[string]()
 err := errors.Join(
-	pm.Add(map[string]string{"role": "math", "cmd": "sum"}, "SUM"),
-	pm.Add(map[string]string{"role": "math", "cmd": "*"}, "ANY"),
+	pm.Add(map[string]any{"role": "math", "cmd": "sum"}, "SUM"),
+	pm.Add(map[string]any{"role": "math", "cmd": "*"}, "ANY"),
 )
 if err != nil {
 	panic(err)
 }
 
-pm.Find(map[string]string{"role": "math", "cmd": "product"}) // → "ANY"
-pm.Find(map[string]string{"role": "math"})                   // → not found
+pm.Find(map[string]any{"role": "math", "cmd": "product"}) // → "ANY"
+pm.Find(map[string]any{"role": "math"})                   // → not found
 ```
 
 ## What to watch for
 
-The star needs no option, and means the same at every key, with globs or intervals turned on or not. It counts as a matched property, so a pattern with a star and another property beats one with a single exact property. Between two patterns with the same keys, the one with an exact value at the first key where their values differ beats the one with a star there. A query value that is not a string, a number, or a boolean is no value, and a star does not match it: see [What patterns and queries hold](/reference/values.html).
+The star needs no option, and means the same at every key, with globs or intervals turned on or not. It counts as a matched property, so a pattern with a star and another property beats one with a single exact property. Between two patterns with the same keys, the one with an exact value at the first key where their values differ beats the one with a star there. The star takes a string, a number, or a boolean. A query value of any other kind, `null` and `NaN` among them, is no value, and a star does not match it: see [What patterns and queries hold](/reference/values.html).

@@ -23,8 +23,10 @@ function rand(seed) {
 }
 
 var KEYS = ['a', 'b', 'c', 'd']
-var VALUES = ['1', '2', '10', '*', 'x*', 'x?', '1*', '>5', '<3', '[1,8]', '=2', 'xy']
-var QUERY_VALUES = ['1', '2', '10', '4', '7', 'x', 'xy', 'xyz', '0', '-1']
+// A value of each type: a number and the string of its digits are two
+// values, and a glob takes the strings while an interval takes the numbers.
+var VALUES = ['1', '2', '10', '*', 'x*', 'x?', '1*', '>5', '<3', '[1,8]', '=2', 'xy', 1, 2, 10, true]
+var QUERY_VALUES = ['1', '2', '10', '7', 'x', 'xy', 'xyz', 1, 2, 10, 4, 7, 0, -1, true, false]
 var OPTIONS = [
   {},
   { gex: true },
@@ -644,15 +646,15 @@ describe('api', function () {
 
     it('entries-are-fresh', async () => {
       var pm = Patrun({ gex: true }).add({ a: 1, b: 'x*' }, 'AB').add({}, 'R')
-      var entries = pm.matches({ a: '1', b: 'xy' })
+      var entries = pm.matches({ a: 1, b: 'xy' })
       assert.deepStrictEqual(entries, [
-        { pattern: { a: '1', b: 'x*' }, data: 'AB' },
+        { pattern: { a: 1, b: 'x*' }, data: 'AB' },
         { pattern: {}, data: 'R' },
       ])
-      entries[0].pattern.a = '2'
+      entries[0].pattern.a = 2
       entries[0].data = 'CHANGED'
-      assert.deepStrictEqual(pm.matches({ a: '1', b: 'xy' })[0], {
-        pattern: { a: '1', b: 'x*' },
+      assert.deepStrictEqual(pm.matches({ a: 1, b: 'xy' })[0], {
+        pattern: { a: 1, b: 'x*' },
         data: 'AB',
       })
       assert.notEqual(pm.matches({}), pm.matches({}))
@@ -662,8 +664,8 @@ describe('api', function () {
   describe('text', function () {
     it('tostring-in-the-order-of-list', async () => {
       var pm = Patrun({ gex: true })
-      ;['x', '*', '10', '9', 'b', '100', '-1', 'x*', '?'].forEach((val) =>
-        pm.add({ a: val }, val),
+      ;['x', '*', 10, 9, 'b', 100, -1, 'x*', '?'].forEach((val) =>
+        pm.add({ a: val }, String(val)),
       )
       pm.add({ a: 9, b: 10 }, '9-10').add({ a: 9, b: 9 }, '9-9')
 
@@ -687,10 +689,11 @@ describe('api', function () {
             '>',
         ),
       )
-      assert.equal(lines[0], 'a=9 -> <9>')
-      assert.equal(lines[1], 'a=9, b=9 -> <9-9>')
-      assert.equal(lines[2], 'a=9, b=10 -> <9-10>')
-      assert.equal(lines[3], 'a=10 -> <10>')
+      assert.equal(lines[0], 'a=-1 -> <-1>')
+      assert.equal(lines[1], 'a=9 -> <9>')
+      assert.equal(lines[2], 'a=9, b=9 -> <9-9>')
+      assert.equal(lines[3], 'a=9, b=10 -> <9-10>')
+      assert.equal(lines[4], 'a=10 -> <10>')
       assert.equal(lines[lines.length - 1], 'a=* -> <*>')
     })
 

@@ -33,14 +33,14 @@ add	{"a":"y?"}	A-GLOB
 find	{"b":"anything"}	B-STAR
 find	{"a":"yz"}	A-GLOB
 find	{"a":"z"}	A-STAR
-collect	{"a":"yz","b":"1"}	["A-GLOB","A-STAR","B-STAR"]
+collect	{"a":"yz","b":1}	["A-GLOB","A-STAR","B-STAR"]
 clear	{}		{"interval":["n"]}
 
 # Intervals at n, and exact values at m
 add	{"n":">10"}	N-OVER
 add	{"m":">10"}	M-TEXT
-find	{"n":"11"}	N-OVER
-find	{"m":"11"}	null
+find	{"n":11}	N-OVER
+find	{"m":11}	null
 find	{"m":">10"}	M-TEXT
 get	{"n":"> 10"}	N-OVER
 get	{"m":"> 10"}	null
@@ -57,10 +57,13 @@ add	{"a":">5"}	A-OVER
 add	{"b":"1*"}	B-TEXT
 add	{"b":">5"}	B-OVER
 find	{"a":"12"}	A-GLOB
-find	{"a":"7"}	A-OVER
-find	{"b":"12"}	B-OVER
+find	{"a":12}	A-OVER
+find	{"a":7}	A-OVER
+find	{"b":12}	B-OVER
+find	{"b":"12"}	null
 find	{"b":"1*"}	B-TEXT
-matches	{"a":"15","b":"15"}	[{"pattern":{"a":"1*"},"data":"A-GLOB"},{"pattern":{"a":">5"},"data":"A-OVER"},{"pattern":{"b":">5"},"data":"B-OVER"}]
+matches	{"a":"15","b":15}	[{"pattern":{"a":"1*"},"data":"A-GLOB"},{"pattern":{"b":">5"},"data":"B-OVER"}]
+matches	{"a":15,"b":"15"}	[{"pattern":{"a":">5"},"data":"A-OVER"}]
 string	{}	["a~1* -> <A-GLOB>","a~>5 -> <A-OVER>","b=1* -> <B-TEXT>","b~>5 -> <B-OVER>"]
 clear	{}		{"gex":[]}
 
@@ -72,11 +75,11 @@ string	{}	["a=x* -> <TEXT>"]
 clear	{}		{"gex":["a"],"order":["b"]}
 
 # With a key order as well
-add	{"a":"x*","b":"1"}	AB
+add	{"a":"x*","b":1}	AB
 add	{"a":"x*"}	A
 add	{"b":"x*"}	B
-find	{"a":"xy","b":"1"}	AB
+find	{"a":"xy","b":1}	AB
 find	{"a":"xy","b":"x*"}	B
-matches	{"a":"xy","b":"1"}	[{"pattern":{"b":"1","a":"x*"},"data":"AB"},{"pattern":{"a":"x*"},"data":"A"}]
+matches	{"a":"xy","b":1}	[{"pattern":{"b":1,"a":"x*"},"data":"AB"},{"pattern":{"a":"x*"},"data":"A"}]
 string	{}	["b=1, a~x* -> <AB>","b=x* -> <B>","a~x* -> <A>"]
 clear

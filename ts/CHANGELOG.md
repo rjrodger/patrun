@@ -3,6 +3,84 @@
 What each release of the npm package changed. The Go module has its
 own list in [go/CHANGELOG.md](https://github.com/rjrodger/patrun/blob/master/go/CHANGELOG.md).
 
+## Unreleased
+
+A value keeps its type. The number `1` and the string `'1'` are two
+values, and so are `true` and `'true'`: before, a number or a boolean
+was stored and matched as its text. This breaks a caller that adds a
+value of one type and asks with another, and a caller that reads the
+patterns that `list` gives as strings. The Go module makes the same
+change at the same time.
+
+### Changed: a value keeps its type
+
+- `add`, `get`, `remove`, `list` and `listExact` hold each value of a
+  pattern in its type, and `find`, `findExact`, `collect`,
+  `collectExact` and `matches` match a query's value in its type. So
+  `add({ a: 1 })` is not found by `find({ a: '1' })`, and
+  `add({ a: 'true' })` is not found by `find({ a: true })`. Give the
+  query the type that the pattern has: a value read from text, such as
+  a header or a URL, is a string until the caller converts it.
+- Numbers are equal as numbers: `1`, `1.0` and `1e0` are one value.
+  `0` and `-0` are one value, and a pattern holds and gives it back as
+  `0`.
+- A glob takes strings only. The glob `1*` does not take the number
+  `10`. Give the query a string where a glob is to match it.
+- An interval takes numbers only. The interval `>5` does not take the
+  string `'7'`, nor any string of digits. Give the query a number where
+  an interval is to match it.
+- A number or a boolean in a pattern is always an exact value, with
+  `gex` or `interval` on or off. The star is the string `'*'` alone,
+  and it takes a value of any type.
+- `list`, `listExact`, `matches` and `toJSON` give each value of a
+  pattern in its type: a number as a number, a boolean as a boolean.
+  Before, every value came back as a string. Code that compares these
+  values with strings compares them with values of their own type. A
+  router made again from the entries of `toJSON`, after
+  `JSON.stringify` and `JSON.parse`, holds the same values.
+- JSON that 10.0.0 wrote holds every value as a string, so a router made
+  from it holds strings, which a number or a boolean in a query does not
+  find. Convert each value that was a number or a boolean as the
+  entries are added again, or make the router from the program's own
+  patterns and save it again.
+- The `PatrunEntry` type has `{ [key: string]: PatrunValue }` for its
+  pattern, where it had `{ [key: string]: string }`.
+
+### Changed: the order of `list`
+
+The values of one key come by type: the numbers first, in numeric
+order, then `false` and `true`, then the strings, by code point. The
+globs, the intervals and then the star come after them, as before. A
+string of digits is a string, so `'10'` comes before `'2'`, and both
+come after every number and boolean. Before, a string of digits came
+first, in numeric order. `toString` and `toJSON` follow the order of
+`list`, and `toTree` now lists the exact values of a key in that order
+too.
+
+### Changed: NaN and the infinities
+
+`NaN`, `Infinity` and `-Infinity` are not values. In a pattern, `add`,
+`get`, `remove`, `list` and `listExact` throw a `TypeError` for them,
+as for `null`, and the message names the value: `... must be a string,
+a number or a boolean, not NaN`. In a query, a key with one of them is
+passed over, as a key with `null` is, so the star does not take it.
+Before, `NaN` was the text `'NaN'`.
+
+### Changed: how `toString` writes a value
+
+`toString` and `toTree` write a value so that its type shows. A number
+is written as `String` writes it, such as `1`, `1.5` or `1e+21`. A
+boolean is written `true` or `false`. A string is written as its text,
+in double quotes when the bare text would read as a number or a
+boolean: `{ a: 1 }` is `a=1`, `{ a: '1' }` is `a="1"`, and
+`{ a: 'true' }` is `a="true"`. A string such as `'1.0'` or `'01'`, which
+no finite number is written as, keeps its bare text, and so do `'NaN'`
+and `'Infinity'`. A string that begins with a double quote is written in
+double quotes too, and nothing is escaped. So the three characters `"1"`
+are written `a=""1""`, and a value written with a double quote first is
+always a string. A glob or an interval, after the `~`, is written as it
+is.
+
 ## 10.0.0
 
 A breaking update of the API, made in the Go module at the same time,

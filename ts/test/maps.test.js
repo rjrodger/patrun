@@ -638,6 +638,7 @@ describe('maps', function () {
         match: function () { return true }, same: function () { return true } }
       var members = {
         k: 'a', v: { 1: node, 2: node, '*': node }, s: node, g: { a: [mv] },
+        w: { get: function () { return node }, size: 1 },
         d: 'POLLUTED', f: function () { return 'POLLUTED' },
         r: function () { return false }, m: 99, a: node,
         keymap: node, kind: 'gex', fix: 'x*', meta: {},
@@ -690,10 +691,10 @@ describe('maps', function () {
       ['ROOT', 'A', 'AB', 'AS', 'B'],
       ['AB'],
       [
-        { pattern: { a: '1', b: '2' }, data: 'AB' },
-        { pattern: { a: '1' }, data: 'A' },
+        { pattern: { a: 1, b: 2 }, data: 'AB' },
+        { pattern: { a: 1 }, data: 'A' },
         { pattern: { a: '*' }, data: 'AS' },
-        { pattern: { b: '2' }, data: 'B' },
+        { pattern: { b: 2 }, data: 'B' },
         { pattern: {}, data: 'ROOT' },
       ],
     ])

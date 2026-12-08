@@ -9,7 +9,9 @@ const Patrun = require('../dist/patrun')
 //
 // A row has at most four columns, separated by tabs:
 //   1. the operation
-//   2. the pattern, query or part, as JSON
+//   2. the pattern, query or part, as JSON, each value a string, a number
+//      or a boolean, read in its type: 1 is not "1". A refuse row may give
+//      any JSON value, such as null, an array or an object.
 //   3. for add and refuse, the data; for every other operation, the
 //      answer expected: the data or null for find, findexact and get; a
 //      JSON array of data for collect and collectexact; a JSON array of
@@ -86,10 +88,14 @@ function parseTSV(filepath) {
       throw new Error(`${at}: the second column is not JSON: ${parts[1]}`)
     }
 
-    // The definition's oracle reads a pattern as keys with string values.
+    // A value in a row is a JSON string, number or boolean, read in its
+    // type, as the definition's oracle reads it. Only a refuse row may give
+    // another JSON value, such as null, an array or an object, to show that
+    // it is refused.
     if (null === pat || 'object' !== typeof pat || Array.isArray(pat) ||
-      Object.values(pat).some((val) => 'string' !== typeof val)) {
-      throw new Error(`${at}: the second column must be a map of strings: ${parts[1]}`)
+      ('refuse' !== op && Object.values(pat).some((val) =>
+        !['string', 'number', 'boolean'].includes(typeof val)))) {
+      throw new Error(`${at}: the second column must be a map of strings, numbers and booleans: ${parts[1]}`)
     }
 
     let opts = {}
@@ -274,19 +280,24 @@ describe('tsv: the harness', () => {
     assert.throws(refused(['remove\t{"a":"1"}\tyes']), /true or false/)
     assert.throws(refused(['list\t{}\tnot json']), /not JSON/)
     assert.throws(refused(['list\t{}\t{}']), /JSON array/)
-    assert.throws(refused(['add\t{"a":1}\tA']), /map of strings/)
+    assert.throws(refused(['add\t{"a":null}\tA']), /map of strings, numbers and booleans/)
+    assert.throws(refused(['find\t{"a":[1]}\tA']), /map of strings, numbers and booleans/)
+    assert.throws(refused(['get\t{"a":{}}\tA']), /map of strings, numbers and booleans/)
     assert.throws(refused(['add\t{a}\tA']), /not JSON/)
   })
 
   test('takes what it knows', () => {
     const ops = refused([
       'clear\t{}\t\t{"gex":["a"]}',
-      'add\t{"a":"x*"}\tG',
+      'add\t{"a":"x*","b":1,"c":true}\tG',
+      'refuse\t{"a":null,"b":[1],"c":{}}\tR',
       'remove\t{"a":"x*"}\ttrue',
       'remove\t{"a":"x*"}',
       'string\t{}\t[]',
     ])()
-    assert.deepStrictEqual(ops.map((o) => o.op), ['clear', 'add', 'remove', 'remove', 'string'])
+    assert.deepStrictEqual(ops.map((o) => o.op), ['clear', 'add', 'refuse', 'remove', 'remove', 'string'])
     assert.deepStrictEqual(ops[0].opts, { gex: ['a'] })
+    assert.deepStrictEqual(ops[1].pat, { a: 'x*', b: 1, c: true })
+    assert.deepStrictEqual(ops[2].pat, { a: null, b: [1], c: {} })
   })
 })

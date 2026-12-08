@@ -22,10 +22,22 @@ definition says, against the rows that both ports share.
   text of a router, are outside the definition too. It fails if any row
   disagrees, if an `add` row has no data or `null`, which both ports
   refuse, and on an operation that it does not know.
+
+  A value in a row is a JSON string, number or boolean, read in its
+  type: a string as a text, and a number as the double nearest it,
+  which both ports hold. Any other JSON value, `null`, an array or an
+  object, is not a value, and neither is a number too large for a
+  double. In a query, a key with such a value is as if the query lacked
+  it. A pattern or a partial pattern with one is one that both ports
+  refuse, and that the definition cannot take, so a `refuse` row may
+  have one, and any other row with one is reported.
 * `oracle rows` prints rows that the definition generates, for
   `test/data/spec.tsv`, which both ports then run as they run every file
-  there. Every other section runs with gex on, where the star must mean
-  the same. The later sections take their patterns from the pairs of one
+  there. Its values are of every type, and a query has now and then a
+  value of another type that is written as a pattern's value is, such
+  as `"1"` for `1`, which the pattern must then not match. Every other
+  section runs with gex on, where the star must mean the same, and where
+  no number or boolean is a glob. The later sections take their patterns from the pairs of one
   query, so that many patterns match it and the order of find must
   choose between them, and most of them run with a key order.
 -/
@@ -58,21 +70,99 @@ def readRows (text : String) : List Row :=
         extra := parts[3]?
       }
 
-/-- The pairs of a JSON object whose values are strings. -/
-def pairsOf (json : Json) : Except String (List (Key × Value)) :=
+/-! ## Numbers
+
+Both ports hold a number as an IEEE-754 double. A JSON number in a row is
+read as the double nearest it, ties to even, as both ports' JSON readers
+read it, and that double is held as the rational it is. A number whose
+nearest double is an infinity is no value. -/
+
+/-- The double nearest a rational, ties to even, as the rational that it
+is, or nothing when the nearest is an infinity. A finite double is `q`
+times `2^e`, with `q` below `2^53` and `e` from `-1074` to `971`. -/
+def nearestDouble (r : Rat) : Option Rat :=
+  if r.num = 0 then some 0 else
+  let n := r.num.natAbs
+  let d := r.den
+  -- `n / d` over `2^e`, rounded down, with what is left over and the
+  -- divisor it is left over from.
+  let scaled (e : Int) : Nat × Nat × Nat :=
+    if 0 ≤ e then (n / (d * 2 ^ e.toNat), n % (d * 2 ^ e.toNat), d * 2 ^ e.toNat)
+    else (n * 2 ^ (-e).toNat / d, n * 2 ^ (-e).toNat % d, d)
+  -- The exponent at which the quotient has 53 bits: `n / d` over
+  -- `2^e0` lies strictly between `2^51` and `2^53`.
+  let e0 : Int := (n.log2 : Int) - (d.log2 : Int) - 52
+  let e1 := if (scaled e0).1 < 2 ^ 52 then e0 - 1 else e0
+  -- Below the least normal exponent, the double is subnormal.
+  let e := max e1 (-1074)
+  let (q, rest, div) := scaled e
+  let q := if 2 * rest > div || (2 * rest == div && q % 2 == 1) then q + 1 else q
+  if 1024 ≤ (q.log2 : Int) + e then none
+  else
+    let v : Rat := if 0 ≤ e then ((q * 2 ^ e.toNat : Nat) : Rat) else mkRat q (2 ^ (-e).toNat)
+    some (if r.num < 0 then -v else v)
+
+/-- The number that a JSON number is: the double nearest it. -/
+def numberOf (n : JsonNumber) : Option Rat :=
+  nearestDouble (mkRat n.mantissa (10 ^ n.exponent))
+
+/-- A double as a JSON number, exactly: a double is a rational whose
+denominator is a power of two, `2^k`, so it has `k` decimal places. Read
+back, the exact decimal is the same double. A rational that is not a
+double is written as the double nearest it. -/
+def numberJson (r : Rat) : JsonNumber :=
+  let r := (nearestDouble r).getD 0
+  let k := r.den.log2
+  { mantissa := r.num * (5 ^ k : Nat), exponent := k }
+
+/-- A value of a row: a JSON string, number or boolean. Any other JSON
+value, `null`, an array or an object, is not a value, and neither is a
+number whose nearest double is an infinity. -/
+def valueOf : Json → Option Value
+  | .str s => some (.text s)
+  | .bool b => some (.boolean b)
+  | .num n => (numberOf n).map .number
+  | _ => none
+
+def valueJson : Value → Json
+  | .text s => .str s
+  | .number n => .num (numberJson n)
+  | .boolean b => .bool b
+
+/-- The pairs of a JSON object, each with its value if it has one. -/
+def rawPairsOf (json : Json) : Except String (List (Key × Option Value)) :=
   match json with
-  | .obj kvs => kvs.toList.mapM fun (k, v) =>
-      match v with
-      | .str s => pure (k, s)
-      | _ => throw s!"the value of {k} is not a string"
+  | .obj kvs => pure (kvs.toList.map fun (k, v) => (k, valueOf v))
   | _ => throw "not an object"
 
-/-- The pairs of a row's pattern. Both runners read a pattern they cannot
-parse as `{}`. -/
-def rowPairs (row : Row) : List (Key × Value) :=
-  match Json.parse row.pat >>= pairsOf with
+/-- The pairs of a JSON object whose values are all values. -/
+def pairsOf (json : Json) : Except String (List (Key × Value)) := do
+  (← rawPairsOf json).mapM fun (k, v) => match v with
+    | some v => pure (k, v)
+    | none => throw s!"the value of {k} is not a string, a number or a boolean"
+
+/-- The pairs of a row's pattern, each with its value if it has one. Both
+runners read a pattern they cannot parse as `{}`. -/
+def rawPairs (row : Row) : List (Key × Option Value) :=
+  match Json.parse row.pat >>= rawPairsOf with
   | .ok pairs => pairs
   | .error _ => []
+
+/-- The pairs of a row's pattern, where it is a pattern or a partial
+pattern: nothing when one of its values is not a value, which both
+ports refuse. -/
+def patternPairs (row : Row) : Option (List (Key × Value)) :=
+  (rawPairs row).mapM fun (k, v) => v.map (k, ·)
+
+/-- The pairs of a row's query: a key whose value is not a value is as if
+the query lacked it, in both ports. -/
+def queryPairs (row : Row) : List (Key × Value) :=
+  (rawPairs row).filterMap fun (k, v) => v.map (k, ·)
+
+/-- Whether the definition can take a row's pattern: its values are all
+values, and none of its keys is the empty string. -/
+def takes (row : Row) : Bool :=
+  (patternPairs row).any keyed
 
 /-- What a `clear` row's options give the section after it: the matchers
 they turn on, for every key or for the keys they name, and the key
@@ -116,17 +206,20 @@ def sections (rows : List Row) : List (Opts × List Row) :=
   let (done, opts, cur) := rows.foldl step ([], {}, [])
   if cur.isEmpty then done else done ++ [(opts, cur)]
 
-/-- Whether a value is a glob to the gex matcher: it has a `*` or a `?`,
-and is not the star alone, which is the definition's own. -/
-def isGlob (v : Value) : Bool :=
-  v != star && v.any (fun c => c == '*' || c == '?')
+/-- Whether a value is a glob to the gex matcher: it is a text that has
+a `*` or a `?`, and is not the star alone, which is the definition's
+own. A number or a boolean is never a glob. -/
+def isGlob : Value → Bool
+  | .text s => s != "*" && s.any (fun c => c == '*' || c == '?')
+  | _ => false
 
 /-- Whether a section is outside the definition: it turns on intervals,
 or it turns on gex and adds or removes a pattern with a glob. -/
 def outside (opts : Opts) (rows : List Row) : Bool :=
   opts.interval ||
   (opts.gex && rows.any fun row =>
-    (row.op == "add" || row.op == "remove") && (rowPairs row).any (isGlob ·.2))
+    (row.op == "add" || row.op == "remove") &&
+      (rawPairs row).any fun (_, v) => v.any isGlob)
 
 /-! ## Checking rows -/
 
@@ -138,7 +231,7 @@ def collectJson (ds : List String) : String :=
   (Json.arr (ds.map Json.str).toArray).compress
 
 def patternJson (p : Pattern) : Json :=
-  Json.mkObj (p.map fun (k, v) => (k, Json.str v))
+  Json.mkObj (p.map fun (k, v) => (k, valueJson v))
 
 def listJson (es : List (Entry String)) : String :=
   (Json.arr (es.map fun (p, d) =>
@@ -197,7 +290,9 @@ def expectedCollect (text : String) : Except String (List String) := do
 
 /-- Run a section through the model, with the section's key order, and
 return a message for each row that disagrees with it, and how many rows
-were checked. -/
+were checked. A query's pairs are those whose values are values. A
+pattern, or a partial pattern, with a value that is not a value is not
+one that the definition can take, as both ports refuse it. -/
 def checkSection (file : String) (order : KeyOrder) (rows : List Row) :
     List String × Nat := Id.run do
   let mut r : Router String := Router.empty order
@@ -207,16 +302,15 @@ def checkSection (file : String) (order : KeyOrder) (rows : List Row) :
     let line := (rows.head?.map (·.line)).getD 0
     bad := bad ++ [s!"{file}:{line}: no router can be made with the key order {order}"]
   for row in rows do
-    let pairs := rowPairs row
+    let q := queryPairs row
     let at_ := s!"{file}:{row.line}: {row.op} {row.pat}"
-    match row.op with
-    | "add" =>
-      if !keyed pairs then
-        bad := bad ++ [s!"{at_}: the definition cannot take this pattern"]
+    let cannot := s!"{at_}: the definition cannot take this pattern"
+    match row.op, patternPairs row with
+    | "add", some pairs =>
+      if !keyed pairs then bad := bad ++ [cannot]
       r := r.add pairs (addData row)
-    | "remove" =>
-      if !keyed pairs then
-        bad := bad ++ [s!"{at_}: the definition cannot take this pattern"]
+    | "remove", some pairs =>
+      if !keyed pairs then bad := bad ++ [cannot]
       -- A row with an expected answer checks it: whether the pattern held
       -- data. A row without one only removes.
       match expected row with
@@ -229,39 +323,43 @@ def checkSection (file : String) (order : KeyOrder) (rows : List Row) :
           bad := bad ++ [s!"{at_}: expected {want}, definition {got}"]
       | none => pure ()
       r := r.remove pairs
-    | "refuse" =>
+    | "refuse", pat =>
       checked := checked + 1
-      if keyed pairs then
-        bad := bad ++ [s!"{at_}: the definition takes this pattern"]
-      -- For the model this changes nothing, as `Router.add_refused` shows.
-      r := r.add pairs (addData row)
-    | "find" =>
+      match pat with
+      | some pairs =>
+        if keyed pairs then
+          bad := bad ++ [s!"{at_}: the definition takes this pattern"]
+        -- For the model this changes nothing, as `Router.add_refused`
+        -- shows.
+        r := r.add pairs (addData row)
+      | none => pure ()
+    | "find", _ =>
       checked := checked + 1
-      let got := showData (r.find (queryOf pairs))
+      let got := showData (r.find (queryOf q))
       let want := row.data.getD "null"
       if got != want then bad := bad ++ [s!"{at_}: expected {want}, definition {got}"]
-    | "findexact" =>
+    | "findexact", _ =>
       checked := checked + 1
-      let got := showData (r.findExact pairs)
+      let got := showData (r.findExact q)
       let want := row.data.getD "null"
       if got != want then bad := bad ++ [s!"{at_}: expected {want}, definition {got}"]
-    | "collect" =>
+    | "collect", _ =>
       checked := checked + 1
-      let got := r.collect (queryOf pairs)
+      let got := r.collect (queryOf q)
       match expectedCollect (row.data.getD "[]") with
       | .ok want =>
         if got != want then
           bad := bad ++ [s!"{at_}: expected {collectJson want}, definition {collectJson got}"]
       | .error e => bad := bad ++ [s!"{at_}: unreadable expectation: {e}"]
-    | "collectexact" =>
+    | "collectexact", _ =>
       checked := checked + 1
-      let got := r.collectExact pairs
+      let got := r.collectExact q
       match expectedCollect (row.data.getD "[]") with
       | .ok want =>
         if got != want then
           bad := bad ++ [s!"{at_}: expected {collectJson want}, definition {collectJson got}"]
       | .error e => bad := bad ++ [s!"{at_}: unreadable expectation: {e}"]
-    | "list" =>
+    | "list", some pairs =>
       checked := checked + 1
       let got := r.list pairs
       match expectedList order (row.data.getD "[]") with
@@ -269,7 +367,7 @@ def checkSection (file : String) (order : KeyOrder) (rows : List Row) :
         if got != want then
           bad := bad ++ [s!"{at_}: expected {listJson want}, definition {listJson got}"]
       | .error e => bad := bad ++ [s!"{at_}: unreadable expectation: {e}"]
-    | "listexact" =>
+    | "listexact", some pairs =>
       checked := checked + 1
       let got := r.listExact pairs
       match expectedList order ((expected row).getD "[]") with
@@ -277,22 +375,26 @@ def checkSection (file : String) (order : KeyOrder) (rows : List Row) :
         if got != want then
           bad := bad ++ [s!"{at_}: expected {listJson want}, definition {listJson got}"]
       | .error e => bad := bad ++ [s!"{at_}: unreadable expectation: {e}"]
-    | "matches" =>
+    | "matches", _ =>
       checked := checked + 1
-      let got := r.matches (queryOf pairs)
+      let got := r.matches (queryOf q)
       match expectedList order ((expected row).getD "[]") with
       | .ok want =>
         if got != want then
           bad := bad ++ [s!"{at_}: expected {listJson want}, definition {listJson got}"]
       | .error e => bad := bad ++ [s!"{at_}: unreadable expectation: {e}"]
-    | "get" =>
+    | "get", some pairs =>
       checked := checked + 1
       let got := showData (r.get pairs)
       let want := row.data.getD "null"
       if got != want then bad := bad ++ [s!"{at_}: expected {want}, definition {got}"]
+    -- A pattern with a value that is not a value, in any row but
+    -- `refuse`, is one that both ports refuse.
+    | "add", none | "remove", none | "list", none | "listexact", none | "get", none =>
+      bad := bad ++ [cannot]
     -- `string` rows are outside the definition, and `rowProblem` reports
     -- an operation that no runner knows.
-    | _ => pure ()
+    | _, _ => pure ()
   return (bad, checked)
 
 def check (dir : System.FilePath) : IO UInt32 := do
@@ -349,13 +451,16 @@ def pick {β} [Inhabited β] (xs : List β) : Gen β := do
 
 /-- Keys and values, among them names that `Object.prototype` has, which
 are strings like any other. The keys sort as they are listed. The values
-have two whole numbers that come in one order as numbers and in the other
-as text, 2 and 10. A pattern's value is the star one time in three. A
-query's is now and then the star's own text, which is a value like any
-other there. A query may have the empty string as a key, which no
-pattern has. A partial pattern may be drawn with it too, but both ports
-refuse to list for one, so no row is written for it: the draw is kept,
-so that the rows after it are drawn as they were. -/
+are of every type, and most have a twin of another type that is written
+alike, so that a value of one type must not be taken for another: `1`
+and `"1"`, `10` and `"10"`, `true` and `"true"`, `false` and `"false"`.
+The numbers 2 and 10 come in one order as numbers, and their texts
+would come in the other. A pattern's value is the star one time in three. A query's is now and
+then the star's own text, which is a value like any other there. A
+query may have the empty string as a key, which no pattern has. A
+partial pattern may be drawn with it too, but both ports refuse to list
+for one, so no row is written for it: the draw is kept, so that the
+rows after it are drawn as they were. -/
 def keys : List Key := ["a", "b", "c", "constructor", "d"]
 def subKeys : List Key := keys ++ ["z", ""]
 /-- The keys that a section's key order may name: those of the patterns,
@@ -363,10 +468,10 @@ and one that only queries have. The later a key comes in the order of
 text, the more often it is drawn, as naming it first changes more. -/
 def orderKeys : List Key := ["a", "b", "c", "constructor", "d", "z", "b", "c", "constructor", "d"]
 def partKeys : List Key := keys ++ keys ++ [""]
-def exactVals : List Value := ["1", "2", "10", "toString"]
-def patVals : List Value := exactVals ++ [star, star]
-def subVals : List Value :=
-  ["1", "2", "10", "toString", "1", "2", "10", "toString", "1", "2", "10", star]
+def exactVals : List Value :=
+  [1, "1", 10, "10", 2, true, "true", false, "false", "toString", 1.5, .number (-3)]
+def patVals : List Value := exactVals ++ List.replicate 6 star
+def subVals : List Value := exactVals ++ [star]
 
 /-- Some pairs, with distinct keys drawn from `ks` and values from `vs`. -/
 def somePairs (ks : List Key) (vs : List Value) (n : Nat) : Gen (List (Key × Value)) := do
@@ -377,10 +482,25 @@ def somePairs (ks : List Key) (vs : List Value) (n : Nat) : Gen (List (Key × Va
       out := out ++ [(k, ← pick vs)]
   return out
 
-/-- A query's pairs from a pattern's: a value in place of each star. -/
+/-- Values of two types that are written alike. -/
+def twins : List (Value × Value) :=
+  [(1, "1"), (10, "10"), (true, "true"), (false, "false")]
+
+/-- The value of the other type that is written alike, if there is one. -/
+def twin (v : Value) : Value :=
+  match twins.lookup v, (twins.map Prod.swap).lookup v with
+  | some w, _ => w
+  | none, some w => w
+  | none, none => v
+
+/-- A query's pairs from a pattern's: a value in place of each star, and
+one time in four, in place of an exact value, its twin of the other
+type, which the pattern must then not match. -/
 def instance_ (p : Pattern) : Gen (List (Key × Value)) :=
   p.mapM fun (k, v) => do
-    if v == star then return (k, ← pick subVals) else return (k, v)
+    if v == star then return (k, ← pick subVals)
+    else if (← below 4) == 0 then return (k, twin v)
+    else return (k, v)
 
 def row (op : String) (p : Pattern) (data : String) : String :=
   s!"{op}\t{(patternJson p).compress}\t{data}"
@@ -574,8 +694,10 @@ def rows : IO UInt32 := do
   IO.println "# Rows that the definition in spec/ writes, with `make spec`."
   IO.println "# Do not edit them by hand. Both ports run them as they run"
   IO.println "# every file here. The definition covers exact values and the"
-  IO.println "# star. Every other section runs with gex on, where the star"
-  IO.println "# must mean the same. A refuse row is an add that must be refused."
+  IO.println "# star. A value is a string, a number or a boolean, and is the"
+  IO.println "# same as another only with the same type: 1 is not \"1\"."
+  IO.println "# Every other section runs with gex on, where the star must mean"
+  IO.println "# the same. A refuse row is an add that must be refused."
   IO.println "# A remove row gives, in its third column, whether the pattern held data."
   IO.println s!"# Sections {plainSections + 1} to {allSections} take their patterns from the pairs of one"
   IO.println "# query, so that many patterns match it and the order of find must"

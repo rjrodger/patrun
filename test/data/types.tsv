@@ -1,0 +1,245 @@
+# A value keeps its type. A value is a JSON string, number or boolean,
+# and two values are the same only when they have the same type and are
+# equal in it: the number 1 is not the string "1", and true is not the
+# string "true". Numbers are equal as numbers, so 1, 1.0 and 1e0 are one
+# value, and 0 and -0 are one value, given back as 0. The star is the
+# string "*" alone, and takes a value of any type.
+# Columns, separated by tabs: the operation; the pattern, query or part
+# (JSON); for add and refuse the data, and for every other operation the
+# answer expected; and on a clear row only, the options (JSON).
+
+# The number 1 and the string "1" are two values
+add	{"a":1}	NUM
+add	{"a":"1"}	STR
+find	{"a":1}	NUM
+find	{"a":"1"}	STR
+find	{"a":1.0}	NUM
+find	{"a":1e0}	NUM
+find	{"a":"1.0"}	null
+find	{"a":true}	null
+findexact	{"a":1}	NUM
+findexact	{"a":"1"}	STR
+get	{"a":1}	NUM
+get	{"a":1.0}	NUM
+get	{"a":"1"}	STR
+collect	{"a":1}	["NUM"]
+collect	{"a":"1"}	["STR"]
+collectexact	{"a":1e0}	["NUM"]
+matches	{"a":1}	[{"pattern":{"a":1},"data":"NUM"}]
+matches	{"a":"1"}	[{"pattern":{"a":"1"},"data":"STR"}]
+list	{}	[{"pattern":{"a":1},"data":"NUM"},{"pattern":{"a":"1"},"data":"STR"}]
+list	{"a":1}	[{"pattern":{"a":1},"data":"NUM"}]
+list	{"a":"1"}	[{"pattern":{"a":"1"},"data":"STR"}]
+listexact	{"a":1.0}	[{"pattern":{"a":1},"data":"NUM"}]
+string	{}	["a=1 -> <NUM>","a=\"1\" -> <STR>"]
+remove	{"a":"1"}	true
+find	{"a":"1"}	null
+find	{"a":1}	NUM
+remove	{"a":"1"}	false
+remove	{"a":1e0}	true
+list	{}	[]
+clear
+
+# 1, 1.0 and 1e0 are one value: the last add of it holds
+add	{"a":1}	ONE
+add	{"a":1.0}	ONE-POINT-ZERO
+add	{"a":1e0}	ONE-E-ZERO
+list	{}	[{"pattern":{"a":1},"data":"ONE-E-ZERO"}]
+get	{"a":1}	ONE-E-ZERO
+clear
+
+# true and the string "true" are two values, and false and "false"
+add	{"a":true}	TRUE
+add	{"a":"true"}	TRUE-TEXT
+add	{"a":false}	FALSE
+add	{"a":"false"}	FALSE-TEXT
+find	{"a":true}	TRUE
+find	{"a":"true"}	TRUE-TEXT
+find	{"a":false}	FALSE
+find	{"a":"false"}	FALSE-TEXT
+find	{"a":1}	null
+find	{"a":0}	null
+findexact	{"a":true}	TRUE
+get	{"a":false}	FALSE
+get	{"a":"false"}	FALSE-TEXT
+collect	{"a":true}	["TRUE"]
+matches	{"a":false}	[{"pattern":{"a":false},"data":"FALSE"}]
+list	{}	[{"pattern":{"a":false},"data":"FALSE"},{"pattern":{"a":true},"data":"TRUE"},{"pattern":{"a":"false"},"data":"FALSE-TEXT"},{"pattern":{"a":"true"},"data":"TRUE-TEXT"}]
+list	{"a":true}	[{"pattern":{"a":true},"data":"TRUE"}]
+listexact	{"a":"true"}	[{"pattern":{"a":"true"},"data":"TRUE-TEXT"}]
+string	{}	["a=false -> <FALSE>","a=true -> <TRUE>","a=\"false\" -> <FALSE-TEXT>","a=\"true\" -> <TRUE-TEXT>"]
+remove	{"a":true}	true
+find	{"a":true}	null
+find	{"a":"true"}	TRUE-TEXT
+clear
+
+# 0 and -0 are one value, given back as 0
+add	{"a":-0}	ZERO
+find	{"a":0}	ZERO
+find	{"a":-0}	ZERO
+find	{"a":"0"}	null
+find	{"a":"-0"}	null
+find	{"a":false}	null
+get	{"a":0}	ZERO
+list	{}	[{"pattern":{"a":0},"data":"ZERO"}]
+list	{"a":-0}	[{"pattern":{"a":0},"data":"ZERO"}]
+matches	{"a":-0}	[{"pattern":{"a":0},"data":"ZERO"}]
+string	{}	["a=0 -> <ZERO>"]
+add	{"a":0}	ZERO-AGAIN
+list	{}	[{"pattern":{"a":0},"data":"ZERO-AGAIN"}]
+remove	{"a":-0}	true
+list	{}	[]
+clear
+
+# The star takes a value of any type, and the query must have one
+add	{"a":"*"}	ANY
+add	{"a":"*","b":1}	ANY-B1
+find	{"a":1}	ANY
+find	{"a":"1"}	ANY
+find	{"a":true}	ANY
+find	{"a":false}	ANY
+find	{"a":0}	ANY
+find	{"a":""}	ANY
+find	{"a":"*"}	ANY
+find	{}	null
+find	{"a":true,"b":1}	ANY-B1
+find	{"a":true,"b":"1"}	ANY
+collect	{"a":false,"b":1}	["ANY","ANY-B1"]
+matches	{"a":2.5,"b":1}	[{"pattern":{"a":"*","b":1},"data":"ANY-B1"},{"pattern":{"a":"*"},"data":"ANY"}]
+clear
+
+# A value of one type is no value of another at the same key
+add	{"a":1,"b":true}	A1-BTRUE
+add	{"a":"1","b":"true"}	A1-BTRUE-TEXT
+find	{"a":1,"b":true}	A1-BTRUE
+find	{"a":"1","b":"true"}	A1-BTRUE-TEXT
+find	{"a":1,"b":"true"}	null
+find	{"a":"1","b":true}	null
+list	{"b":true}	[{"pattern":{"a":1,"b":true},"data":"A1-BTRUE"}]
+list	{"a":"1"}	[{"pattern":{"a":"1","b":"true"},"data":"A1-BTRUE-TEXT"}]
+clear
+
+# The order of list across types: the numbers, in numeric order, then
+# false and true, then the strings, by code point, then the star. A
+# string of digits is a string
+add	{"a":"*"}	STAR
+add	{"a":"true"}	TRUE-TEXT
+add	{"a":"2"}	TWO-TEXT
+add	{"a":10}	TEN
+add	{"a":true}	TRUE
+add	{"a":""}	EMPTY
+add	{"a":-1.5}	MINUS-ONE-AND-A-HALF
+add	{"a":"10"}	TEN-TEXT
+add	{"a":1e21}	BIG
+add	{"a":false}	FALSE
+add	{"a":2}	TWO
+add	{"a":"a"}	A
+list	{}	[{"pattern":{"a":-1.5},"data":"MINUS-ONE-AND-A-HALF"},{"pattern":{"a":2},"data":"TWO"},{"pattern":{"a":10},"data":"TEN"},{"pattern":{"a":1e21},"data":"BIG"},{"pattern":{"a":false},"data":"FALSE"},{"pattern":{"a":true},"data":"TRUE"},{"pattern":{"a":""},"data":"EMPTY"},{"pattern":{"a":"10"},"data":"TEN-TEXT"},{"pattern":{"a":"2"},"data":"TWO-TEXT"},{"pattern":{"a":"a"},"data":"A"},{"pattern":{"a":"true"},"data":"TRUE-TEXT"},{"pattern":{"a":"*"},"data":"STAR"}]
+listexact	{"a":"*"}	[{"pattern":{"a":-1.5},"data":"MINUS-ONE-AND-A-HALF"},{"pattern":{"a":2},"data":"TWO"},{"pattern":{"a":10},"data":"TEN"},{"pattern":{"a":1e21},"data":"BIG"},{"pattern":{"a":false},"data":"FALSE"},{"pattern":{"a":true},"data":"TRUE"},{"pattern":{"a":""},"data":"EMPTY"},{"pattern":{"a":"10"},"data":"TEN-TEXT"},{"pattern":{"a":"2"},"data":"TWO-TEXT"},{"pattern":{"a":"a"},"data":"A"},{"pattern":{"a":"true"},"data":"TRUE-TEXT"},{"pattern":{"a":"*"},"data":"STAR"}]
+string	{}	["a=-1.5 -> <MINUS-ONE-AND-A-HALF>","a=2 -> <TWO>","a=10 -> <TEN>","a=1e+21 -> <BIG>","a=false -> <FALSE>","a=true -> <TRUE>","a= -> <EMPTY>","a=\"10\" -> <TEN-TEXT>","a=\"2\" -> <TWO-TEXT>","a=a -> <A>","a=\"true\" -> <TRUE-TEXT>","a=* -> <STAR>"]
+clear
+
+# How toString writes a value: a number as JavaScript's String writes it,
+# a boolean as true or false, and a string as its text, in double quotes
+# when the bare text is true, false or exactly what some finite number is
+# written as
+add	{"a":1}	NUM
+add	{"b":"1"}	STR
+add	{"c":"x"}	TEXT
+add	{"d":true}	BOOL
+add	{"e":"true"}	BOOL-TEXT
+add	{"f":"1.0"}	NOT-AS-WRITTEN
+add	{"g":"01"}	LEADING-ZERO
+add	{"h":1.5}	FRACTION
+add	{"i":-3}	NEGATIVE
+add	{"j":1e21}	LARGE
+add	{"k":1e-7}	SMALL
+add	{"l":"1e+21"}	LARGE-TEXT
+add	{"m":"1e21"}	LARGE-OTHER-TEXT
+add	{"n":"-0"}	MINUS-ZERO-TEXT
+add	{"o":"0"}	ZERO-TEXT
+add	{"p":"false"}	FALSE-TEXT
+add	{"q":"-3"}	NEGATIVE-TEXT
+add	{"r":"1.5"}	FRACTION-TEXT
+add	{"s":"True"}	CAPITAL
+add	{"t":" 1"}	SPACE
+string	{}	["a=1 -> <NUM>","b=\"1\" -> <STR>","c=x -> <TEXT>","d=true -> <BOOL>","e=\"true\" -> <BOOL-TEXT>","f=1.0 -> <NOT-AS-WRITTEN>","g=01 -> <LEADING-ZERO>","h=1.5 -> <FRACTION>","i=-3 -> <NEGATIVE>","j=1e+21 -> <LARGE>","k=1e-7 -> <SMALL>","l=\"1e+21\" -> <LARGE-TEXT>","m=1e21 -> <LARGE-OTHER-TEXT>","n=-0 -> <MINUS-ZERO-TEXT>","o=\"0\" -> <ZERO-TEXT>","p=\"false\" -> <FALSE-TEXT>","q=\"-3\" -> <NEGATIVE-TEXT>","r=\"1.5\" -> <FRACTION-TEXT>","s=True -> <CAPITAL>","t= 1 -> <SPACE>"]
+clear
+
+# A string that begins with a double quote is written in double quotes
+# too. So what toString writes with a double quote first is always a
+# string in quotes, whose text lies between the first character and the
+# last. Nothing is escaped
+add	{"a":"\"1\""}	QUOTED-ONE
+add	{"b":"1"}	ONE-TEXT
+add	{"c":"\""}	QUOTE
+add	{"d":"x\"y"}	INSIDE
+add	{"e":"\"x"}	OPENS
+add	{"f":"x\""}	CLOSES
+add	{"g":"\"true\""}	QUOTED-TRUE
+add	{"h":""}	EMPTY
+find	{"a":"\"1\""}	QUOTED-ONE
+find	{"a":"1"}	null
+find	{"b":"1"}	ONE-TEXT
+find	{"b":"\"1\""}	null
+string	{}	["a=\"\"1\"\" -> <QUOTED-ONE>","b=\"1\" -> <ONE-TEXT>","c=\"\"\" -> <QUOTE>","d=x\"y -> <INSIDE>","e=\"\"x\" -> <OPENS>","f=x\" -> <CLOSES>","g=\"\"true\"\" -> <QUOTED-TRUE>","h= -> <EMPTY>"]
+clear	{}		{"gex":true}
+
+# A glob is written as it is after the ~, whatever it begins with
+add	{"a":"\"*"}	QUOTE-GLOB
+add	{"a":"\"x"}	QUOTE-TEXT
+find	{"a":"\"x"}	QUOTE-TEXT
+find	{"a":"\"y"}	QUOTE-GLOB
+find	{"a":"y"}	null
+string	{}	["a=\"\"x\" -> <QUOTE-TEXT>","a~\"* -> <QUOTE-GLOB>"]
+clear	{}		{"gex":true}
+
+# A glob takes strings only: the glob 1* does not take the number 10, and
+# t* does not take true
+add	{"a":"1*"}	GLOB
+add	{"b":"t*"}	T-GLOB
+find	{"a":"10"}	GLOB
+find	{"a":10}	null
+find	{"a":1}	null
+find	{"b":"true"}	T-GLOB
+find	{"b":true}	null
+collect	{"a":10,"b":true}	[]
+matches	{"a":"10","b":"true"}	[{"pattern":{"a":"1*"},"data":"GLOB"},{"pattern":{"b":"t*"},"data":"T-GLOB"}]
+clear	{}		{"interval":true}
+
+# An interval takes numbers only: >5 does not take the string "7", and no
+# interval takes a boolean
+add	{"a":">5"}	OVER
+add	{"b":"[0,1]"}	UNIT
+find	{"a":7}	OVER
+find	{"a":"7"}	null
+find	{"a":true}	null
+find	{"b":1}	UNIT
+find	{"b":true}	null
+find	{"b":false}	null
+find	{"b":"1"}	null
+clear	{}		{"gex":true,"interval":true}
+
+# A number or a boolean in a pattern is an exact value, whatever matchers
+# are on
+add	{"a":5}	FIVE
+add	{"a":true}	TRUE
+add	{"a":"5*"}	GLOB
+add	{"a":">=5"}	OVER
+find	{"a":5}	FIVE
+find	{"a":6}	OVER
+find	{"a":"5"}	GLOB
+find	{"a":true}	TRUE
+collect	{"a":5}	["FIVE","OVER"]
+list	{}	[{"pattern":{"a":5},"data":"FIVE"},{"pattern":{"a":true},"data":"TRUE"},{"pattern":{"a":"5*"},"data":"GLOB"},{"pattern":{"a":">=5"},"data":"OVER"}]
+string	{}	["a=5 -> <FIVE>","a=true -> <TRUE>","a~5* -> <GLOB>","a~>=5 -> <OVER>"]
+clear
+
+# What is not a value is refused in a pattern, and leaves the router as
+# it was: null, an array and an object
+add	{"a":1}	A
+refuse	{"a":null}	NULL
+refuse	{"a":[1]}	ARRAY
+refuse	{"a":{"b":1}}	OBJECT
+refuse	{"a":1,"b":null}	ONE-NULL
+list	{}	[{"pattern":{"a":1},"data":"A"}]

@@ -3,6 +3,83 @@
 What each release of the Go module changed. The npm package has its
 own list in [ts/CHANGELOG.md](https://github.com/rjrodger/patrun/blob/master/ts/CHANGELOG.md).
 
+## Unreleased
+
+A breaking change of the API, made in the npm package at the same time.
+A value keeps its type. The module took strings only: a pattern and a
+query were each a `map[string]string`, so a number went in as its text.
+Now a value is a string, a number or a boolean. The number `1` and the
+string `"1"` are two values, and so are `true` and `"true"`.
+
+### Changed
+
+- **Every `map[string]string` of the API is `map[string]any`.** This
+  covers the patterns of `Add`, `Get` and `Remove`, the queries of
+  `Find`, `FindExact`, `Collect`, `CollectExact` and `Matches`, the
+  parts of `List` and `ListExact`, and `Entry.Pattern`. A map literal
+  of strings compiles as it is once its type is changed. Write a number
+  as a number where you meant one.
+
+  ```go
+  // before
+  err := r.Add(map[string]string{"port": "80"}, "web")
+  res, ok := r.Find(map[string]string{"port": "80"})
+
+  // after
+  err := r.Add(map[string]any{"port": 80}, "web")
+  res, ok := r.Find(map[string]any{"port": 80})
+  ```
+
+- **A value is a string, a number, or a boolean.** The Go types taken
+  are `string`, `bool`, `float64`, `float32`, `int`, `int8`, `int16`,
+  `int32`, `int64`, `uint`, `uint8`, `uint16`, `uint32` and `uint64`.
+  A number is held as a `float64`, so `1`, `int8(1)` and `1.0` are one
+  value, and `-0` is held as `0`. A named type, `json.Number`, `nil`,
+  a `uintptr`, a complex number, a pointer, a slice, a map and a struct
+  are not values. Neither are NaN, the infinities and an integer that a
+  `float64` cannot hold exactly, such as `int64(1<<53 + 1)`. Convert a
+  named type to its underlying type before you add it.
+- **`Add`, `Get`, `Remove`, `List` and `ListExact` refuse a value that
+  is not one** with an error. `errors.Is` tells it as the new
+  `ErrValue`, and its text names the key. In a query, such a key is as
+  if the query lacked it.
+- **A pattern that comes back holds `string`, `float64` and `bool`
+  values.** This covers `List`, `ListExact`, `Matches` and
+  `json.Marshal`. Read a number back with `v.(float64)`.
+- **A glob takes strings only, and an interval numbers only.** The
+  glob `1*` no longer takes the number `10`, and the interval `>5` no
+  longer takes the string `"7"`. Give an interval's key a number in the
+  query. A glob and an interval are still written as strings in a
+  pattern, and a number or a boolean in a pattern is always an exact
+  value.
+- **`List` gives the values of a key by type.** The numbers come first
+  in ascending order, then `false` and `true`, then the strings by code
+  point. The globs, the intervals and the star follow, as before. A
+  string of digits is a string now, so `"10"` comes before `"2"`, after
+  every number.
+- **`String` writes a value so that its type shows.** A number is
+  written as JavaScript's `String` writes it: `1`, `1.5`, `1e+21`,
+  `1e-7`. A string is written as its text, in double quotes when the
+  text alone would read as a number or a boolean. So `{"a": 1}` is
+  `a=1` and `{"a": "1"}` is `a="1"`. A string such as `"1.0"` or `"01"`
+  stays bare, as no finite number is written that way. A string that
+  begins with a double quote is written in double quotes too, and
+  nothing is escaped. So the three characters `"1"` are written
+  `a=""1""`, and a value written with a double quote first is always a
+  string. A glob or an interval, after the `~`, is written as it is.
+- **`UnmarshalJSON` reads a value in its JSON type**: a string, a
+  number, or a boolean. A number with more digits than a `float64`
+  holds is read as the nearest `float64`, as JavaScript's `JSON.parse`
+  reads it. It refuses any other JSON value, and a number too large for
+  a `float64`, with an error that `errors.Is` tells as `ErrValue`. JSON
+  that 0.5.0 wrote holds every value as a string, so a router loaded
+  from it holds the strings that 0.5.0 held.
+- **`Find` reads the type of each value it meets.** On a router of
+  2,000 patterns of strings, `Find` took about 10% longer than in
+  0.5.0. A `FindExact` that found nothing took about 70% longer: it
+  then reads the whole query once, to count the keys that have a value.
+  `BenchmarkFind` and `BenchmarkFindExact` measure both.
+
 ## 0.5.0
 
 A breaking change of the API, made in the npm package at the same time,
