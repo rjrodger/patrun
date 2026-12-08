@@ -211,3 +211,16 @@ find	{"a":"20","b":"x","c":"x","d":"x"}	ASBX
 collect	{"a":"5","b":"x","c":"x","d":"x"}	["AEDX","AICX","ASBX"]
 list	{}	[{"pattern":{"a":"5","d":"x"},"data":"AEDX"},{"pattern":{"a":"<10","c":"x"},"data":"AICX"},{"pattern":{"a":"*","b":"x"},"data":"ASBX"}]
 clear
+
+# With no glob matcher, no pattern value takes the text * and no other
+# value: * is the star, and ** is an exact value of two characters
+add	{"a":"*"}	AS
+add	{"a":"**"}	TWO
+find	{"a":"*"}	AS
+find	{"a":"**"}	TWO
+find	{"a":"b"}	AS
+collect	{"a":"*"}	["AS"]
+collect	{"a":"**"}	["TWO","AS"]
+get	{"a":"*"}	AS
+get	{"a":"**"}	TWO
+clear

@@ -49,6 +49,27 @@ pm.find({ code: 'a*' }) // → 'EXACT'
 
 The star, `'*'`, is no matcher's. It takes any value at every key, with matchers or without them.
 
+No exact value is the text `*` on its own, because a pattern value of `'*'` is always the star. A pattern made from data therefore has the star at any key where the value in the data is `*`. At a key where the glob matcher does not work, no pattern value takes the text `*` and no other value. At a key where the glob matcher works, the glob `'**'` takes the text `*` and no other value: see [Globs](#globs).
+
+Here `name` has the glob matcher and `code` has none:
+
+```js
+const patrun = require('patrun')
+
+const pm = patrun({ gex: ['name'] })
+  .add({ name: '**' }, 'TEXT')
+  .add({ code: '*' }, 'STAR')
+  .add({ code: '**' }, 'TWO')
+
+pm.find({ name: '*' }) // → 'TEXT'
+pm.find({ name: 'abc' }) // → null
+pm.find({ code: '*' }) // → 'STAR'
+pm.find({ code: 'abc' }) // → 'STAR'
+pm.find({ code: '**' }) // → 'TWO'
+```
+
+At `code`, `'**'` is an exact value of two characters, and only the star takes the text `*`.
+
 ## The order of the matches
 
 The patterns that match a query come in one order, and `find` gives the first. `matches` gives them all in this order. The order does not depend on the order of adding. Two tests decide it, in turn:

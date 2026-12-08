@@ -51,3 +51,19 @@ find	{"a":"1x"}	A1STAR
 remove	{"a":"1*"}
 find	{"a":"1x"}	null
 clear	{}		{"gex":true}
+
+# ** alone is the text of the star: it takes that text and no other value.
+# The star takes every value, and comes after it
+add	{"a":"**"}	STAR-TEXT
+find	{"a":"*"}	STAR-TEXT
+find	{"a":"b"}	null
+find	{"a":"**"}	null
+find	{"a":""}	null
+add	{"a":"*"}	STAR
+find	{"a":"*"}	STAR-TEXT
+find	{"a":"b"}	STAR
+find	{"a":"**"}	STAR
+find	{"a":""}	STAR
+get	{"a":"**"}	STAR-TEXT
+get	{"a":"*"}	STAR
+clear	{}		{"gex":true}

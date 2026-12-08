@@ -88,3 +88,38 @@ yes, run the release
 ```
 make sure the senecaaccess lean spec is full up to date with the latest patrun lean spec
 ```
+
+## 2026-12-07 18:41 UTC, Claude Code, session_01U3n7wVLqJHc2m1dh3Fqswp
+
+```
+in SenecaAccess now build and verify using lean the following worked examples. use these to demonstrate that the access model has sufficient strength to implement the example. if the model is insufficient, document the failings, but do not fix them. indicate what percentage can be implemented. use opus subagents; pr and merge each analysis separately; provide brief summary reports in this session. we are not interested in implementation efficient at this stage, only in coverage, so we assume that permission checks are applied fresh when needed, and are not cached, and are applied individually to each entity. ask me questions if you need rulings or clarifications. here are the examples:
+a) a standard ecommerce application with visitors, guests, registered users, staff and admins
+b) a B2B SaaS with users in organisations, but each org is closed and does not share data. However users can be invited as guest users to more than one org, as well as being members of a given org
+c) the permission model of slack
+d) the permission model of github
+e) the permission model of cloudflare
+```
+
+## 2026-12-08 13:02 UTC, Claude Code, session_01U3n7wVLqJHc2m1dh3Fqswp
+
+```
+generate a report here as an artefact, covering all the example cases
+```
+
+## 2026-12-08 14:57 UTC, Claude Code, session_01U3n7wVLqJHc2m1dh3Fqswp
+
+```
+explain: "no rule over every member of a list"
+```
+
+## 2026-12-08 15:16 UTC, Claude Code, session_01U3n7wVLqJHc2m1dh3Fqswp
+
+```
+the star (*) escape issue should be documented. the solution is for the calling code to ensure permission values are appropriately escaped using their mechanism of choice
+```
+
+## 2026-12-08 15:57 UTC, Claude Code, session_01U3n7wVLqJHc2m1dh3Fqswp
+
+```
+keep the additions; yes, add the note to patrun; wrt the capability gap in modelling the examined perm systems, is it fair to say that core support for derived values in senecaacess would close the gap entirely? neither patrun nor senecaaccess should provide actual derivation code or logic, but it seems a good idea to indicate if a key-value pair is derived - perhaps the key should have the prefix "%". we can assume that calling code can create the value for the query, and that permission definition is just defining sets of values. Can this then represent all the discovered cases in the examples?
+```
