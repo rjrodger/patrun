@@ -174,3 +174,9 @@ abbrev Value := String
 
 * but does this not contradict the instruction that a value can be a string, number or boolean?
 ```
+
+## 2026-12-08 19:02 UTC, Claude Code, session_01U3n7wVLqJHc2m1dh3Fqswp
+
+```
+then the impl is wrong, since "true" != true - the types matter; and for each we have well defined equality, so the conversion to strings seems unecessary
+```
