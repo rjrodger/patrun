@@ -7,7 +7,7 @@ description: patrun finds the pattern that best matches an object's properties, 
 <h1>Match objects against patterns, most specific first</h1>
 <p class="lede">patrun holds a set of patterns, each with its data, and answers a query with the data of the pattern that matches it best. A pattern with more matching properties beats one with fewer, so the special cases sit beside the general ones and win where they apply. It replaces a chain of <code>if</code> statements with a table you can add to, list, and inspect.</p>
 <p class="actions"><a class="button primary" href="/tutorials/first-router.html">Take the tutorial</a> <a class="button" href="/how-to/install.html">Install patrun</a></p>
-<p class="meta">patrun {{version}} for JavaScript, {{go_version}} for Go · MIT licensed · <a href="https://github.com/rjrodger/patrun">github.com/rjrodger/patrun</a></p>
+<p class="meta">{{release}} · MIT licensed · <a href="https://github.com/rjrodger/patrun">github.com/rjrodger/patrun</a></p>
 </section>
 
 Here a router holds three patterns, and each query gets the data of the most specific one it matches:

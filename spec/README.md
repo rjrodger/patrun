@@ -1,7 +1,8 @@
 # The definition
 
 A definition of what a patrun router answers, in Lean 4, for patterns
-whose values are exact strings or the star `*`, which takes any value.
+whose values are exact values or the star `*`, which takes any value. A
+value is a string, a number or a boolean.
 That is all that Seneca, the main user of patrun, asks of it. The
 matchers that a router can be given besides are outside it for now:
 globs (#35) and intervals (#36).
@@ -18,12 +19,22 @@ seconds.
 
 | File | What it holds |
 | --- | --- |
-| `Patrun/Basic.lean` | The definition: patterns, key orders, queries, matching, the order of `find`, and what `find`, `findExact`, `collect`, `collectExact`, `matches`, `list`, `listExact`, `get` and `remove` answer |
-| `Patrun/Order.lean` | That a key order is a strict order of all keys, that the order of `find` is strict and total on the patterns that match a query, so `find`, `findExact` and `matches` each have one answer, that it puts the narrower of two patterns first, what a key order decides, and that `matches` begins with what `find` answers and holds what `collect` answers |
+| `Patrun/Basic.lean` | The definition: values, patterns, key orders, queries, matching, the order of `find`, and what `find`, `findExact`, `collect`, `collectExact`, `matches`, `list`, `listExact`, `get` and `remove` answer |
+| `Patrun/Order.lean` | That a key order is a strict order of all keys, and the order of `list` a strict order of all values, that the order of `find` is strict and total on the patterns that match a query, so `find`, `findExact` and `matches` each have one answer, that it puts the narrower of two patterns first, what a key order decides, and that `matches` begins with what `find` answers and holds what `collect` answers |
 | `Patrun/Model.lean` | The model, a key order and a list of the patterns that hold data, with a proof for each operation |
 | `Oracle.lean` | `oracle check DIR` and `oracle rows` |
 
 ## The definition in brief
+
+A **value** is a string, a number or a boolean, and nothing else. It is
+the same as another value only when both have the same type and are
+equal in it. The number `1` is not the string `"1"`, and `true` is not
+the string `"true"`. A number is a rational, so `1` and `1.0` are one
+number, and `0` and `-0` are one number, `0`. Both ports hold a number
+as a double, and every finite double is a rational, so their numbers
+are equal, and come in order, exactly as the definition's do. NaN and
+the infinities are not values. The definition calls a string a text, as
+Lean's own `String` is what a text holds.
 
 A router has a **key order**: the keys that it is told come first, in
 the order they are to come. Those keys come before every other key, and
@@ -45,10 +56,11 @@ star. A query may have a value for the empty string. As no pattern has
 that key, the value makes no difference to `find`, and `findExact` finds
 nothing for such a query.
 
-The **star** is the pattern value `*`. A pair with it asks only that
-the query has a value for the key. Any value will do, the empty string
-too, but a query with no value for the key does not match. It is
-always on: it is no matcher's, and means the same when gex is on.
+The **star** is the pattern value `*`, the string, and only the
+string: no number or boolean is the star. A pair with it asks only that
+the query has a value for the key. Any value of any type will do, the
+empty string too, but a query with no value for the key does not match.
+It is always on: it is no matcher's, and means the same when gex is on.
 
 A router is a **table**: the data, if any, at each pattern. `add` sets a
 pattern's data, and `remove` leaves the pattern with none. The
@@ -94,10 +106,12 @@ pair of the partial pattern, with its data. A pair of the partial
 pattern with the star asks only that a pattern has the key. The empty
 pattern has only the pairs of the partial pattern with none. A partial
 pattern with the empty string as a key lists nothing. The order is pair
-by pair: by key in the key order, and then by value, where the values of a key
-come whole numbers first, in numeric order, then the other values as
-text, then the star. A whole number is written in digits with no leading
-zero.
+by pair: by key in the key order, and then by value, where a pattern
+whose pairs begin another's comes first. The values of a key come by
+type: numbers first, ascending; then `false`, then `true`; then
+strings, in the order of their code points; then the star. A string of
+digits is a string, so `"10"` comes before `"2"`, and both come after
+every number and boolean.
 
 **`listExact(part)`** answers, of the patterns that `list(part)`
 answers, those that have no other keys than the partial pattern, in the
@@ -115,11 +129,13 @@ pattern, as one has the empty string for its key, hold nothing.
 **`remove(pattern)`** answers whether the pattern held data, and leaves
 it holding none. Only that very pattern counts, as for `get`.
 
-So that where a pattern comes can be given as a list of strings, the
-definition gives each key a **label**: `0` and then as many `1`s as its
-place for a key that the key order names, and `1` and then the key for
-any other. Keys come in the order of their labels, and no two keys share
-one.
+So that where a pattern comes can be given as a list, the definition
+gives each key a **label**: `0` and then as many `1`s as its place for
+a key that the key order names, and `1` and then the key for any other.
+Keys come in the order of their labels, and no two keys share one. For
+`find` and `collect` a pattern is placed by a list of strings, its
+labels and a mark for each star. For `list` it is placed by a list of
+places, the label of each pair's key and its value.
 
 ## What is proved
 
@@ -134,6 +150,11 @@ Each of these holds for every key order.
   their text, and with no keys named that is the order of all keys.
 - `KeyOrder.label_lt_iff`, `KeyOrder.label_inj`: keys come in the order
   of their labels, and no two keys share a label.
+- `Value.ListLt.irrefl`, `Value.ListLt.trans`,
+  `Value.ListLt.eq_of_not_lt`: the order of the values of one key in
+  `list` is strict, and two distinct values come one way or the other.
+  So a pattern has one place in `list`, and `Router.listKey_inj` shows
+  that no two patterns share one.
 - `Before.irrefl`, `Before.trans`, `Before.asymm`: the order of `find` is
   strict.
 - `Before.total`: two distinct patterns that match one query come in
@@ -193,17 +214,24 @@ The proofs use only Lean's standard axioms.
 
 ## How the ports map onto it
 
-Both ports store a pattern's values as strings. TypeScript takes a
-string, a number or a boolean for a value, a number or boolean as the
-string it converts to, and refuses any other value, `null` and
-`undefined` among them. Go takes `map[string]string`.
+Both ports hold a value in its type, and convert none. TypeScript takes
+a string, a number or a boolean for a value, and refuses any other
+value, `null`, `undefined`, NaN and the infinities among them. Go takes
+a `map[string]any`, whose values are a `string`, a `bool`, or a number
+of one of these types: `float64`, `float32`, `int`, `uint`, and the
+sized integers `int8` to `int64` and `uint8` to `uint64`. It holds a
+number as a `float64`, and takes nothing else as a value: not `nil`, a
+`uintptr`, a complex number, a named type, a pointer, a slice, a map or
+a struct, nor NaN, the infinities, or an integer that a `float64` cannot
+hold exactly. Both ports refuse a pattern with any other value, and both
+give back `-0` as `0`.
 
 Both ports' `add` needs data. TypeScript refuses `null` or `undefined`
 data with a `TypeError`, and Go's `Add` takes a value of the router's
 data type. `remove` leaves a pattern holding nothing, and answers
 whether it held data.
 
-A pattern or a query is a map. In Go that is a `map[string]string`.
+A pattern or a query is a map. In Go that is a `map[string]any`.
 In TypeScript it is an object written as a literal, or one with no
 prototype, and a pattern's keys are those that `Object.keys` lists. A
 pattern with a symbol for a key is refused.
@@ -217,27 +245,28 @@ TypeScript refuses one that is not an array of strings.
 definition gives every list of keys a meaning, the first place of a key
 counting, and nothing that is proved needs more.
 
-For a query, Go's `map[string]string` is the definition's query. In
-TypeScript, a key has a value when it is the query's own, enumerable
-or not, and holds a string, a number or a boolean. A number or boolean
-is matched as the string it converts to. Any other value, such as
-`null`, an object or an array, is no value, and nothing that the query
-inherits is one.
+For a query, a key has a value when it holds a value, of a type that
+the port takes. Any other, such as `null` or `nil`, an object or an
+array, NaN or an infinity, is no value, and the query is as if it
+lacked the key. In TypeScript the key must also be the query's own,
+enumerable or not, and nothing that the query inherits is a value.
 
 The definition has only maps, so it does not say what a port does with
 anything else. Both ports treat it by what was asked. `add`, `remove`
-and `get` refuse a pattern that is no map, `null` or `nil` among them,
-with the error they give for the empty string as a key: a `TypeError`
-in TypeScript, an error in Go. `list` and `listExact` take `null` or
-`undefined` in TypeScript, or `nil` in Go, as the partial pattern with
-no pairs, and refuse any other value that is no map. `find`,
-`findExact`, `collect`, `collectExact` and `matches` match nothing for
-a query that is no map.
+and `get` refuse a pattern that is no map, `null` or `nil` among them:
+TypeScript throws a `TypeError`, and Go returns an error that wraps
+`ErrNilPattern`. `list` and `listExact` take `null` or `undefined` in
+TypeScript, or `nil` in Go, as the partial pattern with no pairs, and
+refuse any other value that is no map. `find`, `findExact`, `collect`,
+`collectExact` and `matches` match nothing for a query that is no map.
 
 Where the definition answers nothing for pairs that cannot make a
 pattern, as one has the empty string for its key, in `get`, `list` and
-`listExact`, both ports refuse them with that error, as `add` and
-`remove` do. A query may still have a value for the empty string.
+`listExact`, both ports refuse them as `add` and `remove` do.
+TypeScript throws a `TypeError`. Go returns an error that wraps
+`ErrEmptyKey` for the empty string as a key, and one that wraps
+`ErrValue` for a value that is not a value. A query may still have a
+value for the empty string.
 
 ## Running it
 
@@ -275,16 +304,31 @@ Lake builds a required package with the toolchain of the package that
 requires it. The definition is checked with Lean 4.36.0 only, so pin
 that version in the `lean-toolchain` of the package that requires it.
 
+A value is written in Lean as what it is: a string literal is a text,
+`true` and `false` are booleans, and a numeral or a decimal such as
+`1.5` is a number. A negative number is written with its constructor,
+as `.number (-3)`. `Basic.lean` gives the coercions that do it.
+
 `Matches` is decidable, so `decide` proves whether a pattern matches a
 query that `queryOf` makes from its pairs:
 
 ```lean
 example : Matches [("a", "1"), ("b", "*")] (queryOf [("a", "1"), ("b", "2")]) := by decide
+
+example : ¬ Matches [("a", 1)] (queryOf [("a", "1")]) := by decide
 ```
 
 ## The rows
 
-`oracle check` reads the rows as the ports' runners do. It skips the
+`oracle check` reads the rows as the ports' runners do. A value in a
+row is a JSON string, number or boolean, read in its type. A number is
+read as the double nearest it, ties to even, as the ports' JSON readers
+read it, and is then the rational that double is. A key of a query
+whose value is not a value, such as `null`, an array or an object, is
+as if the query lacked it. A pattern with such a value is one that the
+definition cannot take, as both ports refuse it, so a `refuse` row may
+have one. Where the oracle writes a number, it writes the double's exact
+decimal, which both ports read back as the same double. It skips the
 sections that turn on intervals, and those that turn on gex and add a
 glob, whether the matcher is on for every key or for the keys that the
 options name. A star alone is not a glob, so a section with gex on
@@ -307,19 +351,27 @@ options. Every hand-written row that it covers agrees.
 `oracle rows` writes `test/data/spec.tsv`: 100 sections of patterns and
 queries, 7,306 rows to check, with the answers the definition gives. A
 pattern's value is the star one time in three, and keys and values such
-as `constructor` and `toString` are among the rest. Queries now and
-then have the empty string as a key, and some sections try to add a
-pattern that has it, which must be refused. No `get`, `list` or
-`listexact` row asks for such pairs, as both ports refuse them. The
-values 2 and 10 are among the rest, which come in one order as numbers
-and in the other as text. Patterns are added in the order they are
-drawn, and are left holding nothing by `remove`, some of them patterns
-that were never added, and each `remove` row gives its answer. Every
-other section runs with gex on, where the star must mean the same. Each
-query is asked of `find`, `collect` and `matches`, and each partial
-pattern of `list` and `listExact`. The pairs of each query are also
-asked for as a pattern, with `get`, and so is every pattern that was
-added, once some of them have been left holding nothing.
+as `constructor` and `toString` are among the rest. The values are
+strings, numbers and booleans, and most have a twin of another type that
+is written alike: `1` and `"1"`, `10` and `"10"`, `true` and `"true"`,
+`false` and `"false"`. A query drawn from a pattern has now and then the
+twin of one of the pattern's values, which the pattern must then not
+match. 340 rows have another answer if every value is read as its
+string. Version 10.0.0 of the npm package, which read every value so,
+gives another answer for 341: in `list` it also put a string of digits
+before the other strings. Queries now and then have the empty string as
+a key, and some sections try to add a pattern that has it, which must be
+refused. No `get`, `list` or `listexact` row asks for such pairs, as
+both ports refuse them. The numbers 2 and 10 are among the values, which
+come in one order as numbers and would come in the other as strings.
+Patterns are added in the order they are drawn, and are left holding
+nothing by `remove`, some of them patterns that were never added, and
+each `remove` row gives its answer. Every other section runs with gex
+on, where the star must mean the same. Each query is asked of `find`,
+`collect` and `matches`, and each partial pattern of `list` and
+`listExact`. The pairs of each query are also asked for as a pattern,
+with `get`, and so is every pattern that was added, once some of them
+have been left holding nothing.
 
 The first 60 sections draw their patterns at random and have no key
 order. They seldom have two patterns with as many pairs that match one
@@ -327,10 +379,10 @@ query, which is where the key order counts. So the other 40 take
 every pattern from the pairs of one query, which then matches them
 all, and `matches` is asked for that query too: most of a section's
 patterns have as many pairs, and some have the same keys and differ in
-where they have the star. 26 of the 40 run with a key order of up to
-three keys, and 281 of their rows have another answer if the key order
-is left out. Of the 1,240 `matches` rows, 567 give more than one
-pattern, 318 give two or more with as many pairs, and 376 give their
+where they have the star. 27 of the 40 run with a key order of up to
+three keys, and 283 of their rows have another answer if the key order
+is left out. Of the 1,240 `matches` rows, 507 give more than one
+pattern, 328 give two or more with as many pairs, and 281 give their
 data in another order than `collect` does.
 
 The rows are generated from a fixed seed, so every run writes the same
@@ -365,7 +417,8 @@ The READMEs give the tests that decide it. Both ports check them over
 every small glob and interval, 4,958 and 44,671 pairs of which one is
 the narrower, and `test/data/rank.tsv` has the cases they share. That is
 a check and not a proof: the proof belongs here, beside
-`Before.of_contains`, when the two matchers are described. Both ports
-read a number for an interval alike, as the whole of a value that is a
-decimal number, and `list` gives the patterns that have a matcher's
-value.
+`Before.of_contains`, when the two matchers are described. A glob takes
+strings only, and an interval numbers only: a number or a boolean never
+meets a glob, and a string, even one of digits, never meets an
+interval. A pattern value that is a number or a boolean is always an
+exact value. `list` gives the patterns that have a matcher's value.

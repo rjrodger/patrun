@@ -24,16 +24,16 @@ pm.find({ a: 0, z: 9 }) // → 'A'  find ignores z
 ```go
 pm := patrun.New[string]()
 err := errors.Join(
-	pm.Add(map[string]string{"a": "1"}, "A"),
-	pm.Add(map[string]string{"a": "1", "b": "1"}, "AB"),
+	pm.Add(map[string]any{"a": 1}, "A"),
+	pm.Add(map[string]any{"a": 1, "b": 1}, "AB"),
 )
 if err != nil {
 	panic(err)
 }
 
-pm.FindExact(map[string]string{"a": "1"})           // → "A"
-pm.FindExact(map[string]string{"a": "1", "b": "1"}) // → "AB"
-pm.FindExact(map[string]string{"a": "1", "z": "9"}) // → not found
+pm.FindExact(map[string]any{"a": 1})         // → "A"
+pm.FindExact(map[string]any{"a": 1, "b": 1}) // → "AB"
+pm.FindExact(map[string]any{"a": 1, "z": 9}) // → not found
 ```
 
 ## What to watch for

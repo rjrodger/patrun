@@ -57,14 +57,14 @@ if err != nil {
 	panic(err)
 }
 err = errors.Join(
-	pm.Add(map[string]string{"cmd": "list"}, "CMD"),
-	pm.Add(map[string]string{"srv": "user"}, "SRV"),
+	pm.Add(map[string]any{"cmd": "list"}, "CMD"),
+	pm.Add(map[string]any{"srv": "user"}, "SRV"),
 )
 if err != nil {
 	panic(err)
 }
 
-pm.Find(map[string]string{"cmd": "list", "srv": "user"}) // → "SRV"
+pm.Find(map[string]any{"cmd": "list", "srv": "user"}) // → "SRV"
 ```
 
 `NewWith` copies the slice, so changing it afterwards changes nothing.

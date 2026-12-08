@@ -28,7 +28,24 @@ const pm = patrun({ gex: true })
 pm.toString() // → 'cmd=list -> <LIST>\ncmd~l* -> <L-GLOB>\ncmd=* -> <ANY>'
 ```
 
-The lines come in the order that `list` gives the patterns, so a number comes in the order of its value, not of its text:
+A value is written so that its type shows. A number and a boolean are written bare. A string is written as its text, in double quotes where the bare text would read as a number or a boolean:
+
+```js
+const patrun = require('patrun')
+
+const typed = patrun()
+  .add({ a: 1 }, 'NUMBER')
+  .add({ a: '1' }, 'STRING')
+  .add({ a: true }, 'BOOLEAN')
+  .add({ a: 'true' }, 'TEXT')
+  .add({ a: 'x' }, 'X')
+
+typed.toString() // → 'a=1 -> <NUMBER>\na=true -> <BOOLEAN>\na="1" -> <STRING>\na="true" -> <TEXT>\na=x -> <X>'
+```
+
+So `a=1` is the number and `a="1"` the string. A string such as `'1.0'` or `'01'` is written bare, as `a=1.0`, because no number is written so. A string that begins with a double quote is written in double quotes too, so that it does not read as a string in quotes: the three characters `"1"` are written `a=""1""`. The [JavaScript reference](/reference/javascript.html#tostringformatter) states the rule in full.
+
+The lines come in the order that `list` gives the patterns, so the numbers come first, in the order of their value, not of their text:
 
 ```js
 const patrun = require('patrun')
@@ -69,25 +86,25 @@ The [JavaScript reference](/reference/javascript.html#totreeformatter) states th
 ```go
 pm := patrun.New[string]()
 err := errors.Join(
-	pm.Add(map[string]string{"a": "1"}, "A"),
-	pm.Add(map[string]string{"a": "1", "b": "1"}, "AB"),
+	pm.Add(map[string]any{"a": 1}, "A"),
+	pm.Add(map[string]any{"a": 1, "b": "1"}, "AB"),
 )
 if err != nil {
 	panic(err)
 }
 
-pm.String() == "a=1 -> <A>\na=1, b=1 -> <AB>" // → true
-fmt.Sprint(pm) == pm.String()                 // → true
+pm.String() == "a=1 -> <A>\na=1, b=\"1\" -> <AB>" // → true
+fmt.Sprint(pm) == pm.String()                     // → true
 ```
 
-`String` writes data of any type as `fmt.Sprint` writes it, inside `<` and `>`. The empty pattern's line starts with a space, since it has no pairs:
+`String` writes each value as `toString` does, so the number `1` is `a=1` and the string `"1"` is `b="1"`. It writes data of any type as `fmt.Sprint` writes it, inside `<` and `>`. The empty pattern's line starts with a space, since it has no pairs:
 
 <!-- test: after -->
 ```go
 counts := patrun.New[int]()
 err = errors.Join(
-	counts.Add(map[string]string{}, 0),
-	counts.Add(map[string]string{"a": "1"}, 7),
+	counts.Add(map[string]any{}, 0),
+	counts.Add(map[string]any{"a": 1}, 7),
 )
 if err != nil {
 	panic(err)

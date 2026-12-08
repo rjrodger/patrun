@@ -52,3 +52,9 @@ What each release changed is in `ts/CHANGELOG.md` for the npm package and
 `go/CHANGELOG.md` for the Go module. The workflow gives each GitHub
 release what its changelog says under the heading of the version, so
 write that section before releasing.
+
+A change that no release has yet goes under `## Unreleased` in the
+changelog of its port. While either changelog has that part, every page
+of the site says that it describes the next release, which is not yet
+published: see [the site](site.md). To release, name the version in
+place of `Unreleased`, and in `ts/package.json` or `go/patrun.go`.

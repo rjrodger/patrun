@@ -141,18 +141,18 @@ clear	{}		{"interval":true}
 # 15 is in both, and [10,20] is the narrower
 add	{"n":">10"}	OVER
 add	{"n":"[10,20]"}	RANGE
-find	{"n":"15"}	RANGE
-find	{"n":"30"}	OVER
-find	{"n":"10"}	RANGE
-find	{"n":"5"}	null
-collect	{"n":"15"}	["RANGE","OVER"]
+find	{"n":15}	RANGE
+find	{"n":30}	OVER
+find	{"n":10}	RANGE
+find	{"n":5}	null
+collect	{"n":15}	["RANGE","OVER"]
 clear	{}		{"interval":true}
 
 # The same intervals added in the other order
 add	{"n":"[10,20]"}	RANGE
 add	{"n":">10"}	OVER
-find	{"n":"15"}	RANGE
-collect	{"n":"15"}	["RANGE","OVER"]
+find	{"n":15}	RANGE
+collect	{"n":15}	["RANGE","OVER"]
 clear	{}		{"interval":true}
 
 # With two ends, the shorter first, and one number before any of them
@@ -160,11 +160,11 @@ add	{"n":"[0,100]"}	WIDE
 add	{"n":"[14,16]"}	NARROWEST
 add	{"n":"=15"}	POINT
 add	{"n":"[10,20]"}	NARROW
-find	{"n":"15"}	POINT
-find	{"n":"16"}	NARROWEST
-find	{"n":"18"}	NARROW
-find	{"n":"50"}	WIDE
-collect	{"n":"15"}	["POINT","NARROWEST","NARROW","WIDE"]
+find	{"n":15}	POINT
+find	{"n":16}	NARROWEST
+find	{"n":18}	NARROW
+find	{"n":50}	WIDE
+collect	{"n":15}	["POINT","NARROWEST","NARROW","WIDE"]
 clear	{}		{"interval":true}
 
 # As long, the one with fewer of its ends taken: (10,20) takes neither,
@@ -175,10 +175,10 @@ add	{"n":"[10,20]"}	BOTH
 add	{"n":"[10,20)"}	LOWER
 add	{"n":"(10,20)"}	NEITHER
 add	{"n":"(10,20]"}	UPPER
-find	{"n":"15"}	NEITHER
-find	{"n":"10"}	LOWER
-find	{"n":"20"}	UPPER
-collect	{"n":"15"}	["NEITHER","UPPER","LOWER","BOTH"]
+find	{"n":15}	NEITHER
+find	{"n":10}	LOWER
+find	{"n":20}	UPPER
+collect	{"n":15}	["NEITHER","UPPER","LOWER","BOTH"]
 clear	{}		{"interval":true}
 
 # One way for ever: the one that starts further along, and then the one
@@ -186,10 +186,10 @@ clear	{}		{"interval":true}
 add	{"n":">10"}	TEN
 add	{"n":">=20"}	TWENTY-IN
 add	{"n":">20"}	TWENTY
-find	{"n":"25"}	TWENTY
-find	{"n":"20"}	TWENTY-IN
-find	{"n":"15"}	TEN
-collect	{"n":"25"}	["TWENTY","TWENTY-IN","TEN"]
+find	{"n":25}	TWENTY
+find	{"n":20}	TWENTY-IN
+find	{"n":15}	TEN
+collect	{"n":25}	["TWENTY","TWENTY-IN","TEN"]
 clear	{}		{"interval":true}
 
 # ... and downward the same, <10 before <20. A set that goes up comes
@@ -197,10 +197,10 @@ clear	{}		{"interval":true}
 add	{"n":"<20"}	UNDER-TWENTY
 add	{"n":"<10"}	UNDER-TEN
 add	{"n":">0"}	OVER-ZERO
-find	{"n":"5"}	OVER-ZERO
-find	{"n":"-5"}	UNDER-TEN
-find	{"n":"15"}	OVER-ZERO
-collect	{"n":"5"}	["OVER-ZERO","UNDER-TEN","UNDER-TWENTY"]
+find	{"n":5}	OVER-ZERO
+find	{"n":-5}	UNDER-TEN
+find	{"n":15}	OVER-ZERO
+collect	{"n":5}	["OVER-ZERO","UNDER-TEN","UNDER-TWENTY"]
 clear	{}		{"interval":true}
 
 # A set with a gap comes after those that go one way, the longer gap
@@ -209,26 +209,26 @@ add	{"n":"<10||>5"}	EVERY
 add	{"n":"<5||>20"}	GAP
 add	{"n":">20"}	OVER
 add	{"n":"<0||>20"}	LONG-GAP
-find	{"n":"25"}	OVER
-find	{"n":"-1"}	LONG-GAP
-find	{"n":"3"}	GAP
-find	{"n":"7"}	EVERY
-collect	{"n":"25"}	["OVER","LONG-GAP","GAP","EVERY"]
+find	{"n":25}	OVER
+find	{"n":-1}	LONG-GAP
+find	{"n":3}	GAP
+find	{"n":7}	EVERY
+collect	{"n":25}	["OVER","LONG-GAP","GAP","EVERY"]
 clear	{}		{"interval":true}
 
 # Two intervals written differently that take the same numbers are two
 # patterns. Neither is the narrower, and they come in a fixed order
 add	{"n":"=1"}	EQUAL
 add	{"n":"[1,1]"}	BRACKETS
-find	{"n":"1"}	BRACKETS
-collect	{"n":"1"}	["BRACKETS","EQUAL"]
+find	{"n":1}	BRACKETS
+collect	{"n":1}	["BRACKETS","EQUAL"]
 list	{}	[{"pattern":{"n":"[1,1]"},"data":"BRACKETS"},{"pattern":{"n":"=1"},"data":"EQUAL"}]
 clear	{}		{"interval":true}
 
 # ... added in the other order
 add	{"n":"[1,1]"}	BRACKETS
 add	{"n":"=1"}	EQUAL
-collect	{"n":"1"}	["BRACKETS","EQUAL"]
+collect	{"n":1}	["BRACKETS","EQUAL"]
 clear	{}		{"interval":true}
 
 # One interval written in two ways is one pattern: it has the tests and
@@ -236,13 +236,13 @@ clear	{}		{"interval":true}
 # the latest add, and is asked for and removed by any spelling
 add	{"n":"[0,1]"}	FIRST
 add	{"n":">=0&<=1"}	SECOND
-find	{"n":"0.5"}	SECOND
-collect	{"n":"0.5"}	["SECOND"]
+find	{"n":0.5}	SECOND
+collect	{"n":0.5}	["SECOND"]
 list	{}	[{"pattern":{"n":">=0&<=1"},"data":"SECOND"}]
 list	{"n":"0..1"}	[{"pattern":{"n":">=0&<=1"},"data":"SECOND"}]
 list	{"n":"[0,1)"}	[]
 remove	{"n":"0..1"}
-find	{"n":"0.5"}	null
+find	{"n":0.5}	null
 list	{}	[]
 clear	{}		{"interval":true}
 
@@ -250,7 +250,7 @@ clear	{}		{"interval":true}
 add	{"n":"> 10.0"}	OVER
 add	{"n":"10..2e1"}	RANGE
 add	{"n":"=<1.5e1"}	UP-TO
-collect	{"n":"15"}	["RANGE","OVER","UP-TO"]
+collect	{"n":15}	["RANGE","OVER","UP-TO"]
 list	{"n":">10"}	[{"pattern":{"n":"> 10.0"},"data":"OVER"}]
 clear	{}		{"interval":true}
 
@@ -259,10 +259,10 @@ clear	{}		{"interval":true}
 add	{"n":"[0,1]"}	WHOLE
 add	{"n":"(0,1]"}	OPEN-BELOW
 add	{"n":"[1e-17,1]"}	A-LITTLE-LESS
-find	{"n":"0.5"}	A-LITTLE-LESS
-find	{"n":"0"}	WHOLE
-find	{"n":"1e-18"}	OPEN-BELOW
-collect	{"n":"0.5"}	["A-LITTLE-LESS","OPEN-BELOW","WHOLE"]
+find	{"n":0.5}	A-LITTLE-LESS
+find	{"n":0}	WHOLE
+find	{"n":1e-18}	OPEN-BELOW
+collect	{"n":0.5}	["A-LITTLE-LESS","OPEN-BELOW","WHOLE"]
 clear	{}		{"interval":true}
 
 # Lengths too large to be numbers, and a gap whose length rounds
@@ -270,20 +270,21 @@ add	{"n":"[-1.5e308,1.5e308]"}	WIDER
 add	{"n":"[-1e308,1e308]"}	WIDE
 add	{"n":"<-1e17||>1"}	SHORT-GAP
 add	{"n":"<-1e17||>2"}	LONG-GAP
-collect	{"n":"5"}	["WIDE","WIDER","LONG-GAP","SHORT-GAP"]
-collect	{"n":"1.5"}	["WIDE","WIDER","SHORT-GAP"]
-find	{"n":"1.2e308"}	WIDER
+collect	{"n":5}	["WIDE","WIDER","LONG-GAP","SHORT-GAP"]
+collect	{"n":1.5}	["WIDE","WIDER","SHORT-GAP"]
+find	{"n":1.2e308}	WIDER
 clear	{}		{"interval":true}
 
 # An exact value, then the intervals, then the star
 add	{"n":"*"}	STAR
 add	{"n":">10"}	OVER
-add	{"n":"15"}	EXACT
+add	{"n":15}	EXACT
 add	{"n":"[10,20]"}	RANGE
-collect	{"n":"15"}	["EXACT","RANGE","OVER","STAR"]
-collect	{"n":"15.0"}	["RANGE","OVER","STAR"]
+collect	{"n":15}	["EXACT","RANGE","OVER","STAR"]
+collect	{"n":15.0}	["EXACT","RANGE","OVER","STAR"]
+collect	{"n":"15"}	["STAR"]
 collect	{"n":"x"}	["STAR"]
-list	{}	[{"pattern":{"n":"15"},"data":"EXACT"},{"pattern":{"n":"[10,20]"},"data":"RANGE"},{"pattern":{"n":">10"},"data":"OVER"},{"pattern":{"n":"*"},"data":"STAR"}]
+list	{}	[{"pattern":{"n":15},"data":"EXACT"},{"pattern":{"n":"[10,20]"},"data":"RANGE"},{"pattern":{"n":">10"},"data":"OVER"},{"pattern":{"n":"*"},"data":"STAR"}]
 clear	{}		{"interval":true}
 
 # A longer list, added in no order
@@ -301,59 +302,72 @@ add	{"n":"[15,15]"}	[15,15]
 add	{"n":">0||<1"}	>0||<1
 add	{"n":"[10,20)"}	[10,20)
 list	{}	[{"pattern":{"n":"[15,15]"},"data":"[15,15]"},{"pattern":{"n":"=15"},"data":"=15"},{"pattern":{"n":"14..16"},"data":"14..16"},{"pattern":{"n":"(10,20)"},"data":"(10,20)"},{"pattern":{"n":"[10,20)"},"data":"[10,20)"},{"pattern":{"n":"[10,20]"},"data":"[10,20]"},{"pattern":{"n":"[0,100]"},"data":"[0,100]"},{"pattern":{"n":">=15"},"data":">=15"},{"pattern":{"n":">10"},"data":">10"},{"pattern":{"n":"<=15"},"data":"<=15"},{"pattern":{"n":"<20"},"data":"<20"},{"pattern":{"n":"<10||>12"},"data":"<10||>12"},{"pattern":{"n":">0||<1"},"data":">0||<1"}]
-collect	{"n":"15"}	["[15,15]","=15","14..16","(10,20)","[10,20)","[10,20]","[0,100]",">=15",">10","<=15","<20","<10||>12",">0||<1"]
-find	{"n":"11"}	(10,20)
-find	{"n":"10"}	[10,20)
-find	{"n":"5"}	[0,100]
-find	{"n":"200"}	>=15
-find	{"n":"-3"}	<=15
+collect	{"n":15}	["[15,15]","=15","14..16","(10,20)","[10,20)","[10,20]","[0,100]",">=15",">10","<=15","<20","<10||>12",">0||<1"]
+find	{"n":11}	(10,20)
+find	{"n":10}	[10,20)
+find	{"n":5}	[0,100]
+find	{"n":200}	>=15
+find	{"n":-3}	<=15
 clear	{}		{"interval":true}
 
 # The interval for a decides before a later key: the narrower interval
 # comes first, though b comes before c
 add	{"a":">5","b":"x"}	OVER-B
 add	{"a":"[8,12]","c":"x"}	RANGE-C
-find	{"a":"10","b":"x","c":"x"}	RANGE-C
-find	{"a":"20","b":"x","c":"x"}	OVER-B
-collect	{"a":"10","b":"x","c":"x"}	["RANGE-C","OVER-B"]
+find	{"a":10,"b":"x","c":"x"}	RANGE-C
+find	{"a":20,"b":"x","c":"x"}	OVER-B
+collect	{"a":10,"b":"x","c":"x"}	["RANGE-C","OVER-B"]
 clear	{}		{"gex":true,"interval":true}
 
-# Both matchers. Every glob comes before every interval: 15 matches 1*
-# and [10,20], and neither is the narrower
+# Both matchers. A glob takes strings and an interval numbers, so the
+# number 15 meets =15 and [10,20], and the string "15" meets 1* and ??.
+# Every glob comes before every interval
 add	{"a":"[10,20]"}	RANGE
 add	{"a":"*"}	STAR
 add	{"a":"1*"}	GLOB
-add	{"a":"15"}	EXACT
+add	{"a":15}	EXACT
 add	{"a":"=15"}	POINT
 add	{"a":"??"}	TWO-CHARS
-find	{"a":"15"}	EXACT
+find	{"a":15}	EXACT
+find	{"a":"15"}	GLOB
+find	{"a":16}	RANGE
 find	{"a":"16"}	GLOB
+find	{"a":20}	RANGE
 find	{"a":"20"}	TWO-CHARS
+find	{"a":10.5}	RANGE
 find	{"a":"10.5"}	GLOB
-find	{"a":"2e1"}	RANGE
+find	{"a":2e1}	RANGE
+find	{"a":"2e1"}	STAR
 find	{"a":"x"}	STAR
-collect	{"a":"15"}	["EXACT","GLOB","TWO-CHARS","POINT","RANGE","STAR"]
-list	{}	[{"pattern":{"a":"15"},"data":"EXACT"},{"pattern":{"a":"1*"},"data":"GLOB"},{"pattern":{"a":"??"},"data":"TWO-CHARS"},{"pattern":{"a":"=15"},"data":"POINT"},{"pattern":{"a":"[10,20]"},"data":"RANGE"},{"pattern":{"a":"*"},"data":"STAR"}]
+collect	{"a":15}	["EXACT","POINT","RANGE","STAR"]
+collect	{"a":"15"}	["GLOB","TWO-CHARS","STAR"]
+list	{}	[{"pattern":{"a":15},"data":"EXACT"},{"pattern":{"a":"1*"},"data":"GLOB"},{"pattern":{"a":"??"},"data":"TWO-CHARS"},{"pattern":{"a":"=15"},"data":"POINT"},{"pattern":{"a":"[10,20]"},"data":"RANGE"},{"pattern":{"a":"*"},"data":"STAR"}]
 clear	{}		{"gex":true,"interval":true}
 
 # ... in another order of adding
 add	{"a":"=15"}	POINT
 add	{"a":"??"}	TWO-CHARS
-add	{"a":"15"}	EXACT
+add	{"a":15}	EXACT
 add	{"a":"1*"}	GLOB
 add	{"a":"*"}	STAR
 add	{"a":"[10,20]"}	RANGE
-collect	{"a":"15"}	["EXACT","GLOB","TWO-CHARS","POINT","RANGE","STAR"]
+collect	{"a":15}	["EXACT","POINT","RANGE","STAR"]
+collect	{"a":"15"}	["GLOB","TWO-CHARS","STAR"]
+list	{}	[{"pattern":{"a":15},"data":"EXACT"},{"pattern":{"a":"1*"},"data":"GLOB"},{"pattern":{"a":"??"},"data":"TWO-CHARS"},{"pattern":{"a":"=15"},"data":"POINT"},{"pattern":{"a":"[10,20]"},"data":"RANGE"},{"pattern":{"a":"*"},"data":"STAR"}]
 clear	{}		{"gex":true,"interval":true}
 
-# A glob comes before an interval even where the interval is the
-# narrower: every value that [5,5] takes, ?* takes too
+# A glob comes before an interval even where the interval looks the
+# narrower: ?* takes every string but the empty one, and [5,5] the number
+# 5 alone
 add	{"a":"[5,5]"}	POINT
 add	{"a":"?*"}	GLOB
 find	{"a":"5"}	GLOB
+find	{"a":5}	POINT
 find	{"a":"05"}	GLOB
 find	{"a":"x"}	GLOB
-collect	{"a":"5"}	["GLOB","POINT"]
+collect	{"a":"5"}	["GLOB"]
+collect	{"a":5}	["POINT"]
+list	{}	[{"pattern":{"a":"?*"},"data":"GLOB"},{"pattern":{"a":"[5,5]"},"data":"POINT"}]
 clear	{}		{"gex":true,"interval":true}
 
 # The matcher's value for a decides before a later key: the glob comes
@@ -361,8 +375,12 @@ clear	{}		{"gex":true,"interval":true}
 add	{"a":">5","b":"x"}	OVER-B
 add	{"a":"1*","c":"x"}	GLOB-C
 find	{"a":"10","b":"x","c":"x"}	GLOB-C
-find	{"a":"6","b":"x","c":"x"}	OVER-B
-collect	{"a":"10","b":"x","c":"x"}	["GLOB-C","OVER-B"]
+find	{"a":10,"b":"x","c":"x"}	OVER-B
+find	{"a":6,"b":"x","c":"x"}	OVER-B
+find	{"a":"6","b":"x","c":"x"}	null
+collect	{"a":"10","b":"x","c":"x"}	["GLOB-C"]
+collect	{"a":10,"b":"x","c":"x"}	["OVER-B"]
+list	{}	[{"pattern":{"a":"1*","c":"x"},"data":"GLOB-C"},{"pattern":{"a":">5","b":"x"},"data":"OVER-B"}]
 clear	{}		{"gex":true,"interval":true}
 
 # list gives the patterns that have a glob or an interval. A value of the

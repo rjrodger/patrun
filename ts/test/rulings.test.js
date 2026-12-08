@@ -82,7 +82,7 @@ describe('rulings', function () {
       assert.ok(Object.is(listed[0].data, value), String(value))
       assert.ok(Object.is(listed[1].data, value), String(value))
       assert.deepStrictEqual(listed[0].pattern, {})
-      assert.deepStrictEqual(listed[1].pattern, { a: '1' })
+      assert.deepStrictEqual(listed[1].pattern, { a: 1 })
 
       // A falsy datum is still data that remove clears.
       assert.equal(pm.remove({ a: 1 }), true, String(value))
@@ -131,15 +131,22 @@ describe('rulings', function () {
   })
 
   it('pattern-values', async () => {
-    // A pattern's value is a string, a number or a boolean, as a query's
-    // must be to match. A number or a boolean is stored as its text.
+    // A pattern's value is a string, a finite number or a boolean, as a
+    // query's must be to match, and keeps its type: a number or a boolean
+    // is not its text. -0 is the number 0.
     var pm = Patrun()
-    pm.add({ s: 'x', n: 1, b: true, f: 1.5, z: 0, e: '' }, 'OK')
+    pm.add({ s: 'x', n: 1, b: true, f: 1.5, z: -0, e: '' }, 'OK')
     assert.equal(pm.toString(), 'b=true, e=, f=1.5, n=1, s=x, z=0 -> <OK>')
+    assert.equal(pm.find({ s: 'x', n: 1, b: true, f: 1.5, z: 0, e: '' }), 'OK')
+    assert.equal(pm.find({ s: 'x', n: 1.0, b: true, f: 15e-1, z: -0, e: '' }), 'OK')
     assert.equal(
       pm.find({ s: 'x', n: '1', b: 'true', f: '1.5', z: 0, e: '' }),
-      'OK',
+      null,
     )
+    assert.equal(pm.find({ s: 'x', n: 1, b: 'true', f: 1.5, z: 0, e: '' }), null)
+    assert.equal(pm.find({ s: 'x', n: 1, b: true, f: 1.5, z: '0', e: '' }), null)
+    assert.ok(Object.is(pm.list()[0].pattern.z, 0))
+    assert.deepStrictEqual(pm.list()[0].pattern, { b: true, e: '', f: 1.5, n: 1, s: 'x', z: 0 })
 
     // null and undefined are no value, and a key with either is refused.
     // Before, the key was left out.
@@ -173,6 +180,9 @@ describe('rulings', function () {
       [function f() {}, 'a function'],
       [Symbol('s'), 'a symbol'],
       [10n, 'a bigint'],
+      [NaN, 'NaN'],
+      [Infinity, 'Infinity'],
+      [-Infinity, '-Infinity'],
     ]
 
     refused.forEach(function (entry) {
@@ -252,21 +262,23 @@ describe('rulings', function () {
     // With matchers: the exact value, then the matchers' values in their
     // own order, then the star. The two globs here are alike in every
     // count, so they come in the order of their text, *2 before 1*, and
-    // not in the order they were added.
+    // not in the order they were added. A glob takes strings only.
     var pg = Patrun({ gex: true })
     pg.add({ a: '*' }, 'STAR')
     pg.add({ a: '1*' }, 'GLOB-1')
-    pg.add({ a: 12 }, 'EXACT')
+    pg.add({ a: '12' }, 'EXACT')
     pg.add({ a: '*2' }, 'GLOB-2')
-    pg.add({ a: 12, b: 1 }, 'LONGER')
-    assert.deepStrictEqual(pg.collectExact({ a: 12 }), [
+    pg.add({ a: '12', b: 1 }, 'LONGER')
+    assert.deepStrictEqual(pg.collectExact({ a: '12' }), [
       'EXACT',
       'GLOB-2',
       'GLOB-1',
       'STAR',
     ])
-    assert.deepStrictEqual(pg.collectExact({ a: 13 }), ['GLOB-1', 'STAR'])
-    assert.equal(pg.findExact({ a: 13 }), 'GLOB-1')
+    assert.deepStrictEqual(pg.collectExact({ a: '13' }), ['GLOB-1', 'STAR'])
+    assert.equal(pg.findExact({ a: '13' }), 'GLOB-1')
+    assert.deepStrictEqual(pg.collectExact({ a: 12 }), ['STAR'])
+    assert.deepStrictEqual(pg.collectExact({ a: 13 }), ['STAR'])
   })
 
   it('list-partial-values', async () => {
@@ -289,7 +301,7 @@ describe('rulings', function () {
       assert.deepStrictEqual(data(pm.list({ a: '*' })), ['A1', 'AX1', 'AX2B'])
       assert.deepStrictEqual(data(pm.list({ a: '*', b: '*' })), ['AX2B'])
 
-      // A number or a boolean is asked for as its text.
+      // A number or a boolean is asked for in its type.
       assert.deepStrictEqual(data(pm.list({ a: 1 })), ['A1'])
       assert.deepStrictEqual(data(pm.list({ b: true })), ['AX2B', 'B'])
 
@@ -334,47 +346,62 @@ describe('rulings', function () {
   })
 
   it('list-order', async () => {
-    // The values of a key: whole numbers first, in numeric order, then the
-    // other values as text, then the star. A whole number is written in
-    // digits with no leading zero, however long.
+    // The values of a key by type: the numbers first, in numeric order,
+    // then false and true, then the strings, by code point, then the star.
+    // A string of digits is a string, so "10" comes before "9". Each is
+    // given back in its type.
     var values = [
       'y',
-      '10',
+      10,
       '*',
       'x',
-      '9',
-      '100',
+      9,
+      100,
       '07',
-      '-1',
-      '0',
-      '1.5',
+      -1,
+      0,
+      1.5,
+      -0.5,
       '',
-      '4294967296',
+      4294967296,
+      1e20,
       '99999999999999999999',
       '100000000000000000000',
       '1e3',
       ' 1',
       'Z',
+      '10',
+      '9',
+      true,
+      false,
+      'true',
     ]
     var ordered = [
-      '0',
-      '9',
-      '10',
-      '100',
-      '4294967296',
-      '99999999999999999999',
-      '100000000000000000000',
+      -1,
+      -0.5,
+      0,
+      1.5,
+      9,
+      10,
+      100,
+      4294967296,
+      1e20,
+      false,
+      true,
       '',
       ' 1',
-      '-1',
       '07',
-      '1.5',
+      '10',
+      '100000000000000000000',
       '1e3',
+      '9',
+      '99999999999999999999',
       'Z',
+      'true',
       'x',
       'y',
       '*',
-    ]
+    ].map((value) => JSON.stringify(value))
 
     var seed = 20261202
     var random = () =>
@@ -391,10 +418,14 @@ describe('rulings', function () {
       }
 
       var pm = Patrun()
-      order.forEach((value) => pm.add({ k: value }, value))
+      order.forEach((value) => pm.add({ k: value }, JSON.stringify(value)))
 
       assert.deepStrictEqual(data(pm.list()), ordered)
       assert.deepStrictEqual(data(pm.list({ k: '*' })), ordered)
+      assert.deepStrictEqual(
+        pm.list().map((entry) => JSON.stringify(entry.pattern.k)),
+        ordered,
+      )
     }
 
     // Each key's values are in that order, and a pattern comes before
@@ -443,9 +474,12 @@ describe('rulings', function () {
     assert.equal(pm.find({ a: 1 }), 'A')
     assert.equal(pm.find({ a: 1, b: 2 }), 'AB')
 
-    // A pattern is removed by its own pairs, whatever their types and
-    // order.
-    assert.equal(pm.remove({ b: '2', a: '1' }), true)
+    // A pattern is removed by its own pairs, in any order, and in their
+    // types: the text of a number is not the number.
+    assert.equal(pm.remove({ b: '2', a: '1' }), false)
+    assert.equal(pm.remove({ b: 2, a: '1' }), false)
+    assert.equal(pm.toTree(), before)
+    assert.equal(pm.remove({ b: 2.0, a: 1 }), true)
     assert.equal(pm.find({ a: 1, b: 2 }), 'A')
     assert.equal(pm.remove({ a: 1 }), true)
     assert.equal(pm.find({ a: 1, b: 2 }), null)
@@ -618,16 +652,18 @@ describe('rulings', function () {
       assert.ok(texts[0].includes('__proto__ -> <PROTO>'))
     })
 
-    // The entries are in the order of list: whole numbers, then the
-    // others as text, then the star.
+    // The entries are in the order of list: the numbers, then the
+    // booleans, then the strings, then the star. Each value is written in
+    // its type.
     var plain = Patrun()
-    ;['x', '*', 10, 9, 'b', '100', '-1'].forEach((val) =>
+    ;['x', '*', 10, 9, 'b', '100', '-1', true, -1].forEach((val) =>
       plain.add({ a: val }, val),
     )
     assert.equal(
       JSON.stringify(plain),
-      '[{"pattern":{"a":"9"},"data":9},{"pattern":{"a":"10"},"data":10},' +
-        '{"pattern":{"a":"100"},"data":"100"},{"pattern":{"a":"-1"},"data":"-1"},' +
+      '[{"pattern":{"a":-1},"data":-1},{"pattern":{"a":9},"data":9},' +
+        '{"pattern":{"a":10},"data":10},{"pattern":{"a":true},"data":true},' +
+        '{"pattern":{"a":"-1"},"data":"-1"},{"pattern":{"a":"100"},"data":"100"},' +
         '{"pattern":{"a":"b"},"data":"b"},{"pattern":{"a":"x"},"data":"x"},' +
         '{"pattern":{"a":"*"},"data":"*"}]',
     )
@@ -662,6 +698,7 @@ describe('rulings', function () {
     var vals = ['x', 'y', 'xy', 'z', '1', '2', '9', '10', '*', 'x*', '?y']
       .concat(['x?', '*y*', '>1', '[1,5]', '<=2', '1.0', '=2', '(0,10)'])
       .concat(['constructor', '__proto__'])
+      .concat([1, 2, 10, 1.5, -0, true, false])
     var optsets = [
       {},
       { gex: true },
@@ -742,8 +779,8 @@ describe('rulings', function () {
       JSON.stringify({ 'not blank': entries, 0: entries }, null, '\t'),
     )
     assert.deepStrictEqual(JSON.parse(JSON.stringify({ r: pm })).r, [
-      { pattern: { a: '1' }, data: 'A' },
-      { pattern: { a: '1', b: '2' }, data: 'AB' },
+      { pattern: { a: 1 }, data: 'A' },
+      { pattern: { a: 1, b: 2 }, data: 'AB' },
       { pattern: { a: 'x*' }, data: 'G' },
     ])
 
@@ -754,7 +791,7 @@ describe('rulings', function () {
 
     // A change to what it gives changes nothing in the router.
     var given = pm.toJSON()
-    given[0].pattern.a = '9'
+    given[0].pattern.a = 9
     given[0].data = 'CHANGED'
     assert.deepStrictEqual(pm.list(), entries)
   })

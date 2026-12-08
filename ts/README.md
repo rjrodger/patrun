@@ -38,6 +38,7 @@ pm.find({ a: 1 }) // → 'A'
 pm.find({ a: 1, b: 1 }) // → 'B'
 pm.find({ a: 1, z: 9 }) // → 'A'
 pm.find({ a: 2 }) // → null
+pm.find({ a: '1' }) // → null
 pm.remove({ a: 1, b: 2 }) // → true
 ```
 
@@ -46,6 +47,10 @@ and a pattern with more matching properties beats one with fewer. A
 property that no pattern has is ignored. The order of adding makes no
 difference. `remove` takes a pattern out, and answers whether it held
 data.
+
+A value is a string, a number, or a boolean, and it keeps its type. The
+number `1` and the string `'1'` are two values, so `{ a: '1' }` does not
+match the pattern `{ a: 1 }`.
 
 [Build your first router](https://rjrodger.github.io/patrun/tutorials/first-router.html)
 is a lesson that starts from here, and

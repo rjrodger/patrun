@@ -190,13 +190,14 @@ clear	{}		{"interval":true}
 # interval: an interval comes between an exact value and the star
 add	{"a":"*"}	AS
 add	{"a":"<10"}	AI
-add	{"a":"5"}	AE
-find	{"a":"5"}	AE
-find	{"a":"6"}	AI
-find	{"a":"20"}	AS
+add	{"a":5}	AE
+find	{"a":5}	AE
+find	{"a":6}	AI
+find	{"a":"6"}	AS
+find	{"a":20}	AS
 find	{"a":"x"}	AS
 find	{}	null
-collect	{"a":"5"}	["AE","AI","AS"]
+collect	{"a":5}	["AE","AI","AS"]
 clear	{}		{"interval":true}
 
 # interval: the first pair where two patterns differ decides, before any
@@ -204,12 +205,12 @@ clear	{}		{"interval":true}
 # interval before the star, though b comes before c and c before d
 add	{"a":"*","b":"x"}	ASBX
 add	{"a":"<10","c":"x"}	AICX
-add	{"a":"5","d":"x"}	AEDX
-find	{"a":"5","b":"x","c":"x","d":"x"}	AEDX
-find	{"a":"6","b":"x","c":"x","d":"x"}	AICX
-find	{"a":"20","b":"x","c":"x","d":"x"}	ASBX
-collect	{"a":"5","b":"x","c":"x","d":"x"}	["AEDX","AICX","ASBX"]
-list	{}	[{"pattern":{"a":"5","d":"x"},"data":"AEDX"},{"pattern":{"a":"<10","c":"x"},"data":"AICX"},{"pattern":{"a":"*","b":"x"},"data":"ASBX"}]
+add	{"a":5,"d":"x"}	AEDX
+find	{"a":5,"b":"x","c":"x","d":"x"}	AEDX
+find	{"a":6,"b":"x","c":"x","d":"x"}	AICX
+find	{"a":20,"b":"x","c":"x","d":"x"}	ASBX
+collect	{"a":5,"b":"x","c":"x","d":"x"}	["AEDX","AICX","ASBX"]
+list	{}	[{"pattern":{"a":5,"d":"x"},"data":"AEDX"},{"pattern":{"a":"<10","c":"x"},"data":"AICX"},{"pattern":{"a":"*","b":"x"},"data":"ASBX"}]
 clear
 
 # With no glob matcher, no pattern value takes the text * and no other

@@ -48,16 +48,15 @@ function codecmp(a, b) {
     }
     return a.length - b.length;
 }
-// A number, as the interval matcher reads one, in a query's value and in
-// a pattern alike: the whole text is a decimal number, with an optional
-// sign, digits with an optional fraction, and an optional exponent. There
-// are no spaces and nothing after it, and Infinity, NaN, hexadecimal and
-// underscores are not numbers. The Go port reads the same texts as the
-// same numbers. What is not a number here reads as NaN.
+// A number, as the interval matcher reads one in a pattern: the whole
+// text is a decimal number, with an optional sign, digits with an optional
+// fraction, and an optional exponent. There are no spaces and nothing
+// after it, and Infinity, NaN, hexadecimal and underscores are not
+// numbers. The Go port reads the same texts as the same numbers. What is
+// not a number here reads as NaN. A query's value is never read so: an
+// interval takes numbers, and no string.
 const DecimalRE = /^[-+]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][-+]?[0-9]+)?$/;
 function decimal(text) {
-    if ('number' === typeof text)
-        return isFinite(text) ? text : NaN;
     if ('string' !== typeof text || !DecimalRE.test(text))
         return NaN;
     // A number too large to hold is not one: it would read as infinity.
@@ -278,7 +277,7 @@ function metacmp(a, b) {
         ('and' === a.jo ? 0 : 1) - ('and' === b.jo ? 0 : 1);
 }
 // A value that the gex matcher takes: text with a * or a ? in it, other
-// than the star alone.
+// than the star alone. A number or a boolean is never a glob.
 function isglob(fix) {
     return 'string' === typeof fix && '*' !== fix && null != fix.match(/[*?]/);
 }
@@ -297,11 +296,12 @@ class GexMatcher {
     constructor() {
     }
     // A lone star is not a glob: it is patrun's own value for any value, and
-    // patrun never hands it to a matcher.
+    // patrun never hands it to a matcher. A glob takes strings only: a
+    // number or a boolean never matches one.
     make(key, fix) {
         if (isglob(fix)) {
             let gex = (0, gex_1.Gex)(fix);
-            return globvalue(fix, (val) => null != gex.on(val));
+            return globvalue(fix, (val) => 'string' === typeof val && null != gex.on(val));
         }
         else
             return undefined;
@@ -311,7 +311,7 @@ class GexMatcher {
     // hundred thousand characters cannot be compiled at all.
     ask(key, fix) {
         return isglob(fix) ?
-            globvalue(fix, (val) => null != (0, gex_1.Gex)(fix).on(val)) : undefined;
+            globvalue(fix, (val) => 'string' === typeof val && null != (0, gex_1.Gex)(fix).on(val)) : undefined;
     }
     // TODO: pretty primitive, just looks for '*'
     scan(mvs, opts) {
@@ -499,15 +499,9 @@ class IntervalMatcher {
                 let o1f = o1(n1);
                 let check = jo(o0f, o1f);
                 meta = bare({ jo: check.name, o0: o0f.name, n0, o1: o1f.name, n1 });
-                // A query's value is a number only if the whole of it is one.
-                match = (val) => {
-                    let res = false;
-                    let n = decimal(val);
-                    if (!isNaN(n)) {
-                        res = check(n);
-                    }
-                    return res;
-                };
+                // An interval takes numbers only, and finite ones: a string is
+                // never one, not even a string of digits.
+                match = (val) => 'number' === typeof val && isFinite(val) && check(val);
                 return matchvalue({
                     kind: 'interval',
                     fix,

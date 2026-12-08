@@ -6,7 +6,9 @@ import Patrun.Basic
 `Before` is a strict order, and it is total on the patterns that match
 any one query, so the answer of find is unique. The answers of
 findExact are unique too. All of it holds for every key order that a
-router can have.
+router can have. The order of the values of one key in list is a strict
+order of all values, in which two distinct values come one way or the
+other.
 -/
 
 namespace Patrun
@@ -708,5 +710,112 @@ theorem Matching.perm_collect {o : KeyOrder} {t : Table α} {q : Query}
   exact hp.map _
 
 end
+
+/-! ## The order of list
+
+The values of one key come in a strict order in which any two distinct
+values come one way or the other: numbers, then `false` and `true`,
+then texts, then the star. So the places of pairs come in such an order
+too, and the order of `list` compares lists of places by it. -/
+
+instance : DecidableRel Value.ListLt := fun a b => by
+  cases a <;> cases b <;> unfold Value.ListLt <;> infer_instance
+
+instance : DecidableRel (α := Place) (· < ·) := fun _ _ =>
+  inferInstanceAs (Decidable (_ ∨ _))
+
+/-- Of two rationals, neither below the other, they are the same. -/
+theorem rat_eq_of_not_lt {m n : Rat} (h₁ : ¬ m < n) (h₂ : ¬ n < m) : m = n :=
+  Rat.le_antisymm (Rat.not_lt.mp h₂) (Rat.not_lt.mp h₁)
+
+theorem rat_lt_trans {a b c : Rat} (h₁ : a < b) (h₂ : b < c) : a < c :=
+  Rat.not_le.mp fun h => Rat.not_le.mpr h₂ (Rat.le_trans h (Rat.le_of_lt h₁))
+
+/-- A text is the star exactly when it is `*`. -/
+@[simp] theorem Value.text_eq_star {s : String} : Value.text s = star ↔ s = "*" := by
+  simp [star]
+
+theorem Value.ListLt.irrefl (v : Value) : ¬ v.ListLt v := by
+  cases v with
+  | number n => exact Rat.lt_irrefl
+  | boolean b => intro h; simp only [Value.ListLt] at h; simp_all
+  | text s =>
+    intro h
+    simp only [Value.ListLt] at h
+    rcases h with ⟨hs, h | h⟩
+    · exact hs h
+    · exact Std.lt_irrefl h
+
+theorem Value.ListLt.trans {a b c : Value} (h₁ : a.ListLt b) (h₂ : b.ListLt c) :
+    a.ListLt c := by
+  cases a <;> cases b <;> cases c <;> simp only [Value.ListLt] at h₁ h₂ ⊢
+  case number.number.number => exact rat_lt_trans h₁ h₂
+  case boolean.boolean.boolean => exact ⟨h₁.1, h₂.2⟩
+  case text.text.text s t u =>
+    obtain ⟨hs, h₁⟩ := h₁
+    obtain ⟨ht, h₂⟩ := h₂
+    refine ⟨hs, ?_⟩
+    rcases h₂ with h₂ | h₂
+    · exact Or.inl h₂
+    · rcases h₁ with h₁ | h₁
+      · exact absurd h₁ ht
+      · exact Or.inr (Std.lt_trans h₁ h₂)
+
+theorem Value.ListLt.asymm {a b : Value} (h : a.ListLt b) : ¬ b.ListLt a :=
+  fun h' => Value.ListLt.irrefl a (h.trans h')
+
+/-- Two values, neither before the other in `list`, are the same. -/
+theorem Value.ListLt.eq_of_not_lt {a b : Value} (h₁ : ¬ a.ListLt b) (h₂ : ¬ b.ListLt a) :
+    a = b := by
+  cases a <;> cases b <;> simp_all [Value.ListLt]
+  case number.number m n => exact rat_eq_of_not_lt h₁ h₂
+  case boolean.boolean a b => cases a <;> cases b <;> simp_all
+  case text.text s t =>
+    by_cases hs : s = "*" <;> by_cases ht : t = "*"
+    · rw [hs, ht]
+    · exact absurd (h₂ ht).1 (by simp [hs])
+    · exact absurd (h₁ hs).1 (by simp [ht])
+    · exact Std.Antisymm.antisymm (r := (¬ · < · : String → String → Prop)) _ _
+        (h₁ hs).2 (h₂ ht).2
+
+instance : Std.Irrefl (α := Place) (· < ·) :=
+  ⟨fun a h => by
+    rcases h with h | ⟨_, h⟩
+    · exact Std.lt_irrefl h
+    · exact Value.ListLt.irrefl _ h⟩
+
+instance : Trans (α := Place) (· < ·) (· < ·) (· < ·) :=
+  ⟨fun {a b c} h₁ h₂ => by
+    rcases h₁ with h₁ | ⟨e₁, h₁⟩ <;> rcases h₂ with h₂ | ⟨e₂, h₂⟩
+    · exact Or.inl (Std.lt_trans h₁ h₂)
+    · exact Or.inl (e₂ ▸ h₁)
+    · exact Or.inl (e₁ ▸ h₂)
+    · exact Or.inr ⟨e₁.trans e₂, h₁.trans h₂⟩⟩
+
+instance : Std.Asymm (α := Place) (· < ·) :=
+  ⟨fun a _ h h' => Std.Irrefl.irrefl a (Trans.trans h h' : a < a)⟩
+
+instance : Std.Trichotomous (α := Place) (· < ·) :=
+  ⟨fun a b h₁ h₂ => by
+    have hl : a.label = b.label := by
+      by_cases h : a.label < b.label
+      · exact absurd (Or.inl h) h₁
+      · by_cases h' : b.label < a.label
+        · exact absurd (Or.inl h') h₂
+        · exact Std.Antisymm.antisymm (r := (¬ · < · : String → String → Prop)) _ _ h h'
+    have hv : a.value = b.value := Value.ListLt.eq_of_not_lt
+      (fun h => h₁ (Or.inr ⟨hl, h⟩)) (fun h => h₂ (Or.inr ⟨hl.symm, h⟩))
+    cases a
+    cases b
+    simp_all⟩
+
+/-- The order of `list` is transitive. -/
+theorem listKey_le_trans {l₁ l₂ l₃ : List Place} (h₁ : l₁ ≤ l₂) (h₂ : l₂ ≤ l₃) :
+    l₁ ≤ l₃ := by
+  rcases List.le_iff_lt_or_eq.mp h₁ with h₁ | rfl
+  · rcases List.le_iff_lt_or_eq.mp h₂ with h₂ | rfl
+    · exact List.le_iff_lt_or_eq.mpr (Or.inl (List.lt_trans h₁ h₂))
+    · exact List.le_iff_lt_or_eq.mpr (Or.inl h₁)
+  · exact h₂
 
 end Patrun

@@ -3,7 +3,7 @@ title: Go API
 description: The Go package's constructors, options, methods, types, and errors, and where it differs from the JavaScript package.
 order: 5
 ---
-The package is `github.com/rjrodger/patrun/go`, imported as `patrun`. Its version is the constant `patrun.Version`, {{go_version}} for this page.
+The package is `github.com/rjrodger/patrun/go`, imported as `patrun`. Its version is the constant `patrun.Version`, which is {{go_version}} in the latest release.
 
 No exported function or method of the package panics, whatever it is given. A method that cannot take what it is given returns an error, and changes nothing. A panic in your own code stays yours: if the `MarshalJSON` or `UnmarshalJSON` of a `T` panics, the panic comes through `json.Marshal` or `json.Unmarshal`, and the router is left as it was. `String` writes a panic in the `String` method of a `T` as `fmt.Sprint` writes it, into the text.
 
@@ -22,12 +22,12 @@ The zero value of a `Router[T]` is an empty router with no options, ready to use
 
 ```go
 pm := patrun.Router[string]{}
-err := pm.Add(map[string]string{"a": "1"}, "A")
+err := pm.Add(map[string]any{"a": 1}, "A")
 if err != nil {
 	panic(err)
 }
 
-pm.Find(map[string]string{"a": "1"}) // → "A"
+pm.Find(map[string]any{"a": 1}) // → "A"
 ```
 
 A `nil` `*Router[T]` reads as an empty router. `Find` and `FindExact` give the zero `T` and `false`, `Get` gives the zero `T`, `false`, and no error, `Collect`, `CollectExact`, `Matches`, `List`, and `ListExact` give `nil`, `Remove` gives `false` and no error, `String` gives the empty string, and `MarshalJSON` gives `[]`. A pattern that an empty router refuses is refused in the same way, so `Get(nil)` returns an error that wraps `ErrNilPattern`. `Add` and `UnmarshalJSON`, which would change it, return an error that wraps `ErrNilRouter`, whatever they are given. `encoding/json` calls neither method on a `nil` pointer: `json.Marshal` writes it as `null`, and `json.Unmarshal` into it returns that package's own error.
@@ -35,9 +35,9 @@ A `nil` `*Router[T]` reads as an empty router. `Find` and `FindExact` give the z
 ```go
 none := (*patrun.Router[string])(nil)
 
-none.Find(map[string]string{"a": "1"})   // → not found
-none.Remove(map[string]string{"a": "1"}) // → false
-err := none.Add(map[string]string{}, "X")
+none.Find(map[string]any{"a": 1})   // → not found
+none.Remove(map[string]any{"a": 1}) // → false
+err := none.Add(map[string]any{}, "X")
 errors.Is(err, patrun.ErrNilRouter) // → true
 ```
 
@@ -57,16 +57,16 @@ if err != nil {
 	panic(err)
 }
 err = errors.Join(
-	pm.Add(map[string]string{"name": "a*"}, "GLOB"),
-	pm.Add(map[string]string{"code": "a*"}, "EXACT"),
+	pm.Add(map[string]any{"name": "a*"}, "GLOB"),
+	pm.Add(map[string]any{"code": "a*"}, "EXACT"),
 )
 if err != nil {
 	panic(err)
 }
 
-pm.Find(map[string]string{"name": "abc"}) // → "GLOB"
-pm.Find(map[string]string{"code": "abc"}) // → not found
-pm.Find(map[string]string{"code": "a*"})  // → "EXACT"
+pm.Find(map[string]any{"name": "abc"}) // → "GLOB"
+pm.Find(map[string]any{"code": "abc"}) // → not found
+pm.Find(map[string]any{"code": "a*"})  // → "EXACT"
 
 _, err = patrun.NewWith[string](patrun.Options{Order: []string{"a", "a"}})
 errors.Is(err, patrun.ErrRepeatedOptionKey) // → true
@@ -95,24 +95,24 @@ type Options struct {
 | `IntervalKeys` | If not empty, turns on the interval matcher at these keys only, whatever `Interval` is. |
 | `Order` | Names the keys that come first in the router's key order, in the order given. Every other key comes after them, in the order of its text. |
 
-At a key where no matcher works, a value such as `a*` or `[1,2]` is an exact value. A glob that is not valid UTF-8, or that is too large for Go's `regexp` package to compile, is an exact value too. The matchers and the key order are stated in [How a match is chosen](/reference/matching.html#matchers-and-their-keys).
+A glob matches strings only, and an interval numbers only. A value that is a number or a boolean is always an exact value. At a key where no matcher works, a string such as `a*` or `[1,2]` is an exact value. A glob that is not valid UTF-8, or that is too large for Go's `regexp` package to compile, is an exact value too. The matchers and the key order are stated in [How a match is chosen](/reference/matching.html#matchers-and-their-keys).
 
 ## Methods of `*Router[T]`
 
 | Method | Does |
 |---|---|
-| `Add(pattern map[string]string, data T) error` | Stores `data` under `pattern`. Adding a pattern again replaces its data. |
-| `Find(query map[string]string) (T, bool)` | The data of the pattern that best matches, and `true`; or the zero `T` and `false`. Keys no pattern has are ignored. |
-| `FindExact(query map[string]string) (T, bool)` | As `Find`, taking only a pattern that has every key of the query. |
-| `Collect(query map[string]string) []T` | The data of every pattern that matches, in the [order of a list](/reference/matching.html#the-order-of-a-list), or `nil` if none does. |
-| `CollectExact(query map[string]string) []T` | The data of every pattern that matches and has every key of the query, in the order of `Find`, or `nil` if none does. |
-| `Matches(query map[string]string) []Entry[T]` | An entry for every pattern that matches, in the [order of `Matches`](/reference/matching.html#the-order-of-matches), so the first is the one `Find` gives; or `nil` if none matches. |
-| `Get(pattern map[string]string) (T, bool, error)` | The data stored at exactly the pattern, and whether it holds any. |
-| `Remove(pattern map[string]string) (bool, error)` | Clears the data stored at exactly the pattern. Gives `true` if it held data, and `false` if it held none. |
-| `List(part map[string]string) ([]Entry[T], error)` | An entry for every pattern that has every pair of `part`, in the order of a list, or `nil` if there is none. A `nil` or empty part lists every pattern. |
-| `ListExact(part map[string]string) ([]Entry[T], error)` | As `List`, giving only the patterns that have no keys other than those of `part`. A `nil` or empty part gives the empty pattern's entry, if it holds data. |
-| `String() string` | The patterns and their data, one line for each pattern, in the order of a list, in the line format of [`toString`](/reference/javascript.html#tostringformatter). The data is written as `fmt.Sprint` writes it, in angle brackets. It makes a `*Router[T]` an `fmt.Stringer`, so `fmt.Println` prints the patterns. |
-| `MarshalJSON() ([]byte, error)` | The entries of `List(nil)`, as a JSON array, which is `[]` for a router that holds nothing. The options are not written. |
+| `Add(pattern map[string]any, data T) error` | Stores `data` under `pattern`. Adding a pattern again replaces its data. |
+| `Find(query map[string]any) (T, bool)` | The data of the pattern that best matches, and `true`; or the zero `T` and `false`. Keys no pattern has are ignored. |
+| `FindExact(query map[string]any) (T, bool)` | As `Find`, taking only a pattern that has every key the query has a value for. |
+| `Collect(query map[string]any) []T` | The data of every pattern that matches, in the [order of a list](/reference/matching.html#the-order-of-a-list), or `nil` if none does. |
+| `CollectExact(query map[string]any) []T` | The data of every pattern that matches and has every key the query has a value for, in the order of `Find`, or `nil` if none does. |
+| `Matches(query map[string]any) []Entry[T]` | An entry for every pattern that matches, in the [order of `Matches`](/reference/matching.html#the-order-of-matches), so the first is the one `Find` gives; or `nil` if none matches. |
+| `Get(pattern map[string]any) (T, bool, error)` | The data stored at exactly the pattern, and whether it holds any. |
+| `Remove(pattern map[string]any) (bool, error)` | Clears the data stored at exactly the pattern. Gives `true` if it held data, and `false` if it held none. |
+| `List(part map[string]any) ([]Entry[T], error)` | An entry for every pattern that has every pair of `part`, in the order of a list, or `nil` if there is none. A `nil` or empty part lists every pattern. |
+| `ListExact(part map[string]any) ([]Entry[T], error)` | As `List`, giving only the patterns that have no keys other than those of `part`. A `nil` or empty part gives the empty pattern's entry, if it holds data. |
+| `String() string` | The patterns and their data, one line for each pattern, in the order of a list, in the line format of [`toString`](/reference/javascript.html#tostringformatter), with each value written so that its type shows. The data is written as `fmt.Sprint` writes it, in angle brackets. It makes a `*Router[T]` an `fmt.Stringer`, so `fmt.Println` prints the patterns. |
+| `MarshalJSON() ([]byte, error)` | The entries of `List(nil)`, as a JSON array, each value of a pattern a JSON string, number, or boolean, which is `[]` for a router that holds nothing. The options are not written. |
 | `UnmarshalJSON(data []byte) error` | Replaces the router's patterns with the entries in `data`, added in order, and keeps its options. See [JSON](#json). |
 
 `Find`, `FindExact`, `Collect`, `CollectExact`, and `Matches` never fail: nothing matches a `nil` query. A value of `part` is had exactly, or is `"*"` for any value. `Get`, `Remove`, `List`, and `ListExact` have a glob as itself, and an interval by any of its spellings, at a key where that matcher works.
@@ -122,21 +122,23 @@ At a key where no matcher works, a value such as `a*` or `[1,2]` is an exact val
 ```go
 pm := patrun.New[string]()
 err := errors.Join(
-	pm.Add(map[string]string{}, "ROOT"),
-	pm.Add(map[string]string{"a": "1"}, "A"),
-	pm.Add(map[string]string{"b": "2"}, "B"),
+	pm.Add(map[string]any{}, "ROOT"),
+	pm.Add(map[string]any{"a": 1}, "A"),
+	pm.Add(map[string]any{"b": 2}, "B"),
 )
 if err != nil {
 	panic(err)
 }
 
-pm.Collect(map[string]string{"a": "1", "b": "2"}) // → ["ROOT", "A", "B"]
-pm.Matches(map[string]string{"a": "1"})           // → [{"pattern":{"a":"1"},"data":"A"},{"pattern":{},"data":"ROOT"}]
-pm.ListExact(map[string]string{"a": "1"})         // → [{"pattern":{"a":"1"},"data":"A"}]
-pm.Get(map[string]string{"b": "2"})               // → "B"
-pm.Remove(map[string]string{"b": "2"})            // → true
-pm.Remove(map[string]string{"b": "2"})            // → false
-fmt.Sprintf("%q", pm.String())                    // → " -> <ROOT>\na=1 -> <A>"
+pm.Collect(map[string]any{"a": 1, "b": 2}) // → ["ROOT", "A", "B"]
+pm.Matches(map[string]any{"a": 1})         // → [{"pattern":{"a":1},"data":"A"},{"pattern":{},"data":"ROOT"}]
+pm.Matches(map[string]any{"a": "1"})       // → [{"pattern":{},"data":"ROOT"}]
+pm.ListExact(map[string]any{"a": 1})       // → [{"pattern":{"a":1},"data":"A"}]
+pm.Get(map[string]any{"b": 2})             // → "B"
+pm.Get(map[string]any{"b": "2"})           // → not found
+pm.Remove(map[string]any{"b": 2})          // → true
+pm.Remove(map[string]any{"b": 2})          // → false
+fmt.Sprintf("%q", pm.String())             // → " -> <ROOT>\na=1 -> <A>"
 ```
 
 The rules that decide a match are those of [How a match is chosen](/reference/matching.html), and the patterns a method takes are in [What patterns and queries hold](/reference/values.html#in-go).
@@ -146,12 +148,12 @@ The rules that decide a match are those of [How a match is chosen](/reference/ma
 <!-- test: skip a type declaration, quoted from the package -->
 ```go
 type Entry[T any] struct {
-	Pattern map[string]string `json:"pattern"`
-	Data    T                 `json:"data"`
+	Pattern map[string]any `json:"pattern"`
+	Data    T              `json:"data"`
 }
 ```
 
-One pattern and its data, as `Matches`, `List`, and `ListExact` give them.
+One pattern and its data, as `Matches`, `List`, and `ListExact` give them. Each value of `Pattern` is a `string`, a `float64`, or a `bool`, whatever type of number was added.
 
 ## Errors
 
@@ -161,21 +163,25 @@ One pattern and its data, as `Matches`, `List`, and `ListExact` give them.
 |---|---|
 | `ErrNilPattern` | a `nil` pattern, given to `Add`, `Get`, or `Remove`; an entry whose pattern is `null` or missing, given to `UnmarshalJSON` |
 | `ErrEmptyKey` | a pattern or a part with the empty string as a key, given to `Add`, `Get`, `Remove`, `List`, `ListExact`, or `UnmarshalJSON` |
+| `ErrValue` | a pattern or a part with a value that is not a value, given to `Add`, `Get`, `Remove`, `List`, or `ListExact`; an entry whose pattern has a value that is not a JSON string, number, or boolean, given to `UnmarshalJSON` |
 | `ErrNilRouter` | `Add` or `UnmarshalJSON` called on a `nil` `*Router[T]` |
 | `ErrEmptyOptionKey` | an `Order`, `GexKeys`, or `IntervalKeys` that names the empty string, given to `NewWith` |
 | `ErrRepeatedOptionKey` | an `Order`, `GexKeys`, or `IntervalKeys` that names a key twice, given to `NewWith` |
 | `ErrNoData` | an entry with no `data` member, given to `UnmarshalJSON` |
 
-The text of an error is `patrun: <Method>: ` and then what is wrong, as in `patrun: Add: the pattern must be a map, not nil`.
+The text of an error is `patrun: <Method>: ` and then what is wrong, as in `patrun: Add: the pattern must be a map, not nil`. The error for a value names the key and says what the value was, as in `patrun: Add: the value of the key "a" must be a string, a number or a boolean, not nil`. What is a value is in [What patterns and queries hold](/reference/values.html#in-go).
 
 ```go
 pm := patrun.New[string]()
 
 err := pm.Add(nil, "X")
 errors.Is(err, patrun.ErrNilPattern) // → true
-err = pm.Add(map[string]string{"": "1"}, "X")
+err = pm.Add(map[string]any{"": 1}, "X")
 errors.Is(err, patrun.ErrEmptyKey) // → true
-pm.List(nil)                       // → []
+err = pm.Add(map[string]any{"a": nil}, "X")
+errors.Is(err, patrun.ErrValue) // → true
+err.Error()                     // → patrun: Add: the value of the key "a" must be a string, a number or a boolean, not nil
+pm.List(nil)                    // → []
 ```
 
 ## JSON
@@ -196,25 +202,28 @@ byPointer, _ := json.Marshal(&held)
 string(byPointer) // → []
 ```
 
-`json.Unmarshal` into a router replaces its patterns with the entries it reads, added in order, and keeps the router's options. The JSON `null` changes nothing. An entry whose `data` is `null` holds the zero `T`. `UnmarshalJSON` returns an error for text that is not such an array, for an entry with no `data` member, for an entry whose pattern is `null`, missing, or has the empty string as a key, for a value of a pattern that is not a string, and for a `nil` router. A `null` is such a value, as a number is: it is not read as the empty string, which a pattern can have as a value. If it returns an error, the router is unchanged.
+`json.Unmarshal` into a router replaces its patterns with the entries it reads, added in order, and keeps the router's options. The JSON `null` changes nothing. An entry whose `data` is `null` holds the zero `T`. `UnmarshalJSON` returns an error for text that is not such an array, for an entry with no `data` member, for an entry whose pattern is `null`, missing, or has the empty string as a key, for a value of a pattern that is not a string, a number, or a boolean, and for a `nil` router. A value of a pattern is read in its type: a JSON string as a `string`, a number as a `float64`, and `true` and `false` as a `bool`. A `null`, an array, or an object is not a value, and neither is a number too large for a `float64`. A `null` is not read as the empty string, which a pattern can have as a value. If it returns an error, the router is unchanged.
 
 ```go
 pm := patrun.New[string]()
-err := pm.Add(map[string]string{"a": "1"}, "A")
+err := pm.Add(map[string]any{"a": 1, "b": "x", "c": true}, "A")
 if err != nil {
 	panic(err)
 }
 
 text, _ := json.Marshal(pm)
-string(text) // → [{"pattern":{"a":"1"},"data":"A"}]
+string(text) // → [{"pattern":{"a":1,"b":"x","c":true},"data":"A"}]
 
 copied := patrun.New[string]()
-json.Unmarshal(text, copied)             // → <nil>
-copied.Find(map[string]string{"a": "1"}) // → "A"
+json.Unmarshal(text, copied)                               // → <nil>
+copied.Find(map[string]any{"a": 1, "b": "x", "c": true})   // → "A"
+copied.Find(map[string]any{"a": "1", "b": "x", "c": true}) // → not found
 
-err = json.Unmarshal([]byte(`[{"pattern":{"b":"2"}}]`), copied)
-errors.Is(err, patrun.ErrNoData)         // → true
-copied.Find(map[string]string{"a": "1"}) // → "A"
+err = json.Unmarshal([]byte(`[{"pattern":{"b":2}}]`), copied)
+errors.Is(err, patrun.ErrNoData) // → true
+err = json.Unmarshal([]byte(`[{"pattern":{"b":null},"data":"B"}]`), copied)
+errors.Is(err, patrun.ErrValue)                          // → true
+copied.Find(map[string]any{"a": 1, "b": "x", "c": true}) // → "A"
 ```
 
 ## Calls from many goroutines
@@ -225,7 +234,7 @@ A router has no lock. `Find`, `FindExact`, `Collect`, `CollectExact`, `Matches`,
 
 | JavaScript | Go |
 |---|---|
-| A pattern's values are strings, numbers, or booleans | A pattern is a `map[string]string`: format a number with `strconv` |
+| A pattern's values are strings, numbers, or booleans | A pattern is a `map[string]any`, whose values are strings, booleans, or numbers of [the Go types that are values](/reference/values.html#in-go), each number held as a `float64` |
 | Data is anything but `null` and `undefined` | Data is a `T`, any type |
 | `find` gives `null` when nothing matches | `Find` gives the zero `T` and `false` |
 | `add` returns the router, for chaining | `Add` returns an error |

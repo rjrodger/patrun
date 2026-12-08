@@ -374,14 +374,106 @@ describe('matchers', function () {
     assert.equal(tm('>10&<0x20'), void 0)
     assert.equal(tm('10..0x20'), void 0)
 
-    // A query's value is read the same way. Before, the number at its
-    // start was read and the rest ignored.
+    // A query's value meets an interval only when it is a finite number.
+    // A string is never one, however it is written. Before, a string was
+    // read as a decimal number, and a number as its text.
     var over = im.make('k', '>10')
-    ;['50', '+50', '50.', '.5e2', '5e1', '5E+1', '050', 50, 1e21].forEach(
-      function (val) {
-        assert.equal(over.match(val), true, JSON.stringify(val))
-      },
-    )
+    ;[50, 5e1, 1e21, 10.5, Number.MAX_VALUE].forEach(function (val) {
+      assert.equal(over.match(val), true, JSON.stringify(val))
+    })
+    ;[
+      '50',
+      '+50',
+      '50.',
+      '.5e2',
+      '5e1',
+      '5E+1',
+      '050',
+      '50; drop table x',
+      ' 50',
+      '50px',
+      '0x200',
+      'Infinity',
+      'NaN',
+      '',
+      '1e999',
+      10,
+      -50,
+      Infinity,
+      -Infinity,
+      NaN,
+      null,
+      void 0,
+      true,
+      false,
+      BigInt(50),
+      new Number(50),
+      [50],
+      {},
+    ].forEach(function (val) {
+      assert.equal(over.match(val), false, String(val))
+    })
+
+    // Every number of the interval, and only numbers.
+    var all = im.make('k', '>0||<1')
+    assert.equal(all.match(-0), true)
+    assert.equal(all.match(1e300), true)
+    assert.equal(all.match('5'), false)
+    assert.equal(all.match(true), false)
+    assert.equal(all.match(Infinity), false)
+    assert.equal(all.match(NaN), false)
+
+    // A glob takes strings only: a number or a boolean never matches one.
+    var gm1 = gm.make('k', '1*')
+    assert.equal(gm1.match('10'), true)
+    assert.equal(gm1.match(10), false)
+    assert.equal(gm1.match(1), false)
+    assert.equal(gm.make('k', 't*').match(true), false)
+    assert.equal(gm.make('k', 't*').match('true'), true)
+    assert.equal(gm.make('k', '?*').match(5), false)
+    assert.equal(gm.ask('k', '1*').match(10), false)
+    assert.equal(gm.ask('k', '1*').match('10'), true)
+
+    // A number or a boolean in a pattern is never a glob nor an interval.
+    assert.equal(gm.make('k', 5), void 0)
+    assert.equal(gm.make('k', true), void 0)
+    assert.equal(im.make('k', 5), void 0)
+    assert.equal(im.make('k', 0.5), void 0)
+    assert.equal(im.make('k', false), void 0)
+
+    var decimal = Matchers.decimal
+    assert.equal(decimal('1e-999'), 0)
+    assert.equal(decimal('-0'), 0)
+    assert.ok(isNaN(decimal('1e999')))
+    assert.ok(isNaN(decimal('-1e999')))
+    assert.equal(decimal('007'), 7)
+    assert.equal(decimal('1.7976931348623157e308'), Number.MAX_VALUE)
+    // It reads a pattern's text, and nothing else.
+    assert.ok(isNaN(decimal(7)))
+    assert.ok(isNaN(decimal(true)))
+
+    // A number is the whole of a text that is a decimal number, as the Go
+    // port's TestDecimal has it.
+    var numbers = {
+      50: 50,
+      '+50': 50,
+      '-50': -50,
+      '50.': 50,
+      '.5e2': 50,
+      '5e1': 50,
+      '5E+1': 50,
+      '050': 50,
+      '50.000': 50,
+      '1e21': 1e21,
+      0: 0,
+      '0.1': 0.1,
+      '2.5E0': 2.5,
+    }
+    Object.keys(numbers).forEach(function (text) {
+      assert.equal(decimal(text), numbers[text], JSON.stringify(text))
+    })
+
+    // Nothing else is one, though Number takes some of these.
     ;[
       '50; drop table x',
       ' 50',
@@ -392,32 +484,28 @@ describe('matchers', function () {
       '0x1p6',
       '1_000',
       'Infinity',
+      '+Infinity',
+      '-Infinity',
       'inf',
+      'Inf',
       'NaN',
+      'nan',
       '',
       '.',
       '+',
+      '-',
       'e5',
       '5,0',
-      '1e999',
-      Infinity,
-      NaN,
-      null,
-      void 0,
-      true,
-      [50],
-      {},
-    ].forEach(function (val) {
-      assert.equal(over.match(val), false, JSON.stringify(val))
+      '5 0',
+      '٥٠',
+      '5e',
+      '5e+',
+      '--50',
+      '0b110010',
+      '1.2.3',
+    ].forEach(function (text) {
+      assert.ok(isNaN(decimal(text)), JSON.stringify(text))
     })
-
-    var decimal = Matchers.decimal
-    assert.equal(decimal('1e-999'), 0)
-    assert.equal(decimal('-0'), 0)
-    assert.ok(isNaN(decimal('1e999')))
-    assert.ok(isNaN(decimal('-1e999')))
-    assert.equal(decimal('007'), 7)
-    assert.equal(decimal('1.7976931348623157e308'), Number.MAX_VALUE)
   })
 
   it('interval-half', async () => {

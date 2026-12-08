@@ -32,11 +32,11 @@ var intervalRE = regexp.MustCompile(
 // sign, digits with an optional fraction, and an optional exponent.
 var decimalRE = regexp.MustCompile(`^[-+]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][-+]?[0-9]+)?$`)
 
-// decimal reads a number as the interval matcher reads one, in a query's
-// value and in a pattern alike: the whole text is a decimal number. There
-// are no spaces and nothing after it, and Infinity, NaN, hexadecimal and
-// underscores are not numbers, though strconv.ParseFloat takes some of
-// them. The TypeScript port reads the same texts as the same numbers.
+// decimal reads a number that an interval in a pattern is written with:
+// the whole text is a decimal number. There are no spaces and nothing after
+// it, and Infinity, NaN, hexadecimal and underscores are not numbers,
+// though strconv.ParseFloat takes some of them. The TypeScript port reads
+// the same texts as the same numbers.
 func decimal(text string) (float64, bool) {
 	if !decimalRE.MatchString(text) {
 		return 0, false
@@ -271,13 +271,10 @@ func makeInterval(fix string) (*intervalMatchValue, bool) {
 }
 
 // match reports whether a query's value is a number that the interval
-// takes. It is a number only if the whole of it is one.
-func (v *intervalMatchValue) match(val string) bool {
-	n, ok := decimal(val)
-	if !ok {
-		return false
-	}
-	return v.check(n)
+// takes. A string is never taken, not even a string of digits, and a
+// boolean never.
+func (v *intervalMatchValue) match(val value) bool {
+	return val.kind == kindNumber && v.check(val.n)
 }
 
 // same reports whether two intervals are one: the same tests of the same

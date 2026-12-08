@@ -18,7 +18,7 @@ const pm = patrun()
 pm.collect({ a: 1, b: 1 }) // → ['ROOT', 'A', 'AB', 'SB']
 ```
 
-`collectExact` gives only the patterns that have every key of the query, in the order `find` would choose them. The first is what `findExact` gives:
+`collectExact` gives only the patterns that have every key the query has a value for, in the order `find` would choose them. The first is what `findExact` gives:
 
 <!-- test: after -->
 ```js
@@ -32,17 +32,17 @@ To get the entry of each pattern that matched, most specific first, follow [See 
 ```go
 pm := patrun.New[string]()
 err := errors.Join(
-	pm.Add(map[string]string{}, "ROOT"),
-	pm.Add(map[string]string{"a": "1"}, "A"),
-	pm.Add(map[string]string{"a": "1", "b": "1"}, "AB"),
-	pm.Add(map[string]string{"a": "*", "b": "1"}, "SB"),
+	pm.Add(map[string]any{}, "ROOT"),
+	pm.Add(map[string]any{"a": 1}, "A"),
+	pm.Add(map[string]any{"a": 1, "b": 1}, "AB"),
+	pm.Add(map[string]any{"a": "*", "b": 1}, "SB"),
 )
 if err != nil {
 	panic(err)
 }
 
-pm.Collect(map[string]string{"a": "1", "b": "1"})      // → ["ROOT", "A", "AB", "SB"]
-pm.CollectExact(map[string]string{"a": "1", "b": "1"}) // → ["AB", "SB"]
+pm.Collect(map[string]any{"a": 1, "b": 1})      // → ["ROOT", "A", "AB", "SB"]
+pm.CollectExact(map[string]any{"a": 1, "b": 1}) // → ["AB", "SB"]
 ```
 
 ## What to watch for

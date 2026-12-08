@@ -12,14 +12,14 @@ import (
 // names its pattern Pattern and its data Data, in Go and in JSON.
 func TestNames(t *testing.T) {
 	var r *Router[string] = New[string]()
-	mustAdd(t, r, map[string]string{"a": "1"}, "A")
+	mustAdd(t, r, map[string]any{"a": "1"}, "A")
 
 	var entries []Entry[string] = mustList(t, r, nil)
 	if len(entries) != 1 || entries[0].Data != "A" || entries[0].Pattern["a"] != "1" {
 		t.Fatalf("expected the one pattern, got %v", entries)
 	}
 
-	made := Entry[string]{Pattern: map[string]string{"a": "1"}, Data: "A"}
+	made := Entry[string]{Pattern: map[string]any{"a": "1"}, Data: "A"}
 	if !reflect.DeepEqual(entries[0], made) {
 		t.Errorf("expected %v, got %v", made, entries[0])
 	}
@@ -35,15 +35,15 @@ func TestNames(t *testing.T) {
 	// The pattern of an entry is the caller's: a change to it changes
 	// nothing in the router.
 	entries[0].Pattern["a"] = "2"
-	if got := mustGet(t, r, map[string]string{"a": "1"}); got != "A" {
+	if got := mustGet(t, r, map[string]any{"a": "1"}); got != "A" {
 		t.Errorf("a change to a listed pattern changed the router: Get(a=1) gave %q", got)
 	}
-	if got := datas(mustList(t, r, map[string]string{"a": "1"})); got != "A" {
+	if got := datas(mustList(t, r, map[string]any{"a": "1"})); got != "A" {
 		t.Errorf("a change to a listed pattern changed the router: List gave %q", got)
 	}
-	matched := r.Matches(map[string]string{"a": "1"})
+	matched := r.Matches(map[string]any{"a": "1"})
 	matched[0].Pattern["b"] = "x"
-	if got := r.Matches(map[string]string{"a": "1"}); len(got[0].Pattern) != 1 {
+	if got := r.Matches(map[string]any{"a": "1"}); len(got[0].Pattern) != 1 {
 		t.Errorf("a change to a matched pattern changed the router: %v", got)
 	}
 }

@@ -224,11 +224,30 @@ instance (p : Pattern) (q : Query) : Decidable (Matches p q) :=
 def queryOf (pairs : List (Key × Value)) : Query :=
   fun k => pairs.lookup k
 
-/-! So `decide` proves whether a pattern matches a finite query. -/
+/-! So `decide` proves whether a pattern matches a finite query. A value
+is the same as another only with the same type. -/
 
 example : Matches [("a", "1"), ("b", "*")] (queryOf [("a", "1"), ("b", "2")]) := by decide
 
 example : ¬ Matches [("a", "1"), ("b", "*")] (queryOf [("a", "1")]) := by decide
+
+example : Matches [("a", 1), ("b", true), ("c", 1.5)]
+    (queryOf [("a", 1.0), ("b", true), ("c", 1.50)]) := by decide
+
+example : ¬ Matches [("a", 1)] (queryOf [("a", "1")]) := by decide
+
+example : ¬ Matches [("b", true)] (queryOf [("b", "true")]) := by decide
+
+/-- The star takes a value of any type. -/
+example : Matches [("a", "*"), ("b", "*"), ("c", "*")]
+    (queryOf [("a", "x"), ("b", 2), ("c", false)]) := by decide
+
+/-- A decimal written as a value is `Rat`'s own reading of it. -/
+theorem Value.ofScientific_eq (m : Nat) (s : Bool) (e : Nat) :
+    (OfScientific.ofScientific m s e : Value) =
+      Value.number (OfScientific.ofScientific m s e) := by
+  simp only [OfScientific.ofScientific, Rat.ofScientific_def]
+  rfl
 
 /-- Whether a pattern has every key of a finite query, computed. -/
 def covers (p : Pattern) (pairs : List (Key × Value)) : Bool :=
@@ -708,30 +727,20 @@ pattern, with its data, in the order of `listKey`. -/
 def list (r : Router α) (part : Pattern) : List (Entry α) :=
   (r.entries.filter (fun e => containsAll e.1 part)).mergeSort (listLe r.order)
 
-/-- The place of a value in `list` is two marks and then the value. -/
-theorem valueKey_eq (v : Value) : ∃ c l, valueKey v = [c, l, v] := by
-  unfold valueKey
-  split
-  · exact ⟨_, _, rfl⟩
-  · split
-    · exact ⟨_, _, rfl⟩
-    · exact ⟨_, _, rfl⟩
+/-- The place of a pair in `list` is the label of its key and then the
+value itself. -/
+theorem listKey_cons (o : KeyOrder) (kv : Key × Value) (p : Pattern) :
+    Pattern.listKey o (kv :: p) = ⟨o.label kv.1, kv.2⟩ :: p.listKey o :=
+  rfl
 
 theorem listKey_inj {o : KeyOrder} : ∀ {p p' : Pattern},
     p.listKey o = p'.listKey o → p = p'
   | [], [], _ => rfl
-  | [], b :: _, h => by
-    obtain ⟨c, l, hb⟩ := valueKey_eq b.2
-    simp [Pattern.listKey, hb] at h
-  | a :: _, [], h => by
-    obtain ⟨c, l, ha⟩ := valueKey_eq a.2
-    simp [Pattern.listKey, ha] at h
+  | [], _ :: _, h => by simp [Pattern.listKey] at h
+  | _ :: _, [], h => by simp [Pattern.listKey] at h
   | a :: p, b :: p', h => by
-    obtain ⟨ca, la, ha⟩ := valueKey_eq a.2
-    obtain ⟨cb, lb, hb⟩ := valueKey_eq b.2
-    simp only [Pattern.listKey, List.flatMap_cons, ha, hb, List.cons_append,
-      List.nil_append, List.cons.injEq] at h
-    obtain ⟨h₁, _, _, h₂, h₃⟩ := h
+    simp only [listKey_cons, List.cons.injEq, Place.mk.injEq] at h
+    obtain ⟨⟨h₁, h₂⟩, h₃⟩ := h
     have hab : a = b := Prod.ext (o.label_inj h₁) h₂
     subst hab
     congr 1
@@ -753,7 +762,7 @@ theorem list_spec {r : Router α} (hr : r.Valid) (part : Pattern) :
   · have hsorted := List.pairwise_mergeSort (le := listLe r.order)
       (fun a b c hab hbc => by
         simp only [listLe, decide_eq_true_eq] at hab hbc ⊢
-        exact List.le_trans hab hbc)
+        exact listKey_le_trans hab hbc)
       (fun a b => by
         simp only [listLe, Bool.or_eq_true, decide_eq_true_eq]
         exact List.le_total _ _)
@@ -806,7 +815,7 @@ theorem listExact_spec {r : Router α} (hr : r.Valid) (part : Pattern) :
   · have hsorted := List.pairwise_mergeSort (le := listLe r.order)
       (fun a b c hab hbc => by
         simp only [listLe, decide_eq_true_eq] at hab hbc ⊢
-        exact List.le_trans hab hbc)
+        exact listKey_le_trans hab hbc)
       (fun a b => by
         simp only [listLe, Bool.or_eq_true, decide_eq_true_eq]
         exact List.le_total _ _)

@@ -107,7 +107,7 @@ tax.list().length // → 5
 tax.list({ country: 'DE' }).map((entry) => entry.data) // → [0.19, 0.07]
 ```
 
-Given a partial pattern, it lists only the patterns that have its properties. Each entry has the `pattern` and its `data`, and the values of a pattern come back as strings.
+Given a partial pattern, it lists only the patterns that have its properties. Each entry has the `pattern` and its `data`, and each value of a pattern comes back as it was added: here, a string.
 
 ## The order of adding does not matter
 

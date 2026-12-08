@@ -62,9 +62,9 @@ func TestCountsEveryStep(t *testing.T) {
 // second.
 func TestRemoveCost(t *testing.T) {
 	const n = 30000
-	pats := make([]map[string]string, n)
+	pats := make([]map[string]any, n)
 	for i := range pats {
-		pats[i] = map[string]string{"a": fmt.Sprint(i)}
+		pats[i] = map[string]any{"a": fmt.Sprint(i)}
 	}
 	fill := func() *Router[int] {
 		r := New[int]()
@@ -107,7 +107,7 @@ func TestRemoveCost(t *testing.T) {
 
 	// The one pattern that reaches furthest is added and removed again and
 	// again, so that each Remove changes the reach of the top node.
-	far := map[string]string{"a": "7", "b": "x"}
+	far := map[string]any{"a": "7", "b": "x"}
 	cycling := best(5, func() time.Duration {
 		r := fill()
 		start := time.Now()
@@ -147,11 +147,11 @@ func TestRemoveCost(t *testing.T) {
 // holds it, so a failure of this test ends the test binary.
 func TestHugePattern(t *testing.T) {
 	const n = 200000
-	huge := make(map[string]string, n)
+	huge := make(map[string]any, n)
 	for i := 0; i < n; i++ {
 		huge[fmt.Sprintf("k%06d", i)] = fmt.Sprint(i % 7)
 	}
-	short := []map[string]string{
+	short := []map[string]any{
 		{},
 		{"k000001": "1"},
 		{"k000000": "0", "k199999": "*"},
@@ -182,7 +182,7 @@ func TestHugePattern(t *testing.T) {
 	if got, err := r.ListExact(huge); err != nil || len(got) != 1 || got[0].Data != "HUGE" {
 		t.Fatalf("ListExact(huge) gave %d entries, %v", len(got), err)
 	}
-	if got, err := r.ListExact(map[string]string{"z": "1"}); err != nil || len(got) != 1 || got[0].Data != "S4" {
+	if got, err := r.ListExact(map[string]any{"z": "1"}); err != nil || len(got) != 1 || got[0].Data != "S4" {
 		t.Fatalf("ListExact(z=1) gave %v, %v", got, err)
 	}
 

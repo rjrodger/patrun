@@ -14,7 +14,7 @@ import (
 // ports are in data/get.tsv, and the rows that the definition generates
 // are in data/spec.tsv.
 func TestGet(t *testing.T) {
-	expect := func(pm *Router[string], pat map[string]string, want string) {
+	expect := func(pm *Router[string], pat map[string]any, want string) {
 		t.Helper()
 		if got := mustGet(t, pm, pat); got != want {
 			t.Errorf("Get(%v) expected %q, got %q", pat, want, got)
@@ -23,107 +23,107 @@ func TestGet(t *testing.T) {
 
 	t.Run("exactly the pattern", func(t *testing.T) {
 		pm := New[string]()
-		mustAdd(t, pm, map[string]string{}, "ROOT")
-		mustAdd(t, pm, map[string]string{"a": "1"}, "A")
-		mustAdd(t, pm, map[string]string{"a": "1", "b": "2"}, "AB")
-		mustAdd(t, pm, map[string]string{"b": "2"}, "B")
+		mustAdd(t, pm, map[string]any{}, "ROOT")
+		mustAdd(t, pm, map[string]any{"a": "1"}, "A")
+		mustAdd(t, pm, map[string]any{"a": "1", "b": "2"}, "AB")
+		mustAdd(t, pm, map[string]any{"b": "2"}, "B")
 
-		expect(pm, map[string]string{}, "ROOT")
-		expect(pm, map[string]string{"a": "1"}, "A")
-		expect(pm, map[string]string{"a": "1", "b": "2"}, "AB")
-		expect(pm, map[string]string{"b": "2"}, "B")
+		expect(pm, map[string]any{}, "ROOT")
+		expect(pm, map[string]any{"a": "1"}, "A")
+		expect(pm, map[string]any{"a": "1", "b": "2"}, "AB")
+		expect(pm, map[string]any{"b": "2"}, "B")
 
 		// Not a pattern with fewer pairs, more pairs, or another value,
 		// which Find would settle for.
-		if found(pm, map[string]string{"a": "1", "z": "9"}) != "A" {
+		if found(pm, map[string]any{"a": "1", "z": "9"}) != "A" {
 			t.Errorf("Find should settle for a:1")
 		}
-		expect(pm, map[string]string{"a": "1", "z": "9"}, "<none>")
-		expect(pm, map[string]string{"a": "2"}, "<none>")
-		expect(pm, map[string]string{"b": "2", "c": "3"}, "<none>")
-		expect(pm, map[string]string{"z": "1"}, "<none>")
+		expect(pm, map[string]any{"a": "1", "z": "9"}, "<none>")
+		expect(pm, map[string]any{"a": "2"}, "<none>")
+		expect(pm, map[string]any{"b": "2", "c": "3"}, "<none>")
+		expect(pm, map[string]any{"z": "1"}, "<none>")
 
 		// An empty router holds nothing, not even at the empty pattern.
-		expect(New[string](), map[string]string{}, "<none>")
-		expect(New[string](), map[string]string{"a": "1"}, "<none>")
+		expect(New[string](), map[string]any{}, "<none>")
+		expect(New[string](), map[string]any{"a": "1"}, "<none>")
 	})
 
 	t.Run("the star and a glob as themselves", func(t *testing.T) {
 		pm := newWith(t, Options{Gex: true})
-		mustAdd(t, pm, map[string]string{"a": "*"}, "STAR")
-		mustAdd(t, pm, map[string]string{"a": "x*"}, "GLOB")
-		mustAdd(t, pm, map[string]string{"a": "x?"}, "ONE")
-		mustAdd(t, pm, map[string]string{"a": "x**"}, "ESCAPED")
-		mustAdd(t, pm, map[string]string{"a": "xy"}, "XY")
+		mustAdd(t, pm, map[string]any{"a": "*"}, "STAR")
+		mustAdd(t, pm, map[string]any{"a": "x*"}, "GLOB")
+		mustAdd(t, pm, map[string]any{"a": "x?"}, "ONE")
+		mustAdd(t, pm, map[string]any{"a": "x**"}, "ESCAPED")
+		mustAdd(t, pm, map[string]any{"a": "xy"}, "XY")
 
-		expect(pm, map[string]string{"a": "xy"}, "XY")
-		expect(pm, map[string]string{"a": "xz"}, "<none>")
-		expect(pm, map[string]string{"a": "*"}, "STAR")
-		expect(pm, map[string]string{"a": "x*"}, "GLOB")
-		expect(pm, map[string]string{"a": "x?"}, "ONE")
-		expect(pm, map[string]string{"a": "x**"}, "ESCAPED")
-		expect(pm, map[string]string{"a": "y*"}, "<none>")
-		expect(pm, map[string]string{"a": "**"}, "<none>")
+		expect(pm, map[string]any{"a": "xy"}, "XY")
+		expect(pm, map[string]any{"a": "xz"}, "<none>")
+		expect(pm, map[string]any{"a": "*"}, "STAR")
+		expect(pm, map[string]any{"a": "x*"}, "GLOB")
+		expect(pm, map[string]any{"a": "x?"}, "ONE")
+		expect(pm, map[string]any{"a": "x**"}, "ESCAPED")
+		expect(pm, map[string]any{"a": "y*"}, "<none>")
+		expect(pm, map[string]any{"a": "**"}, "<none>")
 
 		// Without gex, a value with a * in it is an exact value, and the
 		// star alone is still the star.
 		plain := New[string]()
-		mustAdd(t, plain, map[string]string{"a": "*"}, "STAR")
-		mustAdd(t, plain, map[string]string{"a": "x*"}, "TEXT")
-		expect(plain, map[string]string{"a": "*"}, "STAR")
-		expect(plain, map[string]string{"a": "x*"}, "TEXT")
-		expect(plain, map[string]string{"a": "xy"}, "<none>")
+		mustAdd(t, plain, map[string]any{"a": "*"}, "STAR")
+		mustAdd(t, plain, map[string]any{"a": "x*"}, "TEXT")
+		expect(plain, map[string]any{"a": "*"}, "STAR")
+		expect(plain, map[string]any{"a": "x*"}, "TEXT")
+		expect(plain, map[string]any{"a": "xy"}, "<none>")
 	})
 
 	t.Run("an interval by any spelling", func(t *testing.T) {
 		pm := newWith(t, Options{Interval: true})
-		mustAdd(t, pm, map[string]string{"n": "[1,5]"}, "ONE-TO-FIVE")
-		mustAdd(t, pm, map[string]string{"n": ">10"}, "OVER-TEN")
-		mustAdd(t, pm, map[string]string{"n": "3"}, "THREE")
+		mustAdd(t, pm, map[string]any{"n": "[1,5]"}, "ONE-TO-FIVE")
+		mustAdd(t, pm, map[string]any{"n": ">10"}, "OVER-TEN")
+		mustAdd(t, pm, map[string]any{"n": "3"}, "THREE")
 
-		expect(pm, map[string]string{"n": "[1,5]"}, "ONE-TO-FIVE")
-		expect(pm, map[string]string{"n": ">=1&<=5"}, "ONE-TO-FIVE")
-		expect(pm, map[string]string{"n": "1..5"}, "ONE-TO-FIVE")
-		expect(pm, map[string]string{"n": "> 10"}, "OVER-TEN")
-		expect(pm, map[string]string{"n": "3"}, "THREE")
+		expect(pm, map[string]any{"n": "[1,5]"}, "ONE-TO-FIVE")
+		expect(pm, map[string]any{"n": ">=1&<=5"}, "ONE-TO-FIVE")
+		expect(pm, map[string]any{"n": "1..5"}, "ONE-TO-FIVE")
+		expect(pm, map[string]any{"n": "> 10"}, "OVER-TEN")
+		expect(pm, map[string]any{"n": "3"}, "THREE")
 
 		// A number that the interval takes is not the interval.
-		expect(pm, map[string]string{"n": "2"}, "<none>")
-		expect(pm, map[string]string{"n": "[1,6]"}, "<none>")
-		expect(pm, map[string]string{"n": ">=10"}, "<none>")
+		expect(pm, map[string]any{"n": "2"}, "<none>")
+		expect(pm, map[string]any{"n": "[1,6]"}, "<none>")
+		expect(pm, map[string]any{"n": ">=10"}, "<none>")
 	})
 
 	t.Run("a pattern left holding nothing", func(t *testing.T) {
 		pm := New[string]()
-		mustAdd(t, pm, map[string]string{"a": "1"}, "A")
-		mustAdd(t, pm, map[string]string{"a": "1", "b": "2"}, "AB")
-		mustAdd(t, pm, map[string]string{"c": "1"}, "C")
-		mustAdd(t, pm, map[string]string{"d": "1"}, "")
+		mustAdd(t, pm, map[string]any{"a": "1"}, "A")
+		mustAdd(t, pm, map[string]any{"a": "1", "b": "2"}, "AB")
+		mustAdd(t, pm, map[string]any{"c": "1"}, "C")
+		mustAdd(t, pm, map[string]any{"d": "1"}, "")
 
-		mustRemove(t, pm, map[string]string{"a": "1"})
-		mustRemove(t, pm, map[string]string{"c": "1"})
+		mustRemove(t, pm, map[string]any{"a": "1"})
+		mustRemove(t, pm, map[string]any{"c": "1"})
 
-		expect(pm, map[string]string{"a": "1"}, "<none>")
-		expect(pm, map[string]string{"c": "1"}, "<none>")
-		expect(pm, map[string]string{"a": "1", "b": "2"}, "AB")
+		expect(pm, map[string]any{"a": "1"}, "<none>")
+		expect(pm, map[string]any{"c": "1"}, "<none>")
+		expect(pm, map[string]any{"a": "1", "b": "2"}, "AB")
 
 		// The empty string is data.
-		expect(pm, map[string]string{"d": "1"}, "")
+		expect(pm, map[string]any{"d": "1"}, "")
 	})
 
 	t.Run("what is no pattern holds nothing", func(t *testing.T) {
 		pm := newWith(t, Options{Gex: true})
-		mustAdd(t, pm, map[string]string{}, "ROOT")
-		mustAdd(t, pm, map[string]string{"a": "1"}, "A")
+		mustAdd(t, pm, map[string]any{}, "ROOT")
+		mustAdd(t, pm, map[string]any{"a": "1"}, "A")
 
 		// Get refuses these with an error, as Add and Remove do.
 		for _, c := range []struct {
-			pat map[string]string
+			pat map[string]any
 			is  error
 		}{
 			{nil, ErrNilPattern},
-			{map[string]string{"": "1"}, ErrEmptyKey},
-			{map[string]string{"a": "1", "": "1"}, ErrEmptyKey},
+			{map[string]any{"": "1"}, ErrEmptyKey},
+			{map[string]any{"a": "1", "": "1"}, ErrEmptyKey},
 		} {
 			data, ok, err := pm.Get(c.pat)
 			if !errors.Is(err, c.is) || ok || data != "" {
@@ -137,28 +137,28 @@ func TestGet(t *testing.T) {
 
 	t.Run("with a key order", func(t *testing.T) {
 		pm := newWith(t, Options{Gex: true, Order: []string{"srv"}})
-		mustAdd(t, pm, map[string]string{"cmd": "list", "srv": "user"}, "BOTH")
-		mustAdd(t, pm, map[string]string{"srv": "user"}, "SRV")
-		mustAdd(t, pm, map[string]string{"cmd": "l*"}, "CMD")
+		mustAdd(t, pm, map[string]any{"cmd": "list", "srv": "user"}, "BOTH")
+		mustAdd(t, pm, map[string]any{"srv": "user"}, "SRV")
+		mustAdd(t, pm, map[string]any{"cmd": "l*"}, "CMD")
 
-		expect(pm, map[string]string{"srv": "user", "cmd": "list"}, "BOTH")
-		expect(pm, map[string]string{"srv": "user"}, "SRV")
-		expect(pm, map[string]string{"cmd": "l*"}, "CMD")
-		expect(pm, map[string]string{"cmd": "list"}, "<none>")
+		expect(pm, map[string]any{"srv": "user", "cmd": "list"}, "BOTH")
+		expect(pm, map[string]any{"srv": "user"}, "SRV")
+		expect(pm, map[string]any{"cmd": "l*"}, "CMD")
+		expect(pm, map[string]any{"cmd": "list"}, "<none>")
 	})
 
 	t.Run("the data itself", func(t *testing.T) {
 		// Get gives a copy of the data that was added, as Find does: a
 		// change to it changes nothing in the router.
 		pm := New[[2]string]()
-		mustAdd(t, pm, map[string]string{"a": "1"}, [2]string{"A", "B"})
-		got, ok, err := pm.Get(map[string]string{"a": "1"})
+		mustAdd(t, pm, map[string]any{"a": "1"}, [2]string{"A", "B"})
+		got, ok, err := pm.Get(map[string]any{"a": "1"})
 		if err != nil || !ok || got != [2]string{"A", "B"} {
 			t.Fatalf("Get should give the data that was added, got %v", got)
 		}
 		got[0] = "CHANGED"
-		again, _, _ := pm.Get(map[string]string{"a": "1"})
-		fromFind, _ := pm.Find(map[string]string{"a": "1"})
+		again, _, _ := pm.Get(map[string]any{"a": "1"})
+		fromFind, _ := pm.Find(map[string]any{"a": "1"})
 		if again[0] != "A" || fromFind[0] != "A" {
 			t.Errorf("a change to what Get gave changed the router: %v, %v", again, fromFind)
 		}
@@ -166,8 +166,8 @@ func TestGet(t *testing.T) {
 		// A pointer is shared, as the caller chose.
 		shared := New[*string]()
 		text := "A"
-		mustAdd(t, shared, map[string]string{"a": "1"}, &text)
-		if p, _, _ := shared.Get(map[string]string{"a": "1"}); p != &text {
+		mustAdd(t, shared, map[string]any{"a": "1"}, &text)
+		if p, _, _ := shared.Get(map[string]any{"a": "1"}); p != &text {
 			t.Errorf("Get should give the pointer that was added")
 		}
 	})
@@ -179,9 +179,10 @@ func TestGet(t *testing.T) {
 // them.
 func TestListAgainstFullListing(t *testing.T) {
 	keys := []string{"a", "b", "c", "srv", "cmd"}
-	vals := []string{"x", "y", "xy", "1", "2", "10", "*", "x*", "?y", "x?",
+	vals := []any{"x", "y", "xy", "1", "2", "10", "*", "x*", "?y", "x?",
 		">1", "[1,5]", "<=2", "1.0", "", "=2", "(0,10)", "**", "x**", "*?",
-		"1..5", ">=1&<=5", "> 1", "02"}
+		"1..5", ">=1&<=5", "> 1", "02", 1, 2.0, int64(10), -0.0, 1.5,
+		true, false, "true"}
 
 	optsets := []Options{
 		{},
@@ -194,8 +195,8 @@ func TestListAgainstFullListing(t *testing.T) {
 
 	rnd := rand.New(rand.NewSource(20261202))
 
-	randomMap := func(max int) map[string]string {
-		m := map[string]string{}
+	randomMap := func(max int) map[string]any {
+		m := map[string]any{}
 		for n := rnd.Intn(max + 1); n > 0; n-- {
 			m[keys[rnd.Intn(len(keys))]] = vals[rnd.Intn(len(vals))]
 		}
@@ -211,7 +212,7 @@ func TestListAgainstFullListing(t *testing.T) {
 			}
 			sort.Strings(ks)
 			for _, k := range ks {
-				fmt.Fprintf(&b, "%s=%q,", k, e.Pattern[k])
+				fmt.Fprintf(&b, "%s=%#v,", k, e.Pattern[k])
 			}
 			b.WriteString("->" + e.Data + ";")
 		}
@@ -238,19 +239,21 @@ func TestListAgainstFullListing(t *testing.T) {
 		// Whether a pattern's value is the one asked for: the same text,
 		// or a matcher's value that is the same, as an interval is by any
 		// of its spellings. A router of one pattern tells.
-		same := func(key, held, asked string) bool {
-			if held == asked {
+		same := func(key string, held, asked any) bool {
+			hv, _ := valueOf(held)
+			av, _ := valueOf(asked)
+			if hv == av {
 				return true
 			}
 			one := newWith(t, Options{Gex: opts.Gex, Interval: opts.Interval})
-			mustAdd(t, one, map[string]string{key: held}, "D")
-			return mustGet(t, one, map[string]string{key: asked}) != "<none>"
+			mustAdd(t, one, map[string]any{key: held}, "D")
+			return mustGet(t, one, map[string]any{key: asked}) != "<none>"
 		}
 
 		for q := 0; q < 10; q++ {
 			part := randomMap(3)
 			if rnd.Intn(3) == 0 && len(all) > 0 {
-				part = map[string]string{}
+				part = map[string]any{}
 				for k, v := range all[rnd.Intn(len(all))].Pattern {
 					if rnd.Intn(4) != 0 {
 						part[k] = v
@@ -332,18 +335,18 @@ func TestListManyKeys(t *testing.T) {
 	name := func(i int) string { return fmt.Sprintf("k%05d", i) }
 
 	for i := count - 1; i >= 0; i-- {
-		mustAdd(t, pm, map[string]string{name(i): "1"}, fmt.Sprint(i))
+		mustAdd(t, pm, map[string]any{name(i): "1"}, fmt.Sprint(i))
 	}
 
-	last := map[string]string{name(count - 1): "1"}
+	last := map[string]any{name(count - 1): "1"}
 
 	if got := mustList(t, pm, last); len(got) != 1 || got[0].Data != fmt.Sprint(count-1) {
 		t.Errorf("List of the last key gave %v", got)
 	}
-	if got := mustList(t, pm, map[string]string{name(7): "*"}); len(got) != 1 {
+	if got := mustList(t, pm, map[string]any{name(7): "*"}); len(got) != 1 {
 		t.Errorf("List of a key with a star gave %v", got)
 	}
-	if got := mustList(t, pm, map[string]string{"nokey": "1"}); len(got) != 0 {
+	if got := mustList(t, pm, map[string]any{"nokey": "1"}); len(got) != 0 {
 		t.Errorf("List of a key that no pattern has gave %v", got)
 	}
 	if got := mustList(t, pm, nil); len(got) != count {
@@ -371,8 +374,8 @@ func TestListManyPairs(t *testing.T) {
 	count := 20000
 	name := func(i int) string { return fmt.Sprintf("k%05d", i) }
 
-	long := make(map[string]string, count)
-	shorter := make(map[string]string, count)
+	long := make(map[string]any, count)
+	shorter := make(map[string]any, count)
 	for i := 0; i < count; i++ {
 		long[name(i)] = "v"
 		if i < count-1 {
@@ -380,23 +383,23 @@ func TestListManyPairs(t *testing.T) {
 		}
 	}
 
-	add := func(pat map[string]string, data string) { mustAdd(t, pm, pat, data) }
+	add := func(pat map[string]any, data string) { mustAdd(t, pm, pat, data) }
 	add(long, "LONG")
 	add(shorter, "SHORTER")
-	add(map[string]string{name(0): "v"}, "ONE")
-	add(map[string]string{name(0): "v*", name(count - 1): "*"}, "GLOB")
+	add(map[string]any{name(0): "v"}, "ONE")
+	add(map[string]any{name(0): "v*", name(count - 1): "*"}, "GLOB")
 
 	for _, c := range []struct {
-		pat  map[string]string
+		pat  map[string]any
 		want string
 	}{
 		{nil, "ONE,SHORTER,LONG,GLOB"},
 		{long, "LONG"},
 		{shorter, "SHORTER,LONG"},
-		{map[string]string{name(count - 1): "v"}, "LONG"},
-		{map[string]string{name(count - 1): "*"}, "LONG,GLOB"},
-		{map[string]string{name(count - 2): "*"}, "SHORTER,LONG"},
-		{map[string]string{name(0): "v*"}, "GLOB"},
+		{map[string]any{name(count - 1): "v"}, "LONG"},
+		{map[string]any{name(count - 1): "*"}, "LONG,GLOB"},
+		{map[string]any{name(count - 2): "*"}, "SHORTER,LONG"},
+		{map[string]any{name(0): "v*"}, "GLOB"},
 	} {
 		if got := datas(mustList(t, pm, c.pat)); got != c.want {
 			t.Errorf("List of %d pairs gave %s, expected %s", len(c.pat), got, c.want)
@@ -436,39 +439,39 @@ func TestListShallowBranches(t *testing.T) {
 
 	for i := 0; i < 50; i++ {
 		a := fmt.Sprintf("a%d", i)
-		mustAdd(t, pm, map[string]string{"a": a}, "A"+fmt.Sprint(i))
-		mustAdd(t, pm, map[string]string{"a": a, "b": fmt.Sprintf("b%d", i%3)}, "AB"+fmt.Sprint(i))
+		mustAdd(t, pm, map[string]any{"a": a}, "A"+fmt.Sprint(i))
+		mustAdd(t, pm, map[string]any{"a": a, "b": fmt.Sprintf("b%d", i%3)}, "AB"+fmt.Sprint(i))
 	}
-	mustAdd(t, pm, map[string]string{"a": "a7", "b": "b1", "c": "c1"}, "ABC")
-	mustAdd(t, pm, map[string]string{"b": "b1", "c": "c1"}, "BC")
-	mustAdd(t, pm, map[string]string{"c": "c1", "d": "*"}, "CD")
+	mustAdd(t, pm, map[string]any{"a": "a7", "b": "b1", "c": "c1"}, "ABC")
+	mustAdd(t, pm, map[string]any{"b": "b1", "c": "c1"}, "BC")
+	mustAdd(t, pm, map[string]any{"c": "c1", "d": "*"}, "CD")
 
-	data := func(pat map[string]string) string { return datas(mustList(t, pm, pat)) }
+	data := func(pat map[string]any) string { return datas(mustList(t, pm, pat)) }
 
-	expect := func(pat map[string]string, want string) {
+	expect := func(pat map[string]any, want string) {
 		t.Helper()
 		if got := data(pat); got != want {
 			t.Errorf("List(%v) expected %q, got %q", pat, want, got)
 		}
 	}
 
-	expect(map[string]string{"b": "b1", "c": "c1"}, "ABC,BC")
-	expect(map[string]string{"c": "c1"}, "ABC,BC,CD")
-	expect(map[string]string{"c": "c1", "d": "*"}, "CD")
-	expect(map[string]string{"a": "a7", "b": "*", "c": "*"}, "ABC")
-	expect(map[string]string{"a": "*", "b": "*", "c": "*", "d": "*"}, "")
+	expect(map[string]any{"b": "b1", "c": "c1"}, "ABC,BC")
+	expect(map[string]any{"c": "c1"}, "ABC,BC,CD")
+	expect(map[string]any{"c": "c1", "d": "*"}, "CD")
+	expect(map[string]any{"a": "a7", "b": "*", "c": "*"}, "ABC")
+	expect(map[string]any{"a": "*", "b": "*", "c": "*", "d": "*"}, "")
 
-	mustRemove(t, pm, map[string]string{"b": "b1", "c": "c1"})
-	expect(map[string]string{"b": "b1", "c": "c1"}, "ABC")
+	mustRemove(t, pm, map[string]any{"b": "b1", "c": "c1"})
+	expect(map[string]any{"b": "b1", "c": "c1"}, "ABC")
 }
 
 // One value of a key with many: List looks it up.
 func BenchmarkListOneValue(b *testing.B) {
 	pm := newWith(b, Options{Gex: true})
 	for i := 0; i < 10000; i++ {
-		mustAdd(b, pm, map[string]string{"topic": fmt.Sprintf("t%d", i)}, fmt.Sprint(i))
+		mustAdd(b, pm, map[string]any{"topic": fmt.Sprintf("t%d", i)}, fmt.Sprint(i))
 	}
-	pat := map[string]string{"topic": "t5000"}
+	pat := map[string]any{"topic": "t5000"}
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		if len(mustList(b, pm, pat)) != 1 {
@@ -480,9 +483,9 @@ func BenchmarkListOneValue(b *testing.B) {
 func BenchmarkGet(b *testing.B) {
 	pm := newWith(b, Options{Gex: true})
 	for i := 0; i < 10000; i++ {
-		mustAdd(b, pm, map[string]string{"cmd": fmt.Sprintf("c%d", i), "role": fmt.Sprintf("r%d", i%50)}, fmt.Sprint(i))
+		mustAdd(b, pm, map[string]any{"cmd": fmt.Sprintf("c%d", i), "role": fmt.Sprintf("r%d", i%50)}, fmt.Sprint(i))
 	}
-	pat := map[string]string{"cmd": "c5000", "role": "r0"}
+	pat := map[string]any{"cmd": "c5000", "role": "r0"}
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		if _, ok, _ := pm.Get(pat); !ok {

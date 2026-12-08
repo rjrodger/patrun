@@ -15,7 +15,7 @@ const pm = patrun()
   .add({ a: 1, b: 1 }, 'AB')
   .add({ b: 1 }, 'B')
 
-pm.matches({ a: 1, b: 1 }) // → [{ pattern: { a: '1', b: '1' }, data: 'AB' }, { pattern: { a: '1' }, data: 'A' }, { pattern: { b: '1' }, data: 'B' }, { pattern: {}, data: 'ROOT' }]
+pm.matches({ a: 1, b: 1 }) // → [{ pattern: { a: 1, b: 1 }, data: 'AB' }, { pattern: { a: 1 }, data: 'A' }, { pattern: { b: 1 }, data: 'B' }, { pattern: {}, data: 'ROOT' }]
 ```
 
 The first entry is the pattern that `find` answers by:
@@ -23,7 +23,7 @@ The first entry is the pattern that `find` answers by:
 <!-- test: after -->
 ```js
 pm.find({ a: 1, b: 1 }) // → 'AB'
-pm.matches({ a: 1, b: 1 })[0].pattern // → { a: '1', b: '1' }
+pm.matches({ a: 1, b: 1 })[0].pattern // → { a: 1, b: 1 }
 ```
 
 The order is the one by which `find` chooses. A pattern with more properties comes first. Patterns with as many properties as each other come in the order of `list`, so here `{ a: 1 }` comes before `{ b: 1 }`.
@@ -42,21 +42,21 @@ pm.collect({ a: 1, b: 1 }) // → ['ROOT', 'A', 'AB', 'B']
 ```go
 pm := patrun.New[string]()
 err := errors.Join(
-	pm.Add(map[string]string{}, "ROOT"),
-	pm.Add(map[string]string{"a": "1"}, "A"),
-	pm.Add(map[string]string{"a": "1", "b": "1"}, "AB"),
-	pm.Add(map[string]string{"b": "1"}, "B"),
+	pm.Add(map[string]any{}, "ROOT"),
+	pm.Add(map[string]any{"a": 1}, "A"),
+	pm.Add(map[string]any{"a": 1, "b": 1}, "AB"),
+	pm.Add(map[string]any{"b": 1}, "B"),
 )
 if err != nil {
 	panic(err)
 }
 
-pm.Matches(map[string]string{"a": "1", "b": "1"}) // → [{"pattern":{"a":"1","b":"1"},"data":"AB"},{"pattern":{"a":"1"},"data":"A"},{"pattern":{"b":"1"},"data":"B"},{"pattern":{},"data":"ROOT"}]
-pm.Collect(map[string]string{"a": "1", "b": "1"}) // → ["ROOT", "A", "AB", "B"]
+pm.Matches(map[string]any{"a": 1, "b": 1}) // → [{"pattern":{"a":1,"b":1},"data":"AB"},{"pattern":{"a":1},"data":"A"},{"pattern":{"b":1},"data":"B"},{"pattern":{},"data":"ROOT"}]
+pm.Collect(map[string]any{"a": 1, "b": 1}) // → ["ROOT", "A", "AB", "B"]
 ```
 
 ## What to watch for
 
-When no pattern matches, `matches` gives an empty array, and `Matches` gives `nil`. Each entry is a copy, and the values of its pattern are strings, as `list` gives them. Changing an entry does not change the router.
+When no pattern matches, `matches` gives an empty array, and `Matches` gives `nil`. Each entry is a copy, and each value of its pattern is in its type, as `list` gives them: a number as a number, and in Go as a `float64`. Changing an entry does not change the router.
 
 The data of `matches` is the data of `collect`, in another order. To layer data from the general to the special, use `collect`, as [Collect every match](/how-to/collect-matches.html) shows. The order of the matches is stated in [How a match is chosen](/reference/matching.html).

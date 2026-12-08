@@ -44,15 +44,15 @@ rate := func(r float64) func(float64) float64 {
 
 salestax := patrun.New[func(float64) float64]()
 err := errors.Join(
-	salestax.Add(map[string]string{}, rate(0)),
-	salestax.Add(map[string]string{"country": "IE"}, rate(0.25)),
-	salestax.Add(map[string]string{"country": "IE", "type": "food"}, rate(0.048)),
+	salestax.Add(map[string]any{}, rate(0)),
+	salestax.Add(map[string]any{"country": "IE"}, rate(0.25)),
+	salestax.Add(map[string]any{"country": "IE", "type": "food"}, rate(0.048)),
 )
 if err != nil {
 	panic(err)
 }
 
-tax, ok := salestax.Find(map[string]string{"country": "IE", "type": "food"})
+tax, ok := salestax.Find(map[string]any{"country": "IE", "type": "food"})
 ok      // → true
 tax(99) // → 0.048
 ```

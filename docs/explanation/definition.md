@@ -7,11 +7,11 @@ patrun has two ports, and both must give the same answer to the same query. Test
 
 ## What it defines
 
-The repository's `spec/` directory holds a definition of what a router answers, written in Lean 4, for patterns whose values are exact strings or the star. That is all that Seneca, the main user of patrun, asks of it. Globs and intervals are outside it for now, on every key and on the keys an option names, and so are a router's text and its JSON.
+The repository's `spec/` directory holds a definition of what a router answers, written in Lean 4, for patterns whose values are exact values or the star. A value there is a string, a number, or a boolean, and it keeps its type, as it does in both ports. That is all that Seneca, the main user of patrun, asks of it. Globs and intervals are outside it for now, on every key and on the keys an option names, and so are a router's text and its JSON.
 
 It says what each answer is, as relations over the table of patterns that hold data, and not how to compute it: which patterns match a query, the order of [How a match is chosen](/reference/matching.html), and what `find`, `findExact`, `collect`, `collectExact`, `matches`, `list`, `listExact`, and `get` give. It also says what `remove` answers: whether the pattern held data.
 
-The definition has only maps of strings, so it says nothing of a key with no value, or of anything that is not a map. Pairs with the empty string as a key make no pattern, and the definition answers nothing for them. Both ports refuse such a pattern, in `add`, `get`, `remove`, `list`, and `listExact`, and each port's own tests cover the refusal.
+The definition has only maps of values, so it says nothing of a key with no value, or of anything that is not a map. Pairs with the empty string as a key make no pattern, and the definition answers nothing for them. Both ports refuse such a pattern, in `add`, `get`, `remove`, `list`, and `listExact`, and each port's own tests cover the refusal.
 
 ## What it proves
 

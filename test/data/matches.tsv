@@ -11,51 +11,51 @@
 
 # More pairs first, wherever their keys come
 add	{}	ROOT
-add	{"a":"1"}	A
-add	{"b":"2","c":"3"}	BC
-add	{"a":"1","b":"2"}	AB
-matches	{"a":"1","b":"2","c":"3"}	[{"pattern":{"a":"1","b":"2"},"data":"AB"},{"pattern":{"b":"2","c":"3"},"data":"BC"},{"pattern":{"a":"1"},"data":"A"},{"pattern":{},"data":"ROOT"}]
-collect	{"a":"1","b":"2","c":"3"}	["ROOT","A","AB","BC"]
-find	{"a":"1","b":"2","c":"3"}	AB
-matches	{"a":"1","b":"2"}	[{"pattern":{"a":"1","b":"2"},"data":"AB"},{"pattern":{"a":"1"},"data":"A"},{"pattern":{},"data":"ROOT"}]
-matches	{"a":"1"}	[{"pattern":{"a":"1"},"data":"A"},{"pattern":{},"data":"ROOT"}]
-matches	{"z":"1"}	[{"pattern":{},"data":"ROOT"}]
+add	{"a":1}	A
+add	{"b":2,"c":3}	BC
+add	{"a":1,"b":2}	AB
+matches	{"a":1,"b":2,"c":3}	[{"pattern":{"a":1,"b":2},"data":"AB"},{"pattern":{"b":2,"c":3},"data":"BC"},{"pattern":{"a":1},"data":"A"},{"pattern":{},"data":"ROOT"}]
+collect	{"a":1,"b":2,"c":3}	["ROOT","A","AB","BC"]
+find	{"a":1,"b":2,"c":3}	AB
+matches	{"a":1,"b":2}	[{"pattern":{"a":1,"b":2},"data":"AB"},{"pattern":{"a":1},"data":"A"},{"pattern":{},"data":"ROOT"}]
+matches	{"a":1}	[{"pattern":{"a":1},"data":"A"},{"pattern":{},"data":"ROOT"}]
+matches	{"z":1}	[{"pattern":{},"data":"ROOT"}]
 matches	{}	[{"pattern":{},"data":"ROOT"}]
 clear
 
 # Nothing matches
-add	{"a":"1"}	A
-matches	{"a":"2"}	[]
+add	{"a":1}	A
+matches	{"a":2}	[]
 matches	{}	[]
-matches	{"b":"1"}	[]
+matches	{"b":1}	[]
 clear
 
 # Nothing matches in an empty router
 matches	{}	[]
-matches	{"a":"1"}	[]
+matches	{"a":1}	[]
 clear
 
 # With as many pairs, the order of collect: by the first key at which two
 # differ, and at that key an exact value before the star
 add	{"a":"*"}	AS
-add	{"a":"1"}	A1
-add	{"b":"1"}	B1
+add	{"a":1}	A1
+add	{"b":1}	B1
 add	{"a":"*","b":"*"}	ASBS
-add	{"a":"1","b":"*"}	A1BS
-add	{"a":"*","b":"1"}	ASB1
-matches	{"a":"1","b":"1"}	[{"pattern":{"a":"1","b":"*"},"data":"A1BS"},{"pattern":{"a":"*","b":"1"},"data":"ASB1"},{"pattern":{"a":"*","b":"*"},"data":"ASBS"},{"pattern":{"a":"1"},"data":"A1"},{"pattern":{"a":"*"},"data":"AS"},{"pattern":{"b":"1"},"data":"B1"}]
-collect	{"a":"1","b":"1"}	["A1","A1BS","AS","ASB1","ASBS","B1"]
-find	{"a":"1","b":"1"}	A1BS
-matches	{"a":"2","b":"1"}	[{"pattern":{"a":"*","b":"1"},"data":"ASB1"},{"pattern":{"a":"*","b":"*"},"data":"ASBS"},{"pattern":{"a":"*"},"data":"AS"},{"pattern":{"b":"1"},"data":"B1"}]
-matches	{"a":"2","b":"2"}	[{"pattern":{"a":"*","b":"*"},"data":"ASBS"},{"pattern":{"a":"*"},"data":"AS"}]
-matches	{"b":"1"}	[{"pattern":{"b":"1"},"data":"B1"}]
+add	{"a":1,"b":"*"}	A1BS
+add	{"a":"*","b":1}	ASB1
+matches	{"a":1,"b":1}	[{"pattern":{"a":1,"b":"*"},"data":"A1BS"},{"pattern":{"a":"*","b":1},"data":"ASB1"},{"pattern":{"a":"*","b":"*"},"data":"ASBS"},{"pattern":{"a":1},"data":"A1"},{"pattern":{"a":"*"},"data":"AS"},{"pattern":{"b":1},"data":"B1"}]
+collect	{"a":1,"b":1}	["A1","A1BS","AS","ASB1","ASBS","B1"]
+find	{"a":1,"b":1}	A1BS
+matches	{"a":2,"b":1}	[{"pattern":{"a":"*","b":1},"data":"ASB1"},{"pattern":{"a":"*","b":"*"},"data":"ASBS"},{"pattern":{"a":"*"},"data":"AS"},{"pattern":{"b":1},"data":"B1"}]
+matches	{"a":2,"b":2}	[{"pattern":{"a":"*","b":"*"},"data":"ASBS"},{"pattern":{"a":"*"},"data":"AS"}]
+matches	{"b":1}	[{"pattern":{"b":1},"data":"B1"}]
 clear
 
 # A key of the query that no pattern has changes nothing
-add	{"a":"1"}	A
-add	{"a":"1","c":"3"}	AC
-matches	{"a":"1","b":"2","c":"3"}	[{"pattern":{"a":"1","c":"3"},"data":"AC"},{"pattern":{"a":"1"},"data":"A"}]
-matches	{"a":"1","b":"2"}	[{"pattern":{"a":"1"},"data":"A"}]
+add	{"a":1}	A
+add	{"a":1,"c":3}	AC
+matches	{"a":1,"b":2,"c":3}	[{"pattern":{"a":1,"c":3},"data":"AC"},{"pattern":{"a":1},"data":"A"}]
+matches	{"a":1,"b":2}	[{"pattern":{"a":1},"data":"A"}]
 clear	{}		{"order":["srv"]}
 
 # With a key order, the key it names first decides between patterns with
@@ -84,8 +84,8 @@ add	{"a":"abc"}	EXACT
 add	{"a":"a*"}	A-GLOB
 add	{"a":"ab*"}	AB-GLOB
 add	{"a":"*"}	STAR
-add	{"a":"abc","b":"1"}	LONGER
-matches	{"a":"abc","b":"1"}	[{"pattern":{"a":"abc","b":"1"},"data":"LONGER"},{"pattern":{"a":"abc"},"data":"EXACT"},{"pattern":{"a":"ab*"},"data":"AB-GLOB"},{"pattern":{"a":"a*"},"data":"A-GLOB"},{"pattern":{"a":"*"},"data":"STAR"}]
+add	{"a":"abc","b":1}	LONGER
+matches	{"a":"abc","b":1}	[{"pattern":{"a":"abc","b":1},"data":"LONGER"},{"pattern":{"a":"abc"},"data":"EXACT"},{"pattern":{"a":"ab*"},"data":"AB-GLOB"},{"pattern":{"a":"a*"},"data":"A-GLOB"},{"pattern":{"a":"*"},"data":"STAR"}]
 matches	{"a":"abc"}	[{"pattern":{"a":"abc"},"data":"EXACT"},{"pattern":{"a":"ab*"},"data":"AB-GLOB"},{"pattern":{"a":"a*"},"data":"A-GLOB"},{"pattern":{"a":"*"},"data":"STAR"}]
 matches	{"a":"abx"}	[{"pattern":{"a":"ab*"},"data":"AB-GLOB"},{"pattern":{"a":"a*"},"data":"A-GLOB"},{"pattern":{"a":"*"},"data":"STAR"}]
 matches	{"a":"x"}	[{"pattern":{"a":"*"},"data":"STAR"}]
@@ -95,21 +95,26 @@ clear	{}		{"interval":true}
 add	{"n":">10"}	OVER-10
 add	{"n":"[10,20]"}	RANGE
 add	{"n":"*"}	ANY
-add	{"m":"1","n":"[10,20]"}	M-RANGE
-matches	{"n":"15"}	[{"pattern":{"n":"[10,20]"},"data":"RANGE"},{"pattern":{"n":">10"},"data":"OVER-10"},{"pattern":{"n":"*"},"data":"ANY"}]
-matches	{"m":"1","n":"15"}	[{"pattern":{"m":"1","n":"[10,20]"},"data":"M-RANGE"},{"pattern":{"n":"[10,20]"},"data":"RANGE"},{"pattern":{"n":">10"},"data":"OVER-10"},{"pattern":{"n":"*"},"data":"ANY"}]
-matches	{"n":"25"}	[{"pattern":{"n":">10"},"data":"OVER-10"},{"pattern":{"n":"*"},"data":"ANY"}]
+add	{"m":1,"n":"[10,20]"}	M-RANGE
+matches	{"n":15}	[{"pattern":{"n":"[10,20]"},"data":"RANGE"},{"pattern":{"n":">10"},"data":"OVER-10"},{"pattern":{"n":"*"},"data":"ANY"}]
+matches	{"m":1,"n":15}	[{"pattern":{"m":1,"n":"[10,20]"},"data":"M-RANGE"},{"pattern":{"n":"[10,20]"},"data":"RANGE"},{"pattern":{"n":">10"},"data":"OVER-10"},{"pattern":{"n":"*"},"data":"ANY"}]
+matches	{"n":25}	[{"pattern":{"n":">10"},"data":"OVER-10"},{"pattern":{"n":"*"},"data":"ANY"}]
 matches	{"n":"x"}	[{"pattern":{"n":"*"},"data":"ANY"}]
 clear	{}		{"gex":true,"interval":true}
 
-# Both matchers: a glob before an interval at the same key
+# Both matchers: a glob takes strings and an interval numbers, so no value
+# meets both. A glob comes before an interval at the same key
 add	{"a":"1*"}	GLOB
 add	{"a":">5"}	OVER
-add	{"a":"12"}	TWELVE
+add	{"a":12}	TWELVE
 add	{"b":"*"}	B
-matches	{"a":"12","b":"x"}	[{"pattern":{"a":"12"},"data":"TWELVE"},{"pattern":{"a":"1*"},"data":"GLOB"},{"pattern":{"a":">5"},"data":"OVER"},{"pattern":{"b":"*"},"data":"B"}]
-matches	{"a":"15"}	[{"pattern":{"a":"1*"},"data":"GLOB"},{"pattern":{"a":">5"},"data":"OVER"}]
-matches	{"a":"7"}	[{"pattern":{"a":">5"},"data":"OVER"}]
+matches	{"a":12,"b":"x"}	[{"pattern":{"a":12},"data":"TWELVE"},{"pattern":{"a":">5"},"data":"OVER"},{"pattern":{"b":"*"},"data":"B"}]
+matches	{"a":"12","b":"x"}	[{"pattern":{"a":"1*"},"data":"GLOB"},{"pattern":{"b":"*"},"data":"B"}]
+matches	{"a":15}	[{"pattern":{"a":">5"},"data":"OVER"}]
+matches	{"a":"15"}	[{"pattern":{"a":"1*"},"data":"GLOB"}]
+matches	{"a":7}	[{"pattern":{"a":">5"},"data":"OVER"}]
+matches	{"a":"7"}	[]
+list	{}	[{"pattern":{"a":12},"data":"TWELVE"},{"pattern":{"a":"1*"},"data":"GLOB"},{"pattern":{"a":">5"},"data":"OVER"},{"pattern":{"b":"*"},"data":"B"}]
 clear
 
 # Keys and values that name members of Object.prototype

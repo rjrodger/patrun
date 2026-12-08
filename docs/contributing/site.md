@@ -43,6 +43,15 @@ each, are `SECTIONS` in `ts/test/site.js`. The layout writes the page's one
 `{{version}}` in a page is the npm package's version, and
 `{{go_version}}` the Go module's, read from `go/patrun.go`.
 
+`{{release}}` names what the site describes. The build reads it from the
+two changelogs. While neither has an `## Unreleased` part, the site
+describes the published versions, and `{{release}}` names them. While
+either has one, `master` holds changes that no release has. The site
+then describes the next release: `{{release}}` says so, and a notice at
+the head of every page says that the release is not yet published, with
+a link to the changes of each port that has some. `release` in
+`ts/test/site.js` writes each form.
+
 ## Links
 
 A link between pages runs from the site's root, as

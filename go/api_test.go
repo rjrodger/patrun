@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"math/rand"
 	"reflect"
 	"sort"
@@ -16,7 +17,7 @@ import (
 func TestZeroValue(t *testing.T) {
 	var r Router[string]
 
-	if _, ok := r.Find(map[string]string{}); ok {
+	if _, ok := r.Find(map[string]any{}); ok {
 		t.Errorf("Find on a zero router found something")
 	}
 	if got, _ := r.List(nil); len(got) != 0 {
@@ -25,26 +26,26 @@ func TestZeroValue(t *testing.T) {
 	if r.String() != "" {
 		t.Errorf("String on a zero router gave %q", r.String())
 	}
-	if removed, err := r.Remove(map[string]string{"a": "1"}); removed || err != nil {
+	if removed, err := r.Remove(map[string]any{"a": "1"}); removed || err != nil {
 		t.Errorf("Remove on a zero router gave %v, %v", removed, err)
 	}
 
-	mustAdd(t, &r, map[string]string{"a": "x*"}, "A")
-	mustAdd(t, &r, map[string]string{}, "ROOT")
-	if got := found(&r, map[string]string{"a": "x*"}); got != "A" {
+	mustAdd(t, &r, map[string]any{"a": "x*"}, "A")
+	mustAdd(t, &r, map[string]any{}, "ROOT")
+	if got := found(&r, map[string]any{"a": "x*"}); got != "A" {
 		t.Errorf("Find(a=x*) expected A, got %s", got)
 	}
 	// No matcher is on: x* is an exact value.
-	if got := found(&r, map[string]string{"a": "xy"}); got != "ROOT" {
+	if got := found(&r, map[string]any{"a": "xy"}); got != "ROOT" {
 		t.Errorf("Find(a=xy) expected ROOT, got %s", got)
 	}
-	if got := datas(r.Matches(map[string]string{"a": "x*"})); got != "A,ROOT" {
+	if got := datas(r.Matches(map[string]any{"a": "x*"})); got != "A,ROOT" {
 		t.Errorf("Matches expected A,ROOT, got %s", got)
 	}
-	if got := mustGet(t, &r, map[string]string{"a": "x*"}); got != "A" {
+	if got := mustGet(t, &r, map[string]any{"a": "x*"}); got != "A" {
 		t.Errorf("Get expected A, got %s", got)
 	}
-	if !mustRemove(t, &r, map[string]string{"a": "x*"}) {
+	if !mustRemove(t, &r, map[string]any{"a": "x*"}) {
 		t.Errorf("Remove expected true")
 	}
 	if got := r.String(); got != " -> <ROOT>" {
@@ -57,22 +58,22 @@ func TestZeroValue(t *testing.T) {
 	}
 
 	var none *Router[string]
-	if _, ok := none.Find(map[string]string{}); ok {
+	if _, ok := none.Find(map[string]any{}); ok {
 		t.Errorf("Find on a nil router found something")
 	}
-	if _, ok := none.FindExact(map[string]string{}); ok {
+	if _, ok := none.FindExact(map[string]any{}); ok {
 		t.Errorf("FindExact on a nil router found something")
 	}
-	if none.Collect(map[string]string{}) != nil || none.CollectExact(map[string]string{}) != nil || none.Matches(map[string]string{}) != nil {
+	if none.Collect(map[string]any{}) != nil || none.CollectExact(map[string]any{}) != nil || none.Matches(map[string]any{}) != nil {
 		t.Errorf("a nil router collected something")
 	}
-	if _, ok, err := none.Get(map[string]string{}); ok || err != nil {
+	if _, ok, err := none.Get(map[string]any{}); ok || err != nil {
 		t.Errorf("Get on a nil router gave %v, %v", ok, err)
 	}
 	if _, _, err := none.Get(nil); !errors.Is(err, ErrNilPattern) {
 		t.Errorf("Get(nil) on a nil router expected ErrNilPattern, got %v", err)
 	}
-	if removed, err := none.Remove(map[string]string{}); removed || err != nil {
+	if removed, err := none.Remove(map[string]any{}); removed || err != nil {
 		t.Errorf("Remove on a nil router gave %v, %v", removed, err)
 	}
 	if got, err := none.List(nil); got != nil || err != nil {
@@ -87,13 +88,13 @@ func TestZeroValue(t *testing.T) {
 	if b, err := none.MarshalJSON(); string(b) != "[]" || err != nil {
 		t.Errorf("MarshalJSON on a nil router gave %s, %v", b, err)
 	}
-	err := none.Add(map[string]string{}, "X")
+	err := none.Add(map[string]any{}, "X")
 	if !errors.Is(err, ErrNilRouter) || err.Error() != "patrun: Add: the router must not be nil" {
 		t.Errorf("Add on a nil router expected ErrNilRouter, got %v", err)
 	}
 	// Add names the router before the pattern: a nil router holds nothing,
 	// whatever it is given.
-	for _, pattern := range []map[string]string{nil, {"": "x"}} {
+	for _, pattern := range []map[string]any{nil, {"": "x"}} {
 		if err := none.Add(pattern, "X"); !errors.Is(err, ErrNilRouter) {
 			t.Errorf("Add(%v) on a nil router expected ErrNilRouter, got %v", pattern, err)
 		}
@@ -103,10 +104,10 @@ func TestZeroValue(t *testing.T) {
 	if _, err := none.Remove(nil); !errors.Is(err, ErrNilPattern) {
 		t.Errorf("Remove(nil) on a nil router expected ErrNilPattern, got %v", err)
 	}
-	if _, err := none.List(map[string]string{"": "x"}); !errors.Is(err, ErrEmptyKey) {
+	if _, err := none.List(map[string]any{"": "x"}); !errors.Is(err, ErrEmptyKey) {
 		t.Errorf("List on a nil router expected ErrEmptyKey, got %v", err)
 	}
-	if _, err := none.ListExact(map[string]string{"": "x"}); !errors.Is(err, ErrEmptyKey) {
+	if _, err := none.ListExact(map[string]any{"": "x"}); !errors.Is(err, ErrEmptyKey) {
 		t.Errorf("ListExact on a nil router expected ErrEmptyKey, got %v", err)
 	}
 }
@@ -156,9 +157,9 @@ func TestNewWith(t *testing.T) {
 	intervalKeys := []string{"n"}
 	r := newWith(t, Options{GexKeys: gexKeys, IntervalKeys: intervalKeys})
 	gexKeys[0], intervalKeys[0] = "b", "m"
-	mustAdd(t, r, map[string]string{"a": "x*"}, "A")
-	mustAdd(t, r, map[string]string{"n": ">1"}, "N")
-	if found(r, map[string]string{"a": "xy"}) != "A" || found(r, map[string]string{"n": "2"}) != "N" {
+	mustAdd(t, r, map[string]any{"a": "x*"}, "A")
+	mustAdd(t, r, map[string]any{"n": ">1"}, "N")
+	if found(r, map[string]any{"a": "xy"}) != "A" || found(r, map[string]any{"n": 2}) != "N" {
 		t.Errorf("a change to the slices changed the keys of the matchers")
 	}
 }
@@ -174,28 +175,32 @@ func TestNamedKeys(t *testing.T) {
 	} {
 		r := newWith(t, opts)
 		for _, key := range []string{"g", "n", "both", "x"} {
-			mustAdd(t, r, map[string]string{key: "a*"}, key+":GLOB")
-			mustAdd(t, r, map[string]string{key: "[1,2]"}, key+":RANGE")
-			mustAdd(t, r, map[string]string{key: "*"}, key+":STAR")
+			mustAdd(t, r, map[string]any{key: "a*"}, key+":GLOB")
+			mustAdd(t, r, map[string]any{key: "[1,2]"}, key+":RANGE")
+			mustAdd(t, r, map[string]any{key: "*"}, key+":STAR")
 		}
 
 		finds := []struct {
-			query map[string]string
+			query map[string]any
 			want  string
 		}{
-			{map[string]string{"g": "ab"}, "g:GLOB"},
-			{map[string]string{"g": "1.5"}, "g:STAR"},
-			{map[string]string{"g": "[1,2]"}, "g:RANGE"},
-			{map[string]string{"n": "ab"}, "n:STAR"},
-			{map[string]string{"n": "a*"}, "n:GLOB"},
-			{map[string]string{"n": "1.5"}, "n:RANGE"},
-			{map[string]string{"both": "ab"}, "both:GLOB"},
-			{map[string]string{"both": "1.5"}, "both:RANGE"},
-			{map[string]string{"both": "z"}, "both:STAR"},
-			{map[string]string{"x": "ab"}, "x:STAR"},
-			{map[string]string{"x": "1.5"}, "x:STAR"},
-			{map[string]string{"x": "a*"}, "x:GLOB"},
-			{map[string]string{"x": "[1,2]"}, "x:RANGE"},
+			{map[string]any{"g": "ab"}, "g:GLOB"},
+			{map[string]any{"g": 1.5}, "g:STAR"},
+			{map[string]any{"g": "1.5"}, "g:STAR"},
+			{map[string]any{"g": "[1,2]"}, "g:RANGE"},
+			{map[string]any{"n": "ab"}, "n:STAR"},
+			{map[string]any{"n": "a*"}, "n:GLOB"},
+			{map[string]any{"n": 1.5}, "n:RANGE"},
+			{map[string]any{"n": "1.5"}, "n:STAR"},
+			{map[string]any{"n": true}, "n:STAR"},
+			{map[string]any{"both": "ab"}, "both:GLOB"},
+			{map[string]any{"both": 1.5}, "both:RANGE"},
+			{map[string]any{"both": "1.5"}, "both:STAR"},
+			{map[string]any{"both": "z"}, "both:STAR"},
+			{map[string]any{"x": "ab"}, "x:STAR"},
+			{map[string]any{"x": 1.5}, "x:STAR"},
+			{map[string]any{"x": "a*"}, "x:GLOB"},
+			{map[string]any{"x": "[1,2]"}, "x:RANGE"},
 		}
 		for _, f := range finds {
 			if got := found(r, f.query); got != f.want {
@@ -215,31 +220,31 @@ func TestNamedKeys(t *testing.T) {
 
 		// An interval by another spelling is the interval where intervals
 		// are on, and another text elsewhere.
-		if got := mustGet(t, r, map[string]string{"n": "1..2"}); got != "n:RANGE" {
+		if got := mustGet(t, r, map[string]any{"n": "1..2"}); got != "n:RANGE" {
 			t.Errorf("%+v: Get(n=1..2) expected n:RANGE, got %s", opts, got)
 		}
-		if got := mustGet(t, r, map[string]string{"x": "1..2"}); got != "<none>" {
+		if got := mustGet(t, r, map[string]any{"x": "1..2"}); got != "<none>" {
 			t.Errorf("%+v: Get(x=1..2) expected none, got %s", opts, got)
 		}
-		if got := datas(mustList(t, r, map[string]string{"g": "[1,2]"})); got != "g:RANGE" {
+		if got := datas(mustList(t, r, map[string]any{"g": "[1,2]"})); got != "g:RANGE" {
 			t.Errorf("%+v: List(g=[1,2]) expected g:RANGE, got %s", opts, got)
 		}
-		if mustRemove(t, r, map[string]string{"x": "1..2"}) {
+		if mustRemove(t, r, map[string]any{"x": "1..2"}) {
 			t.Errorf("%+v: Remove(x=1..2) expected false", opts)
 		}
-		if !mustRemove(t, r, map[string]string{"x": "[1,2]"}) || !mustRemove(t, r, map[string]string{"g": "a*"}) {
+		if !mustRemove(t, r, map[string]any{"x": "[1,2]"}) || !mustRemove(t, r, map[string]any{"g": "a*"}) {
 			t.Errorf("%+v: Remove expected true", opts)
 		}
-		if got := found(r, map[string]string{"g": "ab"}); got != "g:STAR" {
+		if got := found(r, map[string]any{"g": "ab"}); got != "g:STAR" {
 			t.Errorf("%+v: Find(g=ab) after Remove expected g:STAR, got %s", opts, got)
 		}
 	}
 
 	// With no keys named, Gex and Interval mean every key.
 	all := newWith(t, Options{Gex: true, Interval: true})
-	mustAdd(t, all, map[string]string{"x": "a*"}, "GLOB")
-	mustAdd(t, all, map[string]string{"y": "[1,2]"}, "RANGE")
-	if found(all, map[string]string{"x": "ab"}) != "GLOB" || found(all, map[string]string{"y": "1.5"}) != "RANGE" {
+	mustAdd(t, all, map[string]any{"x": "a*"}, "GLOB")
+	mustAdd(t, all, map[string]any{"y": "[1,2]"}, "RANGE")
+	if found(all, map[string]any{"x": "ab"}) != "GLOB" || found(all, map[string]any{"y": 1.5}) != "RANGE" {
 		t.Errorf("Gex and Interval should work at every key")
 	}
 }
@@ -251,21 +256,21 @@ func TestDataTypes(t *testing.T) {
 		Port int
 	}
 	r := newWithT[service](t, Options{Gex: true})
-	mustAdd(t, r, map[string]string{"role": "user"}, service{"users", 80})
-	mustAdd(t, r, map[string]string{"role": "user", "cmd": "l*"}, service{"lister", 81})
+	mustAdd(t, r, map[string]any{"role": "user"}, service{"users", 80})
+	mustAdd(t, r, map[string]any{"role": "user", "cmd": "l*"}, service{"lister", 81})
 
-	if s, ok := r.Find(map[string]string{"role": "user", "cmd": "list"}); !ok || s != (service{"lister", 81}) {
+	if s, ok := r.Find(map[string]any{"role": "user", "cmd": "list"}); !ok || s != (service{"lister", 81}) {
 		t.Errorf("Find expected lister, got %v, %v", s, ok)
 	}
-	if s, ok := r.Find(map[string]string{"role": "x"}); ok || s != (service{}) {
+	if s, ok := r.Find(map[string]any{"role": "x"}); ok || s != (service{}) {
 		t.Errorf("Find of nothing expected the zero service and false, got %v, %v", s, ok)
 	}
-	if got := r.Collect(map[string]string{"role": "user", "cmd": "list"}); !reflect.DeepEqual(got, []service{{"lister", 81}, {"users", 80}}) {
+	if got := r.Collect(map[string]any{"role": "user", "cmd": "list"}); !reflect.DeepEqual(got, []service{{"lister", 81}, {"users", 80}}) {
 		t.Errorf("Collect gave %v", got)
 	}
-	got := r.Matches(map[string]string{"role": "user", "cmd": "list"})
+	got := r.Matches(map[string]any{"role": "user", "cmd": "list"})
 	got[0].Data.Name = "CHANGED"
-	if s, _ := r.Find(map[string]string{"role": "user", "cmd": "list"}); s.Name != "lister" {
+	if s, _ := r.Find(map[string]any{"role": "user", "cmd": "list"}); s.Name != "lister" {
 		t.Errorf("a change to what Matches gave changed the router")
 	}
 	if got := r.String(); got != "cmd~l*, role=user -> <{lister 81}>\nrole=user -> <{users 80}>" {
@@ -273,26 +278,26 @@ func TestDataTypes(t *testing.T) {
 	}
 
 	n := New[int]()
-	mustAdd(t, n, map[string]string{"a": "1"}, 0)
-	mustAdd(t, n, map[string]string{"a": "2"}, 2)
-	if v, ok := n.Find(map[string]string{"a": "1"}); !ok || v != 0 {
+	mustAdd(t, n, map[string]any{"a": 1}, 0)
+	mustAdd(t, n, map[string]any{"a": 2}, 2)
+	if v, ok := n.Find(map[string]any{"a": 1}); !ok || v != 0 {
 		t.Errorf("Find(a=1) expected 0 and true, got %v, %v", v, ok)
 	}
-	if v, ok := n.Find(map[string]string{"a": "3"}); ok || v != 0 {
+	if v, ok := n.Find(map[string]any{"a": 3}); ok || v != 0 {
 		t.Errorf("Find(a=3) expected 0 and false, got %v, %v", v, ok)
 	}
 	if got := n.String(); got != "a=1 -> <0>\na=2 -> <2>" {
 		t.Errorf("String gave %q", got)
 	}
 	b, _ := json.Marshal(n)
-	if string(b) != `[{"pattern":{"a":"1"},"data":0},{"pattern":{"a":"2"},"data":2}]` {
+	if string(b) != `[{"pattern":{"a":1},"data":0},{"pattern":{"a":2},"data":2}]` {
 		t.Errorf("json.Marshal gave %s", b)
 	}
 
 	// Data whose String panics is written as fmt writes it, not a panic.
 	p := New[*panicker]()
-	mustAdd(t, p, map[string]string{"a": "1"}, &panicker{})
-	mustAdd(t, p, map[string]string{"a": "2"}, nil)
+	mustAdd(t, p, map[string]any{"a": "1"}, &panicker{})
+	mustAdd(t, p, map[string]any{"a": "2"}, nil)
 	if got := p.String(); !strings.Contains(got, "PANIC") {
 		t.Errorf("String of data whose String panics gave %q", got)
 	}
@@ -326,7 +331,7 @@ func checkReach[T any](t testing.TB, km *keymap[T], top bool) {
 	if !top && km.empty() {
 		t.Fatalf("a node holds nothing and leads nowhere")
 	}
-	if km.v != nil && len(km.v) == 0 && len(km.g) == 0 {
+	if km.v != nil && km.valueCount() == 0 && len(km.g) == 0 {
 		t.Fatalf("a node has the key %q with no values", km.k)
 	}
 	m := 0
@@ -341,10 +346,22 @@ func checkReach[T any](t testing.TB, km *keymap[T], top bool) {
 		checkReach(t, km.s, false)
 		branch(km.s.m)
 	}
-	for _, node := range km.v {
+	if km.o != nil && km.o.n == nil && km.o.false == nil && km.o.true == nil {
+		t.Fatalf("a node of the key %q holds no number or boolean, but not nil", km.k)
+	}
+	if km.o != nil && km.o.n != nil && len(km.o.n) == 0 {
+		t.Fatalf("a node of the key %q holds an empty map of numbers", km.k)
+	}
+	if km.v == nil && km.o != nil {
+		t.Fatalf("a node with no key holds numbers or booleans")
+	}
+	km.values(func(val value, node *keymap[T]) {
+		if val.kind == kindNumber && math.Signbit(val.n) && val.n == 0 {
+			t.Fatalf("a node of the key %q holds -0", km.k)
+		}
 		checkReach(t, node, false)
 		branch(node.m + 1)
-	}
+	})
 	for _, held := range km.g {
 		checkReach(t, held.node, false)
 		branch(held.node.m + 1)
@@ -371,11 +388,11 @@ func checkReach[T any](t testing.TB, km *keymap[T], top bool) {
 }
 
 // randomPatterns makes n distinct patterns from the keys and values.
-func randomPatterns(rng *rand.Rand, n int, keys, vals []string) []map[string]string {
+func randomPatterns(rng *rand.Rand, n int, keys []string, vals []any) []map[string]any {
 	seen := map[string]bool{}
-	var out []map[string]string
+	var out []map[string]any
 	for len(out) < n {
-		pat := map[string]string{}
+		pat := map[string]any{}
 		for j, pairs := 0, rng.Intn(4); j < pairs; j++ {
 			pat[keys[rng.Intn(len(keys))]] = vals[rng.Intn(len(vals))]
 		}
@@ -389,9 +406,10 @@ func randomPatterns(rng *rand.Rand, n int, keys, vals []string) []map[string]str
 
 var (
 	randomKeys = []string{"a", "b", "c", "srv", "role"}
-	randomVals = []string{
+	randomVals = []any{
 		"x", "y", "1", "2", "9", "10", "*", "x*", "?", "*y", "x?", "**",
 		">1", "[1,5]", "<=2", "=2", "(0,10)", "1..3", ">=1&<=5", "",
+		1, 2.0, int8(9), uint(10), -0.0, 1.5, true, false, "true",
 	}
 	randomOptions = []Options{
 		{},
@@ -465,10 +483,10 @@ func TestRemovePrunes(t *testing.T) {
 
 	// Many cycles of add and remove leave nothing behind.
 	r := newWith(t, Options{Gex: true, Interval: true})
-	mustAdd(t, r, map[string]string{"keep": "1"}, "KEEP")
+	mustAdd(t, r, map[string]any{"keep": "1"}, "KEEP")
 	before := shape(r.top)
 	for i := 0; i < 1000; i++ {
-		pat := map[string]string{"a": fmt.Sprint(i), "b": fmt.Sprintf("x%d*", i), "n": fmt.Sprintf(">%d", i)}
+		pat := map[string]any{"a": i, "c": fmt.Sprint(i), "b": fmt.Sprintf("x%d*", i), "n": fmt.Sprintf(">%d", i)}
 		mustAdd(t, r, pat, "X")
 		mustRemove(t, r, pat)
 	}
@@ -482,7 +500,8 @@ func TestRemovePrunes(t *testing.T) {
 // order of Collect. The data of the first is what Find gives.
 func TestMatchesLaw(t *testing.T) {
 	rng := rand.New(rand.NewSource(7))
-	queryVals := []string{"x", "y", "xy", "1", "2", "1.5", "10", "*", "?", "x*", "", "3"}
+	queryVals := []any{"x", "y", "xy", "1", "2", "1.5", "10", "*", "?", "x*", "", "3",
+		1, 2, 1.5, 10.0, 3, true, false, "true", nil, math.NaN(), []int{1}}
 	matched := 0
 
 	for round := 0; round < 3000; round++ {
@@ -493,7 +512,7 @@ func TestMatchesLaw(t *testing.T) {
 		}
 
 		for q := 0; q < 10; q++ {
-			query := map[string]string{}
+			query := map[string]any{}
 			for j, pairs := 0, rng.Intn(5); j < pairs; j++ {
 				query[randomKeys[rng.Intn(len(randomKeys))]] = queryVals[rng.Intn(len(queryVals))]
 			}
@@ -551,15 +570,17 @@ func TestMatchesLaw(t *testing.T) {
 // lists the empty pattern, if it holds data.
 func TestListExact(t *testing.T) {
 	r := newWith(t, Options{Gex: true, Interval: true})
-	mustAdd(t, r, map[string]string{}, "ROOT")
-	mustAdd(t, r, map[string]string{"a": "1"}, "A1")
-	mustAdd(t, r, map[string]string{"a": "x*"}, "AGLOB")
-	mustAdd(t, r, map[string]string{"a": "*"}, "ASTAR")
-	mustAdd(t, r, map[string]string{"a": "1", "b": "2"}, "AB")
-	mustAdd(t, r, map[string]string{"a": "[1,2]", "b": "*"}, "ARANGE-B")
-	mustAdd(t, r, map[string]string{"b": "2"}, "B")
+	mustAdd(t, r, map[string]any{}, "ROOT")
+	mustAdd(t, r, map[string]any{"a": "1"}, "A1")
+	mustAdd(t, r, map[string]any{"a": "x*"}, "AGLOB")
+	mustAdd(t, r, map[string]any{"a": "*"}, "ASTAR")
+	mustAdd(t, r, map[string]any{"a": "1", "b": "2"}, "AB")
+	mustAdd(t, r, map[string]any{"a": "[1,2]", "b": "*"}, "ARANGE-B")
+	mustAdd(t, r, map[string]any{"b": "2"}, "B")
+	mustAdd(t, r, map[string]any{"a": 1}, "ANUM")
+	mustAdd(t, r, map[string]any{"a": true}, "ATRUE")
 
-	exact := func(part map[string]string) string {
+	exact := func(part map[string]any) string {
 		got, err := r.ListExact(part)
 		if err != nil {
 			t.Fatalf("ListExact(%v): %v", part, err)
@@ -567,19 +588,23 @@ func TestListExact(t *testing.T) {
 		return datas(got)
 	}
 	for _, c := range []struct {
-		part map[string]string
+		part map[string]any
 		want string
 	}{
 		{nil, "ROOT"},
-		{map[string]string{}, "ROOT"},
-		{map[string]string{"a": "1"}, "A1"},
-		{map[string]string{"a": "*"}, "A1,AGLOB,ASTAR"},
-		{map[string]string{"a": "x*"}, "AGLOB"},
-		{map[string]string{"a": "xy"}, ""},
-		{map[string]string{"a": "*", "b": "*"}, "AB,ARANGE-B"},
-		{map[string]string{"a": "1..2", "b": "*"}, "ARANGE-B"},
-		{map[string]string{"b": "*"}, "B"},
-		{map[string]string{"c": "*"}, ""},
+		{map[string]any{}, "ROOT"},
+		{map[string]any{"a": "1"}, "A1"},
+		{map[string]any{"a": 1}, "ANUM"},
+		{map[string]any{"a": uint16(1)}, "ANUM"},
+		{map[string]any{"a": true}, "ATRUE"},
+		{map[string]any{"a": "true"}, ""},
+		{map[string]any{"a": "*"}, "ANUM,ATRUE,A1,AGLOB,ASTAR"},
+		{map[string]any{"a": "x*"}, "AGLOB"},
+		{map[string]any{"a": "xy"}, ""},
+		{map[string]any{"a": "*", "b": "*"}, "AB,ARANGE-B"},
+		{map[string]any{"a": "1..2", "b": "*"}, "ARANGE-B"},
+		{map[string]any{"b": "*"}, "B"},
+		{map[string]any{"c": "*"}, ""},
 	} {
 		if got := exact(c.part); got != c.want {
 			t.Errorf("ListExact(%v) expected %q, got %q", c.part, c.want, got)
@@ -587,7 +612,7 @@ func TestListExact(t *testing.T) {
 	}
 
 	empty := New[string]()
-	mustAdd(t, empty, map[string]string{"a": "1"}, "A")
+	mustAdd(t, empty, map[string]any{"a": "1"}, "A")
 	if got, err := empty.ListExact(nil); len(got) != 0 || err != nil {
 		t.Errorf("ListExact(nil) with no empty pattern gave %v, %v", got, err)
 	}
@@ -602,7 +627,7 @@ func TestListExact(t *testing.T) {
 			mustAdd(t, r, pat, fmt.Sprint("D", i))
 		}
 		for q := 0; q < 8; q++ {
-			part := map[string]string{}
+			part := map[string]any{}
 			for k, v := range pats[rng.Intn(len(pats))] {
 				switch rng.Intn(3) {
 				case 0:
@@ -625,15 +650,29 @@ func TestListExact(t *testing.T) {
 	}
 }
 
-// String gives a line for each pattern in the order of List: a whole
-// number before another by number, so 9 before 10.
+// String gives a line for each pattern in the order of List: the numbers
+// ascending, then false and true, then the strings as text, so the number
+// 9 comes before the number 10, and the string "10" before the string "9".
+// A string that reads as a number or a boolean is written in quotes.
 func TestStringOrder(t *testing.T) {
 	r := New[string]()
-	for _, v := range []string{"10", "9", "b", "100", "*"} {
-		mustAdd(t, r, map[string]string{"a": v}, "A"+v)
+	for _, v := range []any{10, "10", 9.0, "9", "b", uint8(100), true, "true", false, "*"} {
+		mustAdd(t, r, map[string]any{"a": v}, fmt.Sprintf("A%T%v", v, v))
 	}
-	mustAdd(t, r, map[string]string{"a": "9", "b": "1"}, "A9B1")
-	want := "a=9 -> <A9>\na=9, b=1 -> <A9B1>\na=10 -> <A10>\na=100 -> <A100>\na=b -> <Ab>\na=* -> <A*>"
+	mustAdd(t, r, map[string]any{"a": 9, "b": "1"}, "A9B1")
+	want := strings.Join([]string{
+		"a=9 -> <Afloat649>",
+		`a=9, b="1" -> <A9B1>`,
+		"a=10 -> <Aint10>",
+		"a=100 -> <Auint8100>",
+		"a=false -> <Aboolfalse>",
+		"a=true -> <Abooltrue>",
+		`a="10" -> <Astring10>`,
+		`a="9" -> <Astring9>`,
+		"a=b -> <Astringb>",
+		`a="true" -> <Astringtrue>`,
+		"a=* -> <Astring*>",
+	}, "\n")
 	if got := r.String(); got != want {
 		t.Errorf("String expected\n%s\ngot\n%s", want, got)
 	}
@@ -658,7 +697,11 @@ func TestStringOrder(t *testing.T) {
 				t.Fatalf("line %d of String is %q, for %v", i, lines[i], e)
 			}
 			for k, v := range e.Pattern {
-				if !strings.Contains(lines[i], k+"="+v) && !strings.Contains(lines[i], k+"~"+v) {
+				val, ok := valueOf(v)
+				if !ok {
+					t.Fatalf("List gave %v, which is not a value", e)
+				}
+				if !strings.Contains(lines[i], k+"="+val.text()) && !strings.Contains(lines[i], k+"~"+val.s) {
 					t.Fatalf("line %d of String is %q, for %v", i, lines[i], e)
 				}
 			}
@@ -668,23 +711,29 @@ func TestStringOrder(t *testing.T) {
 
 // No exported function or method panics, whatever it is given.
 func TestNoPanics(t *testing.T) {
-	odd := []string{
+	type named string
+	odd := []any{
 		"", "*", "**", "?", "*?", "\xff", "\xff*", "a\x00b", "[", "]", "[1,", "(1,2", ">", "<=",
 		"..", "1..", "..2", "=", "==", "&&", "||", ">1||", "[1,2]", "[2,1]", "<0||>9", "1e999",
 		"-0", "NaN", "Infinity", "0x10", ">1e308&<-1e308", "[1e-400,1]", "1.0", " ", "\t",
 		"é*", "*\U0001F600", strings.Repeat("*?", 200), strings.Repeat("[", 50), "(,)",
+		nil, 0, -0.0, 1, 1.5, true, false, math.NaN(), math.Inf(1), math.Inf(-1),
+		float32(math.Inf(-1)), math.MaxFloat64, math.SmallestNonzeroFloat64,
+		int64(math.MaxInt64), int64(math.MinInt64), uint64(math.MaxUint64), int64(1<<53 + 1),
+		uint(math.MaxUint), int(math.MinInt), json.Number("1"), named("x"), []string{"a"},
+		map[string]any{}, struct{}{}, new(string), complex(1, 0), uintptr(1),
 	}
 	keys := []string{"a", "b", "", "\xff", "*", "constructor", "__proto__"}
 
 	rng := rand.New(rand.NewSource(1))
-	randomMap := func() map[string]string {
+	randomMap := func() map[string]any {
 		switch rng.Intn(10) {
 		case 0:
 			return nil
 		case 1:
-			return map[string]string{}
+			return map[string]any{}
 		}
-		m := map[string]string{}
+		m := map[string]any{}
 		for n := 1 + rng.Intn(3); n > 0; n-- {
 			m[keys[rng.Intn(len(keys))]] = odd[rng.Intn(len(odd))]
 		}
@@ -739,7 +788,9 @@ func TestNoPanics(t *testing.T) {
 			call("Remove", func() { _, _ = r.Remove(m) })
 		}
 		if rng.Intn(50) == 0 {
-			text := []string{"", "null", "[", "[null]", "{}", `[{"pattern":{"a":"[1,"},"data":"x"}]`, `[{"pattern":{"ÿ":"*"},"data":"y"}]`}
+			text := []string{"", "null", "[", "[null]", "{}", `[{"pattern":{"a":"[1,"},"data":"x"}]`, `[{"pattern":{"ÿ":"*"},"data":"y"}]`,
+				`[{"pattern":{"a":1e400},"data":"x"}]`, `[{"pattern":{"a":-0},"data":"x"}]`, `[{"pattern":{"a":[]},"data":"x"}]`,
+				`[{"pattern":{"a":true,"b":1.5},"data":"x"}]`, `[{"pattern":{"a":{}},"data":"x"}]`}
 			call("UnmarshalJSON", func() { _ = r.UnmarshalJSON([]byte(text[rng.Intn(len(text))])) })
 		}
 	}
@@ -747,7 +798,7 @@ func TestNoPanics(t *testing.T) {
 	// Data that cannot be written as JSON, and a router of any type.
 	call("MarshalJSON of a func", func() {
 		f := New[func()]()
-		_ = f.Add(map[string]string{"a": "1"}, nil)
+		_ = f.Add(map[string]any{"a": "1"}, nil)
 		_, _ = json.Marshal(f)
 		_ = f.String()
 	})
@@ -768,8 +819,8 @@ func (*panicky) UnmarshalJSON(b []byte) error { panic("UnmarshalJSON panics") }
 // String writes one in the String method of the data, as fmt.Sprint does.
 func TestCallersPanic(t *testing.T) {
 	r := New[panicky]()
-	mustAdd(t, r, map[string]string{"a": "1"}, "A")
-	mustAdd(t, r, map[string]string{"a": "1", "b": "2"}, "AB")
+	mustAdd(t, r, map[string]any{"a": 1}, "A")
+	mustAdd(t, r, map[string]any{"a": 1, "b": 2}, "AB")
 	before := shape(r.top)
 	entries, _ := r.List(nil)
 
@@ -800,7 +851,7 @@ func TestCallersPanic(t *testing.T) {
 	}
 	unchanged("json.Marshal")
 
-	text := []byte(`[{"pattern":{"c":"3"},"data":"C"}]`)
+	text := []byte(`[{"pattern":{"c":3},"data":"C"}]`)
 	if got := caught("UnmarshalJSON", func() { _ = r.UnmarshalJSON(text) }); got != "UnmarshalJSON panics" {
 		t.Errorf("UnmarshalJSON panicked with %v", got)
 	}

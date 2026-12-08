@@ -10,99 +10,99 @@
 # it held none.
 
 # A key that comes before the keys already added, removed again
-add	{"b":"1"}	B
-add	{"a":"1"}	A
-remove	{"a":"1"}	true
-remove	{"a":"1"}	false
-find	{"a":"1","b":"1"}	B
-list	{}	[{"pattern":{"b":"1"},"data":"B"}]
+add	{"b":1}	B
+add	{"a":1}	A
+remove	{"a":1}	true
+remove	{"a":1}	false
+find	{"a":1,"b":1}	B
+list	{}	[{"pattern":{"b":1},"data":"B"}]
 string	{}	["b=1 -> <B>"]
-add	{"a":"2"}	A2
-find	{"a":"2","b":"1"}	A2
-collect	{"a":"2","b":"1"}	["A2","B"]
-matches	{"a":"2","b":"1"}	[{"pattern":{"a":"2"},"data":"A2"},{"pattern":{"b":"1"},"data":"B"}]
+add	{"a":2}	A2
+find	{"a":2,"b":1}	A2
+collect	{"a":2,"b":1}	["A2","B"]
+matches	{"a":2,"b":1}	[{"pattern":{"a":2},"data":"A2"},{"pattern":{"b":1},"data":"B"}]
 clear
 
 # A long pattern removed leaves the shorter ones that it began with
-add	{"a":"1","b":"2","c":"3"}	ABC
-add	{"a":"1"}	A
-remove	{"a":"1","b":"2","c":"3"}	true
-remove	{"a":"1","b":"2","c":"3"}	false
-remove	{"a":"1","b":"2"}	false
-matches	{"a":"1","b":"2","c":"3"}	[{"pattern":{"a":"1"},"data":"A"}]
-list	{"a":"1"}	[{"pattern":{"a":"1"},"data":"A"}]
-listexact	{"a":"1","b":"*","c":"*"}	[]
-add	{"a":"1","c":"3"}	AC
-find	{"a":"1","b":"2","c":"3"}	AC
+add	{"a":1,"b":2,"c":3}	ABC
+add	{"a":1}	A
+remove	{"a":1,"b":2,"c":3}	true
+remove	{"a":1,"b":2,"c":3}	false
+remove	{"a":1,"b":2}	false
+matches	{"a":1,"b":2,"c":3}	[{"pattern":{"a":1},"data":"A"}]
+list	{"a":1}	[{"pattern":{"a":1},"data":"A"}]
+listexact	{"a":1,"b":"*","c":"*"}	[]
+add	{"a":1,"c":3}	AC
+find	{"a":1,"b":2,"c":3}	AC
 string	{}	["a=1 -> <A>","a=1, c=3 -> <AC>"]
 clear
 
 # A short pattern removed leaves the longer ones that begin with it
-add	{"a":"1"}	A
-add	{"a":"1","b":"2"}	AB
-add	{"a":"1","b":"2","c":"3"}	ABC
-remove	{"a":"1"}	true
-remove	{"a":"1","b":"2"}	true
-find	{"a":"1"}	null
-find	{"a":"1","b":"2"}	null
-find	{"a":"1","b":"2","c":"3"}	ABC
-matches	{"a":"1","b":"2","c":"3"}	[{"pattern":{"a":"1","b":"2","c":"3"},"data":"ABC"}]
+add	{"a":1}	A
+add	{"a":1,"b":2}	AB
+add	{"a":1,"b":2,"c":3}	ABC
+remove	{"a":1}	true
+remove	{"a":1,"b":2}	true
+find	{"a":1}	null
+find	{"a":1,"b":2}	null
+find	{"a":1,"b":2,"c":3}	ABC
+matches	{"a":1,"b":2,"c":3}	[{"pattern":{"a":1,"b":2,"c":3},"data":"ABC"}]
 string	{}	["a=1, b=2, c=3 -> <ABC>"]
 clear
 
 # Every pattern removed: the router is empty, and takes new patterns in
 # any order
-add	{"a":"1","b":"1"}	AB
-add	{"b":"1"}	B
+add	{"a":1,"b":1}	AB
+add	{"b":1}	B
 add	{"c":"*"}	CS
 add	{}	ROOT
-remove	{"b":"1"}	true
+remove	{"b":1}	true
 remove	{}	true
 remove	{"c":"*"}	true
-remove	{"a":"1","b":"1"}	true
+remove	{"a":1,"b":1}	true
 find	{}	null
-find	{"a":"1","b":"1","c":"1"}	null
+find	{"a":1,"b":1,"c":1}	null
 list	{}	[]
 string	{}	[]
-add	{"c":"1"}	C
-add	{"a":"1"}	A
+add	{"c":1}	C
+add	{"a":1}	A
 add	{"b":"*"}	BS
-find	{"a":"1","b":"1","c":"1"}	A
-collect	{"a":"1","b":"1","c":"1"}	["A","BS","C"]
+find	{"a":1,"b":1,"c":1}	A
+collect	{"a":1,"b":1,"c":1}	["A","BS","C"]
 string	{}	["a=1 -> <A>","b=* -> <BS>","c=1 -> <C>"]
 clear
 
 # The star removed: the exact values of its key stay, and the star can be
 # added again
 add	{"a":"*"}	AS
-add	{"a":"1"}	A1
+add	{"a":1}	A1
 add	{"a":"*","b":"*"}	ASBS
 remove	{"a":"*"}	true
-find	{"a":"2"}	null
-find	{"a":"2","b":"2"}	ASBS
+find	{"a":2}	null
+find	{"a":2,"b":2}	ASBS
 remove	{"a":"*","b":"*"}	true
-find	{"a":"2","b":"2"}	null
-find	{"a":"1","b":"2"}	A1
+find	{"a":2,"b":2}	null
+find	{"a":1,"b":2}	A1
 add	{"a":"*"}	AS2
-find	{"a":"2"}	AS2
-matches	{"a":"1"}	[{"pattern":{"a":"1"},"data":"A1"},{"pattern":{"a":"*"},"data":"AS2"}]
+find	{"a":2}	AS2
+matches	{"a":1}	[{"pattern":{"a":1},"data":"A1"},{"pattern":{"a":"*"},"data":"AS2"}]
 clear
 
 # Patterns that share no key, along one trail of keys, removed from its
 # middle, its start and its end
-add	{"a":"1"}	A
-add	{"b":"1"}	B
-add	{"c":"1"}	C
-add	{"d":"1"}	D
-remove	{"b":"1"}	true
-collect	{"a":"1","b":"1","c":"1","d":"1"}	["A","C","D"]
-remove	{"a":"1"}	true
-collect	{"a":"1","b":"1","c":"1","d":"1"}	["C","D"]
-remove	{"d":"1"}	true
-collect	{"a":"1","b":"1","c":"1","d":"1"}	["C"]
-find	{"c":"1","d":"1"}	C
-add	{"b":"1"}	B2
-matches	{"a":"1","b":"1","c":"1","d":"1"}	[{"pattern":{"b":"1"},"data":"B2"},{"pattern":{"c":"1"},"data":"C"}]
+add	{"a":1}	A
+add	{"b":1}	B
+add	{"c":1}	C
+add	{"d":1}	D
+remove	{"b":1}	true
+collect	{"a":1,"b":1,"c":1,"d":1}	["A","C","D"]
+remove	{"a":1}	true
+collect	{"a":1,"b":1,"c":1,"d":1}	["C","D"]
+remove	{"d":1}	true
+collect	{"a":1,"b":1,"c":1,"d":1}	["C"]
+find	{"c":1,"d":1}	C
+add	{"b":1}	B2
+matches	{"a":1,"b":1,"c":1,"d":1}	[{"pattern":{"b":1},"data":"B2"},{"pattern":{"c":1},"data":"C"}]
 string	{}	["b=1 -> <B2>","c=1 -> <C>"]
 clear	{}		{"gex":true}
 
@@ -128,43 +128,43 @@ clear	{}		{"interval":true}
 # interval: removed by another of its spellings
 add	{"n":"[1,5]"}	RANGE
 add	{"n":">0"}	POSITIVE
-add	{"m":"1","n":"[1,5]"}	M-RANGE
+add	{"m":1,"n":"[1,5]"}	M-RANGE
 remove	{"n":"1..5"}	true
-find	{"n":"3"}	POSITIVE
-find	{"m":"1","n":"3"}	M-RANGE
-remove	{"m":"1","n":">=1&<=5"}	true
-matches	{"m":"1","n":"3"}	[{"pattern":{"n":">0"},"data":"POSITIVE"}]
+find	{"n":3}	POSITIVE
+find	{"m":1,"n":3}	M-RANGE
+remove	{"m":1,"n":">=1&<=5"}	true
+matches	{"m":1,"n":3}	[{"pattern":{"n":">0"},"data":"POSITIVE"}]
 string	{}	["n~>0 -> <POSITIVE>"]
 add	{"n":"1..5"}	RANGE2
 string	{}	["n~1..5 -> <RANGE2>","n~>0 -> <POSITIVE>"]
 clear	{}		{"order":["z"]}
 
 # With a key order: the key it names first removed, and added again
-add	{"a":"1"}	A
-add	{"z":"1"}	Z
-add	{"a":"1","z":"1"}	AZ
-remove	{"z":"1"}	true
-remove	{"a":"1","z":"1"}	true
+add	{"a":1}	A
+add	{"z":1}	Z
+add	{"a":1,"z":1}	AZ
+remove	{"z":1}	true
+remove	{"a":1,"z":1}	true
 string	{}	["a=1 -> <A>"]
-find	{"a":"1","z":"1"}	A
-add	{"z":"2"}	Z2
-find	{"a":"1","z":"2"}	Z2
-collect	{"a":"1","z":"2"}	["Z2","A"]
+find	{"a":1,"z":1}	A
+add	{"z":2}	Z2
+find	{"a":1,"z":2}	Z2
+collect	{"a":1,"z":2}	["Z2","A"]
 string	{}	["z=2 -> <Z2>","a=1 -> <A>"]
 clear
 
 # Added and removed again and again, the answers do not change
-add	{"a":"1"}	A
-add	{"a":"1","b":"1"}	AB
-remove	{"a":"1","b":"1"}	true
-add	{"a":"1","b":"1"}	AB
-remove	{"a":"1","b":"1"}	true
-add	{"a":"1","b":"1"}	AB
-find	{"a":"1","b":"1"}	AB
-remove	{"a":"1"}	true
-add	{"a":"1"}	A
-remove	{"a":"1"}	true
-find	{"a":"1","b":"1"}	AB
-find	{"a":"1"}	null
-list	{}	[{"pattern":{"a":"1","b":"1"},"data":"AB"}]
+add	{"a":1}	A
+add	{"a":1,"b":1}	AB
+remove	{"a":1,"b":1}	true
+add	{"a":1,"b":1}	AB
+remove	{"a":1,"b":1}	true
+add	{"a":1,"b":1}	AB
+find	{"a":1,"b":1}	AB
+remove	{"a":1}	true
+add	{"a":1}	A
+remove	{"a":1}	true
+find	{"a":1,"b":1}	AB
+find	{"a":1}	null
+list	{}	[{"pattern":{"a":1,"b":1},"data":"AB"}]
 clear

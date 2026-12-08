@@ -181,7 +181,7 @@ describe('rank', function () {
       var mv = im.make('k', text)
       if (!mv) return
 
-      var takes = probes.map((n) => mv.match(String(n)))
+      var takes = probes.map((n) => mv.match(n))
 
       // The pieces say what the interval takes.
       var pieces = Matchers.intervalpieces(mv.meta)
@@ -313,32 +313,32 @@ describe('rank', function () {
       return out[0]
     }
 
-    assert.deepStrictEqual(collected(['[0,1]', '[1e-17,1]'], '0.5'), [
+    assert.deepStrictEqual(collected(['[0,1]', '[1e-17,1]'], 0.5), [
       '[1e-17,1]',
       '[0,1]',
     ])
 
     // ... though it takes more of its ends.
-    assert.deepStrictEqual(collected(['(0,1]', '[1e-17,1]'], '0.5'), [
+    assert.deepStrictEqual(collected(['(0,1]', '[1e-17,1]'], 0.5), [
       '[1e-17,1]',
       '(0,1]',
     ])
 
     // Lengths too large to hold.
     assert.deepStrictEqual(
-      collected(['[-1.5e308,1.5e308]', '[-1e308,1e308]'], '0'),
+      collected(['[-1.5e308,1.5e308]', '[-1e308,1e308]'], 0),
       ['[-1e308,1e308]', '[-1.5e308,1.5e308]'],
     )
 
     // With a gap, the longer gap is the narrower set.
-    assert.deepStrictEqual(collected(['<-1e17||>1', '<-1e17||>2'], '5'), [
+    assert.deepStrictEqual(collected(['<-1e17||>1', '<-1e17||>2'], 5), [
       '<-1e17||>2',
       '<-1e17||>1',
     ])
 
     // Lengths that are the same exactly still fall to the ends taken.
     assert.deepStrictEqual(
-      collected(['[1e17,2e17]', '(1e17,2e17)'], '1.5e17'),
+      collected(['[1e17,2e17]', '(1e17,2e17)'], 1.5e17),
       ['(1e17,2e17)', '[1e17,2e17]'],
     )
 
@@ -654,24 +654,24 @@ describe('rank', function () {
         found.data,
       ])
 
-    // For one key: the exact values, whole numbers first, then the globs,
-    // then the intervals, then the star.
+    // For one key: the exact values, numbers first, then the globs, then
+    // the intervals, then the star. Each value is given in its type.
     assert.deepStrictEqual(listed(), [
-      [{ a: '10' }, 'TEN'],
+      [{ a: 10 }, 'TEN'],
       [{ a: 'x' }, 'X'],
       [{ a: 'x*' }, 'GLOB'],
-      [{ a: 'x*', b: '1' }, 'GLOB-B'],
+      [{ a: 'x*', b: 1 }, 'GLOB-B'],
       [{ a: '[1,5]' }, 'RANGE'],
       [{ a: '>5' }, 'OVER'],
       [{ a: '*' }, 'STAR'],
-      [{ b: '1' }, 'B'],
+      [{ b: 1 }, 'B'],
     ])
 
     // A value of the partial pattern asks for that glob or interval
     // itself. It is never a test of other values.
     assert.deepStrictEqual(listed({ a: 'x*' }), [
       [{ a: 'x*' }, 'GLOB'],
-      [{ a: 'x*', b: '1' }, 'GLOB-B'],
+      [{ a: 'x*', b: 1 }, 'GLOB-B'],
     ])
     assert.deepStrictEqual(listed({ a: 'x*' }, true), [[{ a: 'x*' }, 'GLOB']])
     assert.deepStrictEqual(listed({ a: 'x' }), [[{ a: 'x' }, 'X']])
@@ -698,14 +698,14 @@ describe('rank', function () {
       ['TEN', 'X', 'GLOB', 'RANGE', 'OVER', 'STAR'],
     )
     assert.deepStrictEqual(listed({ a: '*', b: 1 }), [
-      [{ a: 'x*', b: '1' }, 'GLOB-B'],
+      [{ a: 'x*', b: 1 }, 'GLOB-B'],
     ])
 
     // A pattern left holding nothing is not listed, and what it leads to
     // still is.
     pm.remove({ a: 'x*' })
     assert.deepStrictEqual(listed({ a: 'x*' }), [
-      [{ a: 'x*', b: '1' }, 'GLOB-B'],
+      [{ a: 'x*', b: 1 }, 'GLOB-B'],
     ])
 
     // What list gives can be added to another router, which then lists

@@ -32,16 +32,16 @@ pm.find({ a: 1 }) // → 'A'  the refused add changed nothing
 ```go
 pm := patrun.New[string]()
 err := errors.Join(
-	pm.Add(map[string]string{"a": "1"}, "A"),
-	pm.Add(map[string]string{"a": "1", "b": "1"}, "AB"),
+	pm.Add(map[string]any{"a": 1}, "A"),
+	pm.Add(map[string]any{"a": 1, "b": 1}, "AB"),
 )
 if err != nil {
 	panic(err)
 }
 
-pm.Remove(map[string]string{"a": "1", "b": "1"}) // → true
-pm.Find(map[string]string{"a": "1", "b": "1"})   // → "A"
-pm.Remove(map[string]string{"a": "1", "b": "1"}) // → false
+pm.Remove(map[string]any{"a": 1, "b": 1}) // → true
+pm.Find(map[string]any{"a": 1, "b": 1})   // → "A"
+pm.Remove(map[string]any{"a": 1, "b": 1}) // → false
 ```
 
 Go's `Add` has no form without data, so `Remove` is the one way to clear a pattern in Go too.
