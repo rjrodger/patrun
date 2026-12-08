@@ -105,3 +105,9 @@ e) the permission model of cloudflare
 ```
 generate a report here as an artefact, covering all the example cases
 ```
+
+## 2026-12-08 14:57 UTC, Claude Code, session_01U3n7wVLqJHc2m1dh3Fqswp
+
+```
+explain: "no rule over every member of a list"
+```
