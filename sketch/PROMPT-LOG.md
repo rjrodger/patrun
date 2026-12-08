@@ -141,3 +141,9 @@ entity fields need a prefix too don't they, to fully disambiguate. we could have
 ```
 since this a perm system for seneca, and we control seneca, we can introduce the rule that seneca entity field names must only match /^[a-z][a-z_0-9]*$/ thus excluding capitals and dots. this is compatible with all databases, and certainly with sql, so is a reasonable restriction
 ```
+
+## 2026-12-08 17:49 UTC, Claude Code, session_01U3n7wVLqJHc2m1dh3Fqswp
+
+```
+ids cannot go in key strings - we cannot allow data to embed in keys, and alternate representation where the id is a value must be used
+```
