@@ -147,3 +147,9 @@ since this a perm system for seneca, and we control seneca, we can introduce the
 ```
 ids cannot go in key strings - we cannot allow data to embed in keys, and alternate representation where the id is a value must be used
 ```
+
+## 2026-12-08 18:20 UTC, Claude Code, session_01U3n7wVLqJHc2m1dh3Fqswp
+
+```
+a key may not hold a list. patrun only allows string, number and boolean. instead use a derived value; ask me for the rulings you need
+```
