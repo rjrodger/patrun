@@ -123,3 +123,9 @@ the star (*) escape issue should be documented. the solution is for the calling 
 ```
 keep the additions; yes, add the note to patrun; wrt the capability gap in modelling the examined perm systems, is it fair to say that core support for derived values in senecaacess would close the gap entirely? neither patrun nor senecaaccess should provide actual derivation code or logic, but it seems a good idea to indicate if a key-value pair is derived - perhaps the key should have the prefix "%". we can assume that calling code can create the value for the query, and that permission definition is just defining sets of values. Can this then represent all the discovered cases in the examples?
 ```
+
+## 2026-12-08 16:42 UTC, Claude Code, session_01U3n7wVLqJHc2m1dh3Fqswp
+
+```
+i meant specifically in reference to entity fields, where we must avoid a collision with existing field names
+```
