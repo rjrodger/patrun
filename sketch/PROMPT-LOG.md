@@ -180,3 +180,12 @@ abbrev Value := String
 ```
 then the impl is wrong, since "true" != true - the types matter; and for each we have well defined equality, so the conversion to strings seems unecessary
 ```
+
+## 2026-12-08 19:39 UTC, Claude Code, session_01U3n7wVLqJHc2m1dh3Fqswp
+
+Answers to the agent's questions, as selected:
+
+```
+Go values: map[string]any (Recommended)
+Matchers: Each its own type (Recommended)
+```
