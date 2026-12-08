@@ -135,3 +135,9 @@ i meant specifically in reference to entity fields, where we must avoid a collis
 ```
 entity fields need a prefix too don't they, to fully disambiguate. we could have: perm keys: /^[$@%]?[a-z][a-z_0-9.]*$/ where no prefix means an ordinary seneca message key, @ means a known entity field, % means derived field (not just entity derived), and $ is reserved for seneca system values. we also allow . (dot) as a namespace separator, say if we want to handle multiple entities. Thus we deliberately restrict the key space of the access pattern matcher to prevent namespace collisions and remove ambiguity. These prefixes are for the access patterns; seneca message routing patterns remain as before. does this help?
 ```
+
+## 2026-12-08 17:22 UTC, Claude Code, session_01U3n7wVLqJHc2m1dh3Fqswp
+
+```
+since this a perm system for seneca, and we control seneca, we can introduce the rule that seneca entity field names must only match /^[a-z][a-z_0-9]*$/ thus excluding capitals and dots. this is compatible with all databases, and certainly with sql, so is a reasonable restriction
+```
