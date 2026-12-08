@@ -454,7 +454,7 @@ function value(val: any): PatrunValue | undefined {
   var type = typeof val
   return 'string' === type || 'boolean' === type
     ? val
-    : 'number' === type && val - val === 0
+    : 'number' === type && isFinite(val)
       ? val + 0
       : void 0
 }
