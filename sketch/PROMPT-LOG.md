@@ -99,3 +99,9 @@ c) the permission model of slack
 d) the permission model of github
 e) the permission model of cloudflare
 ```
+
+## 2026-12-08 13:02 UTC, Claude Code, session_01U3n7wVLqJHc2m1dh3Fqswp
+
+```
+generate a report here as an artefact, covering all the example cases
+```
