@@ -111,3 +111,9 @@ generate a report here as an artefact, covering all the example cases
 ```
 explain: "no rule over every member of a list"
 ```
+
+## 2026-12-08 15:16 UTC, Claude Code, session_01U3n7wVLqJHc2m1dh3Fqswp
+
+```
+the star (*) escape issue should be documented. the solution is for the calling code to ensure permission values are appropriately escaped using their mechanism of choice
+```
