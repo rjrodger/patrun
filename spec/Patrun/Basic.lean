@@ -20,8 +20,10 @@ namespace Patrun
 /-- A key. Both ports hold keys as strings. -/
 abbrev Key := String
 
-/-- A value. The TypeScript port converts a pattern's values to strings
-when it stores them, and the Go port takes strings. -/
+/-- A value. Both ports hold a value as a string and compare strings. The
+TypeScript port takes a string, a number or a boolean for a value, in a
+pattern and in a query, and reads a number or a boolean as the string it
+converts to, so `1` and `'1'` are one value. The Go port takes strings. -/
 abbrev Value := String
 
 /-- The star: the pattern value that takes any value. A pair with it asks
