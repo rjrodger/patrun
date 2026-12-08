@@ -153,3 +153,24 @@ ids cannot go in key strings - we cannot allow data to embed in keys, and altern
 ```
 a key may not hold a list. patrun only allows string, number and boolean. instead use a derived value; ask me for the rulings you need
 ```
+
+## 2026-12-08 18:39 UTC, Claude Code, session_01U3n7wVLqJHc2m1dh3Fqswp
+
+Answers to the agent's questions, as selected:
+
+```
+Scope: Specification, then examples (Recommended)
+Actor facts: Named records under @ (Recommended)
+Memberships: The one the message names (Recommended)
+Missing: Met in an exclusion (Recommended)
+```
+
+## 2026-12-08 18:57 UTC, Claude Code, session_01U3n7wVLqJHc2m1dh3Fqswp
+
+```
+in patrun basaic.lean we have: /-- A value. The TypeScript port converts a pattern's values to strings
+when it stores them, and the Go port takes strings. -/
+abbrev Value := String
+
+* but does this not contradict the instruction that a value can be a string, number or boolean?
+```
