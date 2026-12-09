@@ -206,3 +206,14 @@ Bad names: Raise an error (Recommended)
 $ keys: Under $ now
 Release: Release now (Recommended)
 ```
+
+## 2026-12-09 11:52 UTC, Claude Code, session_01U3n7wVLqJHc2m1dh3Fqswp
+
+Answers to the agent's questions, as selected:
+
+```
+Listings: The actor's record (Recommended)
+Lists: The load of each entity (Recommended)
+CI: Add the workflow (Recommended)
+Classing: By its own condition (Recommended)
+```
