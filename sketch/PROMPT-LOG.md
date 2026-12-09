@@ -195,3 +195,14 @@ Matchers: Each its own type (Recommended)
 ```
 Ask me for rulings
 ```
+
+## 2026-12-09 10:43 UTC, Claude Code, session_01U3n7wVLqJHc2m1dh3Fqswp
+
+Answers to the agent's questions, as selected:
+
+```
+Left out: Met, like a derived value (Recommended)
+Bad names: Raise an error (Recommended)
+$ keys: Under $ now
+Release: Release now (Recommended)
+```
