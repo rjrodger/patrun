@@ -189,3 +189,31 @@ Answers to the agent's questions, as selected:
 Go values: map[string]any (Recommended)
 Matchers: Each its own type (Recommended)
 ```
+
+## 2026-12-09 08:00 UTC, Claude Code, session_01U3n7wVLqJHc2m1dh3Fqswp
+
+```
+Ask me for rulings
+```
+
+## 2026-12-09 10:43 UTC, Claude Code, session_01U3n7wVLqJHc2m1dh3Fqswp
+
+Answers to the agent's questions, as selected:
+
+```
+Left out: Met, like a derived value (Recommended)
+Bad names: Raise an error (Recommended)
+$ keys: Under $ now
+Release: Release now (Recommended)
+```
+
+## 2026-12-09 11:52 UTC, Claude Code, session_01U3n7wVLqJHc2m1dh3Fqswp
+
+Answers to the agent's questions, as selected:
+
+```
+Listings: The actor's record (Recommended)
+Lists: The load of each entity (Recommended)
+CI: Add the workflow (Recommended)
+Classing: By its own condition (Recommended)
+```

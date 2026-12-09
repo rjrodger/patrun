@@ -3,13 +3,14 @@
 What each release of the Go module changed. The npm package has its
 own list in [ts/CHANGELOG.md](https://github.com/rjrodger/patrun/blob/master/ts/CHANGELOG.md).
 
-## Unreleased
+## 0.6.0
 
-A breaking change of the API, made in the npm package at the same time.
-A value keeps its type. The module took strings only: a pattern and a
-query were each a `map[string]string`, so a number went in as its text.
-Now a value is a string, a number or a boolean. The number `1` and the
-string `"1"` are two values, and so are `true` and `"true"`.
+A breaking change of the API, made in the npm package at the same time,
+as its 11.0.0. A value keeps its type. The module took strings only: a
+pattern and a query were each a `map[string]string`, so a number went
+in as its text. Now a value is a string, a number or a boolean. The
+number `1` and the string `"1"` are two values, and so are `true` and
+`"true"`.
 
 ### Changed
 

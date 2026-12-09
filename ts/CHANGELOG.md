@@ -3,14 +3,14 @@
 What each release of the npm package changed. The Go module has its
 own list in [go/CHANGELOG.md](https://github.com/rjrodger/patrun/blob/master/go/CHANGELOG.md).
 
-## Unreleased
+## 11.0.0
 
 A value keeps its type. The number `1` and the string `'1'` are two
 values, and so are `true` and `'true'`: before, a number or a boolean
 was stored and matched as its text. This breaks a caller that adds a
 value of one type and asks with another, and a caller that reads the
 patterns that `list` gives as strings. The Go module makes the same
-change at the same time.
+change at the same time, as its 0.6.0.
 
 ### Changed: a value keeps its type
 
