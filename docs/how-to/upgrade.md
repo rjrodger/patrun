@@ -1,14 +1,14 @@
 ---
 title: Upgrade patrun
-description: Move a program to the next release of patrun, in which a value keeps its type, or from patrun 9 to 10 and from the Go module 0.4 to 0.5, change by change.
+description: Move a program from patrun 10 to 11 and from the Go module 0.5 to 0.6, in which a value keeps its type, or from patrun 9 to 10 and from the Go module 0.4 to 0.5, change by change.
 order: 6
 group: Using it in a program
 ---
-Use this to move a program to a newer release of the npm package or the Go module. Each breaking release has a part of its own. [The next release](#the-next-release-a-value-keeps-its-type), the release after 10.0.0 and 0.5.0, reads every value in its type. [From version 9 to version 10](#from-version-9-to-version-10) covers 10.0.0 and 0.5.0. A program on version 9 or 0.4 works through the older part first, then the newer.
+Use this to move a program to a newer release of the npm package or the Go module. Each breaking release has a part of its own. [From version 10 to version 11](#from-version-10-to-version-11) covers 11.0.0 and 0.6.0, in which a value keeps its type. [From version 9 to version 10](#from-version-9-to-version-10) covers 10.0.0 and 0.5.0. A program on version 9 or 0.4 works through the older part first, then the newer.
 
-## The next release: a value keeps its type
+## From version 10 to version 11
 
-The next release of the npm package and of the Go module reads each value of a pattern and a query in its type. Version 10 of the npm package read a number or a boolean as the string it converts to, so `{ a: 1 }` and `{ a: '1' }` were one pattern. Version 0.5 of the Go module took strings only. In the next release `{ a: 1 }` and `{ a: '1' }` are two patterns, and `1` matches `1` and `1.0` but not `'1'`. [Why a value keeps its type](/explanation/typed-values.html) gives the reasons.
+Version 11.0.0 of the npm package and 0.6.0 of the Go module are breaking releases. Both read each value of a pattern and a query in its type. Version 10 of the npm package read a number or a boolean as the string it converts to, so `{ a: 1 }` and `{ a: '1' }` were one pattern. Version 0.5 of the Go module took strings only. In version 11 `{ a: 1 }` and `{ a: '1' }` are two patterns, and `1` matches `1` and `1.0` but not `'1'`. [Why a value keeps its type](/explanation/typed-values.html) gives the reasons.
 
 In JavaScript, no call that worked before throws for this change, apart from one with `NaN` or an infinity. A query that gives a value in another type than the pattern's finds nothing, or a less specific pattern. So the tests that find the change are those that check answers. A Go program does not compile until its maps change, as [Change Go's maps](#change-gos-maps-to-mapstringany) shows. Work down each list.
 
@@ -36,7 +36,7 @@ const params = new URLSearchParams('size=1')
 pm.find({ size: Number(params.get('size')) }) // → 'ONE'
 ```
 
-`NaN`, `Infinity`, and `-Infinity` are not values. Version 10 stored them as the strings `'NaN'`, `'Infinity'`, and `'-Infinity'`. In the next release `add`, `get`, `remove`, `list`, and `listExact` throw a `TypeError` for one, and a query passes over the key that has one:
+`NaN`, `Infinity`, and `-Infinity` are not values. Version 10 stored them as the strings `'NaN'`, `'Infinity'`, and `'-Infinity'`. In version 11 `add`, `get`, `remove`, `list`, and `listExact` throw a `TypeError` for one, and a query passes over the key that has one:
 
 <!-- test: after -->
 ```js
@@ -46,7 +46,7 @@ pm.find({ size: 1, ok: NaN }) // → 'ONE'
 
 ### Give an interval a number, and a glob a string
 
-An interval takes numbers only, and a glob strings only. Version 10 read a string of digits as a number for an interval, and a number as its text for a glob. In the next release, the string `'20'` meets no interval, and the number `10` meets no glob:
+An interval takes numbers only, and a glob strings only. Version 10 read a string of digits as a number for an interval, and a number as its text for a glob. In version 11, the string `'20'` meets no interval, and the number `10` meets no glob:
 
 ```js
 const patrun = require('patrun')
@@ -76,7 +76,7 @@ pm.list() // → [{ pattern: { a: 1, b: 'x', c: true }, data: 'ABC' }]
 JSON.stringify(pm) // → '[{"pattern":{"a":1,"b":"x","c":true},"data":"ABC"}]'
 ```
 
-JSON that version 10 wrote holds every value as a JSON string. Loaded into the next release, `{"a":"1"}` is the pattern of the string `'1'`, which the number `1` does not find. Convert each value that was a number or a boolean as you add the entries again:
+JSON that version 10 wrote holds every value as a JSON string. Loaded into version 11, `{"a":"1"}` is the pattern of the string `'1'`, which the number `1` does not find. Convert each value that was a number or a boolean as you add the entries again:
 
 <!-- test: after -->
 ```js
@@ -93,7 +93,7 @@ In TypeScript, the `pattern` of a `PatrunEntry` is a map of `PatrunValue`s, each
 
 ### The order of list, and the text of toString
 
-The values of a key come by type: the numbers first, in numeric order, then `false` and `true`, then the strings, in the order of their text. Version 10 put the strings of whole numbers first, in numeric order. In the next release a string of digits is a string, so `'10'` comes before `'9'`, after every number. The order of `find`, `collect`, and `matches` does not change.
+The values of a key come by type: the numbers first, in numeric order, then `false` and `true`, then the strings, in the order of their text. Version 10 put the strings of whole numbers first, in numeric order. In version 11 a string of digits is a string, so `'10'` comes before `'9'`, after every number. The order of `find`, `collect`, and `matches` does not change.
 
 `toString` writes each value so that its type shows. A number and a boolean are written bare. So is a string, unless its bare text would read as another value. Such a string is written in double quotes: one whose text is `true` or `false`, one whose text is what a number is written as, and one that begins with a double quote. [`.toString`](/reference/javascript.html#tostringformatter) states the rule in full.
 
@@ -105,13 +105,13 @@ const pm = patrun().add({ a: '1' }, 'S').add({ a: 1 }, 'N').add({ a: 'x' }, 'X')
 pm.toString() // → 'a=1 -> <N>\na="1" -> <S>\na=x -> <X>'
 ```
 
-Text saved from `toString` in version 10 can differ from the text of the same router in the next release. In Go, `String` writes the same lines.
+Text saved from `toString` in version 10 can differ from the text of the same router in version 11. In Go, `String` writes the same lines.
 
 ### Change Go's maps to `map[string]any`
 
-Every `map[string]string` of the Go API is a `map[string]any` in the next release: a pattern, a query, a part, and `Entry[T].Pattern`. No exported name is removed or renamed, and one is added, the error `ErrValue`:
+Every `map[string]string` of the Go API is a `map[string]any` in version 0.6: a pattern, a query, a part, and `Entry[T].Pattern`. No exported name is removed or renamed, and one is added, the error `ErrValue`:
 
-| Version 0.5 | The next release |
+| Version 0.5 | Version 0.6 |
 |---|---|
 | `Add(map[string]string{"size": "1"}, data)` | `Add(map[string]any{"size": 1}, data)`, or `"1"` to keep a string |
 | `Find`, `Collect`, `Matches`, and the others take a `map[string]string` | they take a `map[string]any` |
@@ -333,7 +333,7 @@ The Go module 0.5.0 has a generic router, errors in place of panics, and data of
 | `String()` sorts values as text | `String()` in the order of `List` |
 | `Matcher`, `MatchValue`, `GexMatcher`, `IntervalMatcher` | not exported: use the options |
 
-A program for 0.5.0, written with the maps that [the next release](#the-next-release-a-value-keeps-its-type) takes. It panics if `Add` returns an error, since its pattern is fixed in the program and an error is a bug:
+A program for 0.5.0, written with the maps that [version 0.6](#change-gos-maps-to-mapstringany) takes. It panics if `Add` returns an error, since its pattern is fixed in the program and an error is a bug:
 
 ```go
 pm := patrun.New[string]()
@@ -352,4 +352,4 @@ The zero value of `Router[T]` is an empty router, ready to use. To keep shared d
 
 ### What to watch for
 
-JSON that version 9 wrote with `toJSON()`, or the Go module 0.4 with `ToJSON()`, is the tree, not the entries, and version 10 cannot load it. Build the router from its patterns in version 10, and save it again. The [JavaScript reference](/reference/javascript.html) and the [Go reference](/reference/go.html) state every call as it is now, with the change of [the next release](#the-next-release-a-value-keeps-its-type).
+JSON that version 9 wrote with `toJSON()`, or the Go module 0.4 with `ToJSON()`, is the tree, not the entries, and version 10 cannot load it. Build the router from its patterns in version 10, and save it again. The [JavaScript reference](/reference/javascript.html) and the [Go reference](/reference/go.html) state every call as it is now, with the change of [version 11 and 0.6](#from-version-10-to-version-11).
