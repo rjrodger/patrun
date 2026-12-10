@@ -247,3 +247,9 @@ keep the rulings questions open; instead I will add more detail first: we need t
 ```
 Merge pr
 ```
+
+## 2026-12-10 22:31 UTC, Claude Code, session_01U3n7wVLqJHc2m1dh3Fqswp
+
+```
+Write a handover doc, include the open questions, commit it to main directly
+```
