@@ -241,3 +241,9 @@ a basic implementation of the seneca access plugin would simple check each msg a
 ```
 keep the rulings questions open; instead I will add more detail first: we need to examine the question of how the policy can be loaded, and this is indeed async, so it seems we will need to be async - check the seneca code again carefully, are there any other options for async interception other than using a prior? do operation contexts add policies - yes this seems like a clear win, although you will need to generate examples of use cases. we need to determine in more detail how policies are loaded and built, within the framework of the lean spec; the question of what database facilities we can rely on is serious since it introduces a practical limitation - we defintely need to be able to run on dynamodb, and for those queries to be efficient and cost effective using indexes - we can't afford table scans. consider these issues and report back
 ```
+
+## 2026-12-10 22:25 UTC, Claude Code, session_01U3n7wVLqJHc2m1dh3Fqswp
+
+```
+Merge pr
+```
