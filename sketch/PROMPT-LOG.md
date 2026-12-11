@@ -270,3 +270,14 @@ Core change: No, the plugin alone
 Lists by key: Refuse; short pages (Recommended)
 Freshness: At the next request (Recommended)
 ```
+
+## 2026-12-11 13:01 UTC, Claude Code, session_01MCLq6RWnxzCE3gPhgjfDwp
+
+Answers to the agent's questions, as selected:
+
+```
+Bounds: All three, as proposed
+Context keys: No, pins only (Recommended)
+Within: Own rule; missing is no match (Recommended)
+Acting user: No, identified apart (Recommended)
+```
