@@ -324,3 +324,20 @@ Star id: Refuse to build (Recommended)
 Bad policy: Its actor holds none (Recommended)
 Lean steps: Nine steps, split if large (Recommended)
 ```
+
+## 2026-12-11 18:22 UTC, Claude Code, session_01MCLq6RWnxzCE3gPhgjfDwp
+
+Answers to the agent's questions, as selected:
+
+```
+Lost field: Counts as no record (Recommended)
+Reach copy: Memberships alone (Recommended)
+Whole place: Yes, completed on save (Recommended)
+Message ids: Yes; refused if none (Recommended)
+```
+
+## 2026-12-11 18:22 UTC, Claude Code, session_01MCLq6RWnxzCE3gPhgjfDwp
+
+```
+there is a handover doc in SenecaAccess - continue the work, ask me for rulings
+```
