@@ -281,3 +281,14 @@ Context keys: No, pins only (Recommended)
 Within: Own rule; missing is no match (Recommended)
 Acting user: No, identified apart (Recommended)
 ```
+
+## 2026-12-11 13:14 UTC, Claude Code, session_01MCLq6RWnxzCE3gPhgjfDwp
+
+Answers to the agent's questions, as selected:
+
+```
+Roles: A role is an actor (Recommended)
+No identity: System's own if local (Recommended)
+Context check: Consistency; else user alone (Recommended)
+Key twice: No; refuse at define (Recommended)
+```
