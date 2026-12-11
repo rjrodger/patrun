@@ -302,3 +302,25 @@ No entity: By the rule on the message
 Merging: I merge when checks pass (Recommended)
 Work record: Keep it, merging its updates (Recommended)
 ```
+
+## 2026-12-11 15:41 UTC, Claude Code, session_01MCLq6RWnxzCE3gPhgjfDwp
+
+Answers to the agent's questions, as selected:
+
+```
+Group scope: Where its path is held (Recommended)
+Chosen kinds: Yes, and it adds (Recommended)
+Open value: An open value (Recommended)
+User on entity: No, a plain field (Recommended)
+```
+
+## 2026-12-11 16:04 UTC, Claude Code, session_01MCLq6RWnxzCE3gPhgjfDwp
+
+Answers to the agent's questions, as selected:
+
+```
+Facts read: Message, system, actor (Recommended)
+Star id: Refuse to build (Recommended)
+Bad policy: Its actor holds none (Recommended)
+Lean steps: Nine steps, split if large (Recommended)
+```
