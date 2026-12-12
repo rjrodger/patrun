@@ -347,3 +347,14 @@ there is a handover doc in SenecaAccess - continue the work, ask me for rulings
 ```
 there is a handover doc in SenecaAccess - continue the work, ask me for rulings
 ```
+
+## 2026-12-12 16:33 UTC, Claude Code, session_01MCLq6RWnxzCE3gPhgjfDwp
+
+Answers to the agent's questions, as selected:
+
+```
+Create: Filled, then checked (Recommended)
+Pinned field: Yes; left out if it differs (Recommended)
+Memberships: Where the joined actor lies (Recommended)
+Policy write: Tenants write; set from above (Recommended)
+```
