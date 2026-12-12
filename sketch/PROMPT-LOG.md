@@ -364,3 +364,14 @@ Policy write: Tenants write; set from above (Recommended)
 ```
 there is a handover doc in SenecaAccess - continue the work, ask me for rulings
 ```
+
+## 2026-12-12 17:32 UTC, Claude Code, session_01MCLq6RWnxzCE3gPhgjfDwp
+
+Answers to the agent's questions, as selected:
+
+```
+Token bound: A list in the configuration (Recommended)
+Exemptions: Staff bound, system exempt (Recommended)
+Guard: A list in the configuration (Recommended)
+Readings: A differing key is refused, Created from above too, user_id for user-owned kinds
+```
