@@ -358,3 +358,9 @@ Pinned field: Yes; left out if it differs (Recommended)
 Memberships: Where the joined actor lies (Recommended)
 Policy write: Tenants write; set from above (Recommended)
 ```
+
+## 2026-12-12 17:28 UTC, Claude Code, session_01MCLq6RWnxzCE3gPhgjfDwp
+
+```
+there is a handover doc in SenecaAccess - continue the work, ask me for rulings
+```
