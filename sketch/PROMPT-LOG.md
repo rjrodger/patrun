@@ -375,3 +375,20 @@ Exemptions: Staff bound, system exempt (Recommended)
 Guard: A list in the configuration (Recommended)
 Readings: A differing key is refused, Created from above too, user_id for user-owned kinds
 ```
+
+## 2026-12-14 18:46 UTC, Claude Code, session_01MCLq6RWnxzCE3gPhgjfDwp
+
+Answers to the agent's questions, as selected:
+
+```
+Exclusion: Yes, as in a grant (Recommended)
+Named policy: Only fields from above (Recommended)
+Store asks: Declared abilities (Recommended)
+Bad names: Well named on save (Recommended)
+```
+
+## 2026-12-14 18:46 UTC, Claude Code, session_01MCLq6RWnxzCE3gPhgjfDwp
+
+```
+there is a handover doc in SenecaAccess - continue the work, ask me for rulings
+```
