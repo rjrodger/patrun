@@ -465,3 +465,42 @@ Remove all: Remove what passes (Recommended)
 ```
 you've already need handed over to - no need to continue with that doc, and it can be removed
 ```
+
+## 2026-12-16 09:19 UTC, Claude Code, session_01MCLq6RWnxzCE3gPhgjfDwp
+
+Answers to the agent's questions, as selected:
+
+```
+Required: Yes, where declared (Recommended)
+Cursor: Yes, sealed and tied (Recommended)
+Versions: Yes, fixed (Recommended)
+Copy writer: The plugin (Recommended)
+```
+
+## 2026-12-16 09:20 UTC, Claude Code, session_01MCLq6RWnxzCE3gPhgjfDwp
+
+Answers to the agent's questions, as selected:
+
+```
+Policy no.: One number (Recommended)
+Stale index: Yes, with a setting (Recommended)
+Save rules: Yes, it keeps them (Recommended)
+Update fill: No, a create only (Recommended)
+```
+
+## 2026-12-16 09:22 UTC, Claude Code, session_01MCLq6RWnxzCE3gPhgjfDwp
+
+Answers to the agent's questions, as selected:
+
+```
+Kept value: Yes, the context only fills (Recommended)
+No actor: Yes, stored as it is (Recommended)
+No user: Yes, both (Recommended)
+Bound gone: It refuses (Recommended)
+```
+
+## 2026-12-16 09:22 UTC, Claude Code, session_01MCLq6RWnxzCE3gPhgjfDwp
+
+```
+Your questions seem very implementation specific - we are writing a spec in lean, not an implementation- check that you are focused on the right level of delivery
+```
